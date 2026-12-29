@@ -42,13 +42,13 @@ class NotificationCenter:
         with self._lock:
             owner_items=[x for x in self._items.values() if x.owner==item.owner]
             if item.notification_id in self._items: raise ServiceError("duplicate notification")
-            if len(self._items) >= self._max_total:
-                raise ServiceError("global notification capacity reached")
             if len(owner_items)>=self._limit:
                 victim=min(owner_items,key=lambda x:(int(x.priority),x.created_at))
                 if int(item.priority) < int(victim.priority):
                     raise ServiceError("notification capacity reserved for higher priority")
                 del self._items[victim.notification_id]
+            elif len(self._items) >= self._max_total:
+                raise ServiceError("global notification capacity reached")
             self._items[item.notification_id]=item
     def set_quiet_mode(self, owner: str, enabled: bool, authorized: bool) -> None:
         if authorized is not True:
