@@ -2,7 +2,7 @@ CLANG ?= clang
 LLD_LINK ?= lld-link
 HOST_CC ?= clang
 OUT := build
-.PHONY: all clean image host-test
+.PHONY: all clean image host-test qemu-image qemu-test platforms-kernel
 all: $(OUT)/BOOTX64.EFI
 $(OUT):
 	mkdir -p $(OUT)
