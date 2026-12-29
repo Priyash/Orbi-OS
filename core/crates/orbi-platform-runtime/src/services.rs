@@ -644,10 +644,17 @@ mod tests {
     #[test]
     fn notification_center_is_owner_scoped_and_quiet_mode_preserves_critical() {
         let mut center = NotificationCenter::<4>::new();
-        center.publish(Notification::new(1, 10, NotificationPriority::Normal, 1, "Title", "Body").unwrap()).unwrap();
+        center
+            .publish(
+                Notification::new(1, 10, NotificationPriority::Normal, 1, "Title", "Body").unwrap(),
+            )
+            .unwrap();
         assert!(center.get_for_owner(11, 0).is_none());
         assert!(center.get_for_owner(10, 0).is_some());
-        assert_eq!(center.set_quiet_mode(10, true, false), Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            center.set_quiet_mode(10, true, false),
+            Err(RuntimeError::IntegrityFailure)
+        );
         center.set_quiet_mode(10, true, true).unwrap();
         assert!(!center.interruption_allowed(10, NotificationPriority::High));
         assert!(center.interruption_allowed(10, NotificationPriority::Critical));
@@ -658,13 +665,29 @@ mod tests {
     #[test]
     fn notification_center_rejects_duplicate_ids_and_evicts_lowest_priority_first() {
         let mut center = NotificationCenter::<2>::new();
-        center.publish(Notification::new(1, 7, NotificationPriority::Low, 1, "A", "").unwrap()).unwrap();
-        center.publish(Notification::new(2, 7, NotificationPriority::High, 2, "B", "").unwrap()).unwrap();
-        assert_eq!(center.publish(Notification::new(2, 8, NotificationPriority::Critical, 3, "C", "").unwrap()), Err(RuntimeError::InvalidInput));
-        center.publish(Notification::new(3, 7, NotificationPriority::Normal, 4, "C", "").unwrap()).unwrap();
+        center
+            .publish(Notification::new(1, 7, NotificationPriority::Low, 1, "A", "").unwrap())
+            .unwrap();
+        center
+            .publish(Notification::new(2, 7, NotificationPriority::High, 2, "B", "").unwrap())
+            .unwrap();
+        assert_eq!(
+            center.publish(
+                Notification::new(2, 8, NotificationPriority::Critical, 3, "C", "").unwrap()
+            ),
+            Err(RuntimeError::InvalidInput)
+        );
+        center
+            .publish(Notification::new(3, 7, NotificationPriority::Normal, 4, "C", "").unwrap())
+            .unwrap();
         assert!(center.get_for_owner(7, 0).is_some());
         assert!(center.get_for_owner(7, 1).is_some());
-        assert_eq!(center.publish(Notification::new(4, 8, NotificationPriority::Normal, 5, "D", "").unwrap()), Err(RuntimeError::CapacityExceeded));
+        assert_eq!(
+            center.publish(
+                Notification::new(4, 8, NotificationPriority::Normal, 5, "D", "").unwrap()
+            ),
+            Err(RuntimeError::CapacityExceeded)
+        );
     }
 
     #[test]
