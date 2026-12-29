@@ -63,7 +63,6 @@ typedef struct {
 typedef struct { uint8_t ident[16]; uint16_t type,machine; uint32_t version; uint64_t entry,phoff,shoff; uint32_t flags; uint16_t ehsize,phentsize,phnum,shentsize,shnum,shstrndx; } ELF_HDR;
 typedef struct { uint32_t type,flags; uint64_t offset,vaddr,paddr,filesz,memsz,align; } ELF_PH;
 #define EFI_SUCCESS 0ULL
-#define EFI_INVALID_PARAMETER EFIERR(2)
 #define EFIERR(x) (0x8000000000000000ULL|(x))
 #define EFI_INVALID_PARAMETER EFIERR(2)
 #define EFI_OUT_OF_RESOURCES EFIERR(9)
@@ -90,7 +89,6 @@ static CHAR16 kernel_name[]={'K','E','R','N','E','L','.','E','L','F',0};
 static CHAR16 banner[]={'O','r','b','i',' ','U','E','F','I',' ','l','o','a','d','e','r',' ','v','1','\r','\n',0};
 static CHAR16 blocked[]={'P','r','o','d','u','c','t','i','o','n',' ','b','o','o','t',' ','b','l','o','c','k','e','d',':',' ','t','r','u','s','t',' ','r','o','o','t',' ','u','n','a','v','a','i','l','a','b','l','e','\r','\n',0};
 static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p)))return 0; return p; }
-static int range_ok(uint64_t off,uint64_t len,uint64_t total){return off<=total&&len<=total-off;}
 static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
  EFI_LOADED_IMAGE *loaded=0; EFI_SIMPLE_FS *fs=0; EFI_FILE *root=0,*file=0; void *info=0; UINTN info_size=0,read_size; EFI_STATUS st;
  typedef struct { uint64_t size,file_size,physical_size; uint8_t rest[80]; } FILE_INFO_MIN;
@@ -135,7 +133,8 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  EFI_BOOT_SERVICES *bs; uint8_t *blob=0; UINTN blob_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st;
  EFI_PHYSICAL_ADDRESS stack=0; uint64_t stack_top; ORBI_HANDOFF *handoff;
  EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i; int exited=0;
- if(!system||!system->BootServices)return EFI_INVALID_PARAMETER; bs=system->BootServices;
+ if(!system||!system->BootServices)return EFI_INVALID_PARAMETER;
+ bs=system->BootServices;
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,banner);
 #if !ORBI_DEV_UNSIGNED_BOOT
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
