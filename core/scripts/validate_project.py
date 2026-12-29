@@ -80,7 +80,7 @@ helper = ROOT.parent / "platforms/linux/sandbox/worker_helper.py"
 tests = ROOT.parent / "platforms/linux/sandbox/test_sandbox.py"
 bootstrap = ROOT.parent / "platforms/linux/sandbox/worker_init.py"
 for path in (linux_sandbox, helper, tests, bootstrap):
-    check(path.is_file(), f"missing Linux sandbox component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing Linux sandbox component: {path}")
 if linux_sandbox.is_file():
     runner_text = linux_sandbox.read_text()
     for phrase in ("--unshare-all", "--die-with-parent", "--cap-drop", "refusing unsandboxed execution",
@@ -108,7 +108,7 @@ seccomp = ROOT.parent / "platforms/linux/sandbox/seccomp_policy.py"
 cgroup = ROOT.parent / "platforms/linux/sandbox/cgroup_v2.py"
 sandbox_tests = ROOT.parent / "platforms/linux/sandbox/test_sandbox.py"
 for path in (seccomp, cgroup, sandbox_tests):
-    check(path.is_file(), f"missing sandbox security component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing sandbox security component: {path}")
 if bootstrap.is_file():
     bootstrap_text = bootstrap.read_text()
     for phrase in ("PR_SET_NO_NEW_PRIVS", "install_default_deny", "os.execv"):
@@ -158,7 +158,7 @@ native_supervisor = ROOT.parent / "platforms/linux/supervisor/native_supervisor.
 native_tests = ROOT.parent / "platforms/linux/supervisor/test_native_supervisor.py"
 native_readme = ROOT.parent / "platforms/linux/supervisor/README.md"
 for path in (native_supervisor, native_tests, native_readme):
-    check(path.is_file(), f"missing Linux native supervisor component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing Linux native supervisor component: {path}")
 if native_supervisor.is_file():
     native_text = native_supervisor.read_text()
     for phrase in ("pidfd_open", "pidfd_send_signal", "CLONE_INTO_CGROUP",
@@ -171,7 +171,7 @@ if native_supervisor.is_file():
 agent_host = ROOT.parent / "services/agent-os/reference/orbi_agent_runtime.py"
 agent_host_tests = ROOT.parent / "services/agent-os/reference/test_agent_runtime.py"
 for path in (agent_host, agent_host_tests):
-    check(path.is_file(), f"missing AgentOS runtime component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing AgentOS runtime component: {path}")
 if agent_host.is_file():
     host_text = agent_host.read_text()
     for phrase in ("class AgentOrchestrator", "class AgentJournal", "class ToolRegistry",
@@ -201,7 +201,7 @@ agent_service_tests = ROOT.parent / "services/agent-os/reference/test_agent_serv
 hardware_fabric = ROOT.parent / "fabric/hardware/hardware_fabric.py"
 hardware_tests = ROOT.parent / "fabric/hardware/test_hardware_fabric.py"
 for path in (agent_service, agent_service_tests, hardware_fabric, hardware_tests):
-    check(path.is_file(), f"missing Milestone 4.2 component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing Milestone 4.2 component: {path}")
 if agent_service.is_file():
     service_text = agent_service.read_text()
     for phrase in ("class AgentOSService", "AuthenticatedPrincipal", "PrincipalVerifier", "principal_verifier.verify", "agent.intent.create",
@@ -229,7 +229,7 @@ if profile_template.is_file():
 platform_runtime = ROOT.parent / "platforms/common/runtime/orbi_platform_runtime.py"
 platform_runtime_tests = ROOT.parent / "platforms/common/runtime/test_platform_runtime.py"
 for path in (platform_runtime, platform_runtime_tests):
-    check(path.is_file(), f"missing Platform Runtime component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing Platform Runtime component: {path}")
 if platform_runtime.is_file():
     runtime_text = platform_runtime.read_text()
     for phrase in ("class PlatformDescriptor", "class OrbiNodeRuntime", "class PlatformRuntime",
@@ -254,7 +254,7 @@ check((ROOT / "scripts/validate_milestone_4_3.sh").is_file(), "missing Milestone
 fabric_runtime = ROOT.parent / "fabric/runtime/orbi_fabric.py"
 fabric_tests = ROOT.parent / "fabric/runtime/test_orbi_fabric.py"
 for path in (fabric_runtime, fabric_tests):
-    check(path.is_file(), f"missing Orbi Fabric distributed runtime component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing Orbi Fabric distributed runtime component: {path}")
 if fabric_runtime.is_file():
     fabric_text = fabric_runtime.read_text()
     for phrase in ("class FabricPlacement", "class SpaceHandoff", "fence_source_and_advance",
@@ -274,7 +274,7 @@ check((ROOT.parent / "docs/engineering/MILESTONE_4.4.md").is_file(), "missing Mi
 durable_fabric = ROOT.parent / "fabric/runtime/durable_fabric.py"
 durable_fabric_tests = ROOT.parent / "fabric/runtime/test_durable_fabric.py"
 for path in (durable_fabric, durable_fabric_tests):
-    check(path.is_file(), f"missing durable Fabric component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing durable Fabric component: {path}")
 if durable_fabric.is_file():
     durable_text = durable_fabric.read_text()
     for phrase in ("class SQLiteLeaseAuthority", "PRAGMA synchronous=FULL", "BEGIN IMMEDIATE",
@@ -293,7 +293,7 @@ check((ROOT.parent / "docs/engineering/VALIDATION_REPORT_4.5.md").is_file(), "mi
 boot_contract = ROOT.parent / "platforms/common/kernel-boot/boot_contract.py"
 boot_contract_tests = ROOT.parent / "platforms/common/kernel-boot/test_boot_contract.py"
 for path in (boot_contract, boot_contract_tests):
-    check(path.is_file(), f"missing kernel boot contract component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing kernel boot contract component: {path}")
 if boot_contract.is_file():
     boot_text = boot_contract.read_text()
     for phrase in ("class KernelImage", "class BootHandoff", "MAX_MEMORY_RANGES",
@@ -316,7 +316,7 @@ if errors:
 node_protocol = ROOT.parent / "fabric/runtime/node_protocol.py"
 os_services = ROOT.parent / "services/core/system_services.py"
 for path in (node_protocol, os_services):
-    check(path.is_file(), f"missing OS/Fabric reference component: {path.relative_to(ROOT)}")
+    check(path.is_file(), f"missing OS/Fabric reference component: {path}")
 if node_protocol.is_file():
     protocol_text = node_protocol.read_text()
     for phrase in ("MAX_FRAME_BYTES", "object_pairs_hook", "verify_session", "replayed or out-of-order", "ALLOWED_KINDS"):
