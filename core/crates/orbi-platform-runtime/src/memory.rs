@@ -49,19 +49,11 @@ impl<const N: usize, const A: usize> PageAllocator<N, A> {
         handoff: &KernelHandoff,
     ) -> Result<Self, RuntimeError> {
         handoff.validate(regions)?;
-        let mut allocator = Self::from_memory_map(regions)?;
-        let kernel_end = handoff
-            .kernel_base
-            .checked_add(handoff.kernel_size)
-            .ok_or(RuntimeError::InvalidInput)?;
-        let reserved_base = handoff.kernel_base & !(PAGE_SIZE - 1);
-        let reserved_end = kernel_end
-            .checked_add(PAGE_SIZE - 1)
-            .ok_or(RuntimeError::InvalidInput)?
-            & !(PAGE_SIZE - 1);
-        let reserved_pages = (reserved_end - reserved_base) / PAGE_SIZE;
-        allocator.reserve(reserved_base, reserved_pages)?;
-        Ok(allocator)
+        // The UEFI map must classify the already-allocated kernel pages as
+        // Loader memory. Only Conventional/Usable ranges enter the free set,
+        // so reserving the kernel a second time would be both redundant and
+        // incorrect (it is intentionally absent from that set).
+        Self::from_memory_map(regions)
     }
 
     pub fn from_memory_map(regions: &[MemoryRegion]) -> Result<Self, RuntimeError> {
