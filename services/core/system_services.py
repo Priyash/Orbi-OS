@@ -37,8 +37,8 @@ class SystemService:
 SERVICES = (
     SystemService("notifications", "communication", "Unified, priority-aware notification routing with quiet modes."),
     SystemService("quick_controls", "interaction", "Contextual system controls for connectivity, audio, display and power.", required_surfaces=frozenset({Surface.DISPLAY})),
-    SystemService("privacy_dashboard", "trust", "Live sensor-use indicators, permission history and revocation.", sensitive_operations=frozenset({"inspect_sensor_history", "revoke_permission"})),
-    SystemService("permission_manager", "trust", "Per-service, per-purpose, time-bounded permissions with one-time grants.", sensitive_operations=frozenset({"grant", "revoke"})),
+    SystemService("privacy_dashboard", "trust", "Live sensor-use indicators, permission history and revocation.", required_features=frozenset({"secure_storage"}), sensitive_operations=frozenset({"inspect_sensor_history", "revoke_permission"})),
+    SystemService("permission_manager", "trust", "Per-service, per-purpose, time-bounded permissions with one-time grants.", required_features=frozenset({"secure_storage"}), sensitive_operations=frozenset({"grant", "revoke"})),
     SystemService("accessibility", "accessibility", "Screen reader, captions, magnification, switch access and reduced motion."),
     SystemService("multitasking", "experience", "Concurrent Spaces, picture-in-picture surfaces and resumable task switching.", required_features=frozenset({"process_isolation"})),
     SystemService("files_and_sharing", "productivity", "User-visible file spaces, scoped sharing and provenance-aware transfers.", sensitive_operations=frozenset({"read_user_file", "share_file"})),
@@ -80,6 +80,8 @@ class SystemServiceRegistry:
     def available(self) -> tuple[str, ...]:
         result=[]
         features=set(self.profile.features)
+        features.discard("secure_storage")
+        features.discard("background_execution")
         if self.profile.secure_storage: features.add("secure_storage")
         if self.profile.background_execution: features.add("background_execution")
         for service in SERVICES:
@@ -96,6 +98,8 @@ class SystemServiceRegistry:
             raise ServiceError("invalid authorization request")
         service=self._services.get(service_id)
         if service is None: raise ServiceError("unknown system service")
+        if service_id not in self.available():
+            raise ServiceError("system service unavailable on this device")
         if operation in service.sensitive_operations:
             return operation in granted_operations
         return operation in {"use", "inspect"}

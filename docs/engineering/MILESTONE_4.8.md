@@ -17,5 +17,7 @@
 - Added a C-layout kernel handoff structure aligned with the Rust `repr(C)` ABI, plus validation of x86_64 image bounds, memory-map ordering, usable-RAM containment, framebuffer placement and physical-address limits.
 - Added source-level and executable host-C regression tests for native UEFI handoff invariants. Clang/lld PE32+ build, FAT12 image inspection, native C handoff tests and all host-platform regressions passed in Actions run #52530042869 (commit `6376dc57f796f47492d4fa1964ef21e8eb38ac8f`).
 
+- Added executable host-C tests for the C/Rust handoff layout, bounded memory-map capture, stale-key retry behavior, allocation failure and reserved/MMIO range checks. The firmware entry point still refuses to exit boot services without an authenticated kernel image and finalized handoff.
+
 ## Explicit non-claims
 The UEFI app is a firmware entry proof, not a kernel. Kernel, scheduler, page tables, drivers, VFS, compositor, secure boot measurements and physical hardware boot remain outstanding.

@@ -33,3 +33,7 @@ This milestone is a service catalog/reference contract, not finished notificatio
 - Exposed device discovery through a capability-gated system service. This remains a host-reference contract pending real bus enumeration, driver sandboxing and hardware trust integration.
 - Added owner-scoped notification quiet-mode policy: normal interruptions are suppressed while critical notifications remain eligible; changing the mode requires explicit authorization.
 - Hardened privacy grant clock inputs, one-shot type validation and thermal-threshold configuration against NaN, infinity and boolean-as-number edge cases.
+
+- Added a bounded, hash-chained privacy access ledger for permission grants, successful/denied access, expiration and revocation. Audit entries retain a digest of the stated purpose rather than raw purpose text; owner-scoped reads, bounded retention checkpoints and integrity verification are covered by regression tests.
+- Sensitive privacy services now require platform-declared secure storage, and service authorization also checks that the service is actually available on the device. A contradictory feature string cannot override the device profile's secure-storage or background-execution capability flags.
+- The audit ledger remains an in-memory host reference. Durable encrypted permission storage, hardware-backed audit anchoring and production sensor mediation are still platform integration gates.
