@@ -95,7 +95,12 @@ impl<const N: usize> NotificationCenter<N> {
     }
 
     pub fn publish(&mut self, notification: Notification) -> Result<(), RuntimeError> {
-        if self.items.iter().flatten().any(|item| item.id == notification.id) {
+        if self
+            .items
+            .iter()
+            .flatten()
+            .any(|item| item.id == notification.id)
+        {
             return Err(RuntimeError::InvalidInput);
         }
         let mut owner_count = 0usize;
@@ -107,7 +112,8 @@ impl<const N: usize> NotificationCenter<N> {
                     let replace = match victim {
                         None => true,
                         Some(current) => {
-                            let candidate = self.items[current].expect("occupied slot");
+                            let candidate = self.items[current]
+                                .ok_or(RuntimeError::InvalidTransition)?;
                             (existing.priority, existing.created_at_ns)
                                 < (candidate.priority, candidate.created_at_ns)
                         }
@@ -116,8 +122,6 @@ impl<const N: usize> NotificationCenter<N> {
                         victim = Some(index);
                     }
                 }
-            } else if victim.is_none() && owner_count < MAX_NOTIFICATIONS_PER_OWNER {
-                victim = Some(index);
             }
         }
         if owner_count >= MAX_NOTIFICATIONS_PER_OWNER {
@@ -129,11 +133,13 @@ impl<const N: usize> NotificationCenter<N> {
             self.items[index] = Some(notification);
             return Ok(());
         }
-        if let Some(index) = self.items.iter().position(Option::is_none) {
-            self.items[index] = Some(notification);
-            return Ok(());
-        }
-        Err(RuntimeError::CapacityExceeded)
+        let index = self
+            .items
+            .iter()
+            .position(Option::is_none)
+            .ok_or(RuntimeError::CapacityExceeded)?;
+        self.items[index] = Some(notification);
+        Ok(())
     }
 
     pub fn get_for_owner(&self, owner: u64, slot: usize) -> Option<&Notification> {
