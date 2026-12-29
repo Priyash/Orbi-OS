@@ -70,7 +70,8 @@ impl KernelBringUp {
         let valid = matches!(
             (self.snapshot.phase, next),
             (KernelPhase::Reset, KernelPhase::HandoffValidated)
-                | (KernelPhase::HandoffValidated, KernelPhase::MemoryReady)
+                | (KernelPhase::HandoffValidated, KernelPhase::FirmwareServicesExited)
+                | (KernelPhase::FirmwareServicesExited, KernelPhase::MemoryReady)
                 | (KernelPhase::MemoryReady, KernelPhase::PagingReady)
                 | (KernelPhase::PagingReady, KernelPhase::SegmentsReady)
                 | (KernelPhase::SegmentsReady, KernelPhase::ExceptionsReady)
