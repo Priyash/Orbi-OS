@@ -75,7 +75,7 @@ impl InterruptDescriptorTable {
             || !is_canonical(handler)
             || handler == 0
             || code_selector == 0
-            || code_selector & 0x03 != 0
+            || code_selector & 0x07 != 0
             || dpl > 3
             || ist > 7
         {
@@ -100,8 +100,8 @@ impl InterruptDescriptorTable {
     /// Requires every architectural exception vector and dedicated IST stacks
     /// for double fault, NMI and machine check.
     pub fn validate_exception_table(&self) -> Result<(), &'static str> {
-        for vector in 0..EXCEPTION_VECTOR_COUNT {
-            if !self.entries[vector].is_present() {
+        for entry in self.entries.iter().take(EXCEPTION_VECTOR_COUNT) {
+            if !entry.is_present() {
                 return Err("exception vector is not installed");
             }
         }
@@ -172,6 +172,9 @@ mod tests {
         assert!(idt.set_handler(14, 0xffff_8000_0000_1000, 0, 0, 0).is_err());
         assert!(idt
             .set_handler(14, 0xffff_8000_0000_1000, 0x0b, 0, 0)
+            .is_err());
+        assert!(idt
+            .set_handler(14, 0xffff_8000_0000_1000, 0x0c, 0, 0)
             .is_err());
         assert!(idt
             .set_handler(14, 0xffff_8000_0000_1000, 0x08, 4, 0)
