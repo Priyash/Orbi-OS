@@ -191,7 +191,7 @@ class PrivacyCenter:
                 or grant.expires_at<=now or grant.expires_at>now+30*86400):
             raise ServiceError("invalid or over-broad permission grant")
         with self._lock:
-            self._grants[(grant.subject,grant.capability)] = grant
+            self._grants[(grant.subject, grant.capability, grant.purpose)] = grant
             self._record(grant.subject, grant.capability, "grant", True, float(now), grant.purpose)
 
     def authorize(self, subject: str, capability: str, purpose: str, now: float | None=None) -> bool:
@@ -203,10 +203,15 @@ class PrivacyCenter:
                 or not isinstance(purpose, str) or not purpose or len(purpose) > 240):
             return False
         with self._lock:
-            key=(subject,capability)
-            grant=self._grants.get(key)
+            key = (subject, capability, purpose)
+            grant = self._grants.get(key)
             if grant is None:
-                self._record(subject, capability, "deny_missing", False, float(now), purpose)
+                same_capability = any(
+                    existing_subject == subject and existing_capability == capability
+                    for existing_subject, existing_capability, _ in self._grants
+                )
+                action = "deny_purpose" if same_capability else "deny_missing"
+                self._record(subject, capability, action, False, float(now), purpose)
                 return False
             if grant.expires_at<=now:
                 del self._grants[key]
@@ -226,9 +231,20 @@ class PrivacyCenter:
                 or not isinstance(capability, str) or capability not in self.SENSITIVE):
             return False
         with self._lock:
-            removed = self._grants.pop((subject,capability),None) is not None
-            self._record(subject, capability, "revoke" if removed else "revoke_missing",
-                         removed, time.time())
+            matching = [
+                key for key in self._grants
+                if key[0] == subject and key[1] == capability
+            ]
+            for key in matching:
+                del self._grants[key]
+            removed = bool(matching)
+            self._record(
+                subject,
+                capability,
+                "revoke" if removed else "revoke_missing",
+                removed,
+                time.time(),
+            )
             return removed
 
     def audit(self, now: float | None=None) -> tuple[PermissionGrant,...]:

@@ -143,4 +143,16 @@ class CoreServiceTests(unittest.TestCase):
   self.assertEqual(p.audit_events()[-1].action,'expire')
   self.assertTrue(p.verify_audit_chain())
 
+ def test_multiple_purpose_grants_for_one_capability_coexist_and_revoke_together(self):
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','camera','video call',100,False),now=1)
+  p.grant(PermissionGrant('app','camera','photo capture',100,False),now=1)
+  self.assertEqual(len(p.audit(now=2)),2)
+  self.assertTrue(p.authorize('app','camera','video call',now=3))
+  self.assertTrue(p.authorize('app','camera','photo capture',now=4))
+  self.assertTrue(p.revoke('app','camera'))
+  self.assertEqual(p.audit(now=5),())
+  self.assertFalse(p.authorize('app','camera','video call',now=6))
+  self.assertTrue(p.verify_audit_chain())
+
 if __name__=='__main__': unittest.main()
