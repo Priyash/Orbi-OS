@@ -371,11 +371,11 @@ check((ROOT.parent / "platforms/x86_64/uefi/scripts/qemu_boot_smoke.sh").is_file
 
 # Native x86_64 kernel handoff support modules are part of the compiled workspace crate.
 platform_runtime_root = ROOT / "crates/orbi-platform-runtime/src"
-for module in ("boot_security.rs", "interrupts.rs", "memory.rs", "paging.rs"):
+for module in ("boot_security.rs", "gdt.rs", "interrupts.rs", "kernel.rs", "memory.rs", "paging.rs", "services.rs"):
     check((platform_runtime_root / module).is_file(), f"missing native platform runtime module: {module}")
 if (platform_runtime_root / "lib.rs").is_file():
     runtime_lib = (platform_runtime_root / "lib.rs").read_text()
-    for module in ("pub mod boot_security;", "pub mod interrupts;", "pub mod memory;", "pub mod paging;"):
+    for module in ("pub mod boot_security;", "pub mod gdt;", "pub mod interrupts;", "pub mod kernel;", "pub mod memory;", "pub mod paging;", "pub mod services;"):
         check(module in runtime_lib, f"native platform runtime module is not compiled: {module}")
     for phrase in ("pub struct KernelHandoff", "pub fn sha256", "pub struct SystemServiceRegistry",
                    "kernel_entry", "MAX_BOOT_MEMORY_REGIONS"):
