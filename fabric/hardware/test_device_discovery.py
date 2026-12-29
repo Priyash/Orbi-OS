@@ -97,7 +97,7 @@ class DeviceDiscoveryTests(unittest.TestCase):
                 raise RuntimeError("keystore offline")
         discovery = DeviceDiscovery(
             "node-a", BrokenVerifier(), frozenset({"orbi-usb-driver"}),
-            frozenset({"audio.capture", "audio.playback"}),
+            frozenset({"audio.capture", "audio.playback", "storage.read"}),
         )
         with self.assertRaisesRegex(DiscoveryError, "unavailable"):
             discovery.observe(1, self.manifest)
