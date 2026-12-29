@@ -86,11 +86,15 @@ class PrivacyCenter:
                 or not isinstance(grant.capability,str) or grant.capability not in self.SENSITIVE
                 or not isinstance(grant.purpose,str) or not grant.purpose or len(grant.purpose)>240
                 or not isinstance(grant.expires_at,(int,float)) or isinstance(grant.expires_at,bool)
-                or not math.isfinite(grant.expires_at) or grant.expires_at<=now or grant.expires_at>now+30*86400):
+                or not math.isfinite(grant.expires_at) or not isinstance(grant.one_shot, bool)
+                or not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now)
+                or grant.expires_at<=now or grant.expires_at>now+30*86400):
             raise ServiceError("invalid or over-broad permission grant")
         with self._lock: self._grants[(grant.subject,grant.capability)]=grant
     def authorize(self, subject: str, capability: str, purpose: str, now: float | None=None) -> bool:
         now=time.time() if now is None else now
+        if (not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now)):
+            return False
         if not isinstance(subject,str) or not isinstance(capability,str) or not isinstance(purpose,str) or not purpose: return False
         with self._lock:
             key=(subject,capability); grant=self._grants.get(key)
@@ -104,6 +108,8 @@ class PrivacyCenter:
         with self._lock: return self._grants.pop((subject,capability),None) is not None
     def audit(self, now: float | None=None) -> tuple[PermissionGrant,...]:
         now=time.time() if now is None else now
+        if not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now):
+            raise ServiceError("invalid audit time")
         with self._lock:
             for key,g in list(self._grants.items()):
                 if g.expires_at<=now: del self._grants[key]
@@ -199,7 +205,11 @@ class PowerBudget:
     background_allowed: bool
 
 class PowerManager:
-    def __init__(self, thermal_limit_c: float=85.0): self._limit=thermal_limit_c; self._thermal=25.0; self._battery=100
+    def __init__(self, thermal_limit_c: float=85.0):
+        if (not isinstance(thermal_limit_c, (int, float)) or isinstance(thermal_limit_c, bool)
+                or not math.isfinite(thermal_limit_c) or not -20 <= thermal_limit_c <= 150):
+            raise ServiceError("invalid thermal limit")
+        self._limit=thermal_limit_c; self._thermal=25.0; self._battery=100
     def update_telemetry(self, thermal_c: float, battery_percent: int) -> None:
         if (not isinstance(thermal_c,(int,float)) or isinstance(thermal_c,bool)
                 or not isinstance(battery_percent,int) or isinstance(battery_percent,bool)
