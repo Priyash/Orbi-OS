@@ -222,7 +222,7 @@ int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
         previous_end = end;
         kind = orbi_memory_kind(d->Type);
         if (kind == 7 && d->PhysicalStart <= handoff->KernelBase && kernel_end <= end)
-            kernel_usable = 1;
+            kernel_loader_owned = 1;
         if (handoff->FramebufferSize != 0 && (kind == 2 || kind == 4) &&
             d->PhysicalStart <= handoff->FramebufferBase &&
             handoff->FramebufferBase + handoff->FramebufferSize <= end)
