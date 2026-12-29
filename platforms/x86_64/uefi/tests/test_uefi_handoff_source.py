@@ -52,10 +52,11 @@ class UefiHandoffSourceTests(unittest.TestCase):
         self.assertIn("map->DescriptorSize = descriptor_size", LEGACY_SOURCE)
         self.assertIn("map->DescriptorVersion = descriptor_version", LEGACY_SOURCE)
 
-    def test_c_handoff_layout_matches_rust_abi(self):
-        self.assertIn("sizeof(ORBI_KERNEL_HANDOFF) == 120", LEGACY_SOURCE)
-        self.assertIn("KernelBase) == 32", LEGACY_SOURCE)
-        self.assertIn("ORBI_HANDOFF_VERSION 1U", LEGACY_SOURCE)
+    def test_active_handoff_layout_matches_rust_abi_v2(self):
+        self.assertIn("sizeof(ORBI_HANDOFF)==152", LOADER_SOURCE)
+        self.assertIn("memory_map_address)==120", LOADER_SOURCE)
+        self.assertIn("stack_base)==136", LOADER_SOURCE)
+        self.assertIn("handoff->version=2", LOADER_SOURCE)
 
     def test_native_handoff_rejects_bad_ranges_and_untrusted_memory(self):
         validator = LEGACY_SOURCE.split("int orbi_validate_kernel_handoff", 1)[1].split(
