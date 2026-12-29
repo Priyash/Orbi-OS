@@ -8,6 +8,8 @@ Move beyond the UEFI entry-path proof by specifying and testing the boundary bet
 - Bounded UEFI memory-map handoff model with descriptor metadata, ordered non-overlapping physical ranges and explicit memory classifications.
 - Validation that the kernel image is contained in usable RAM, and that framebuffer and ACPI pointers are within the supported physical-address width.
 - Negative tests for digest mismatch, invalid entry point, overlapping/reserved memory, malformed map metadata, range-count exhaustion, architecture mismatch and address overflow.
+- Native no_std Rust handoff ABI with fixed-width x86_64 metadata, ordered memory-region validation, usable-RAM containment, framebuffer bounds and fail-closed malformed-map handling.
+- Allocation-free SHA-256 implementation in the trusted Rust platform runtime, with standard empty-input and abc test vectors plus image-length/digest mismatch tests.
 
 ## Required native implementation before a boot claim
 1. A real UEFI loader that opens the signed system manifest and kernel image, verifies signature and digest against a hardware-rooted trust policy, and rejects rollback.
