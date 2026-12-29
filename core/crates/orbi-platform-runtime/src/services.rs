@@ -406,7 +406,10 @@ impl<const N: usize> SurfaceManager<N> {
             .iter()
             .position(|entry| entry.is_some_and(|s| s.owner == owner && s.id == id))
             .ok_or(RuntimeError::InvalidInput)?;
-        let next_z = self.next_z.checked_add(1).ok_or(RuntimeError::CapacityExceeded)?;
+        let next_z = self
+            .next_z
+            .checked_add(1)
+            .ok_or(RuntimeError::CapacityExceeded)?;
         for surface in self.surfaces.iter_mut().flatten() {
             if surface.owner == owner {
                 surface.focused = false;
