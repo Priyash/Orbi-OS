@@ -379,7 +379,6 @@ pub fn sha256(input: &[u8]) -> [u8; 32] {
     digest
 }
 
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ServiceState {
     Registered,
@@ -467,7 +466,9 @@ impl<const N: usize> ServiceRegistry<N> {
         next: ServiceState,
         generation: u64,
     ) -> Result<(), RuntimeError> {
-        let record = self.records.get_mut(index)
+        let record = self
+            .records
+            .get_mut(index)
             .and_then(Option::as_mut)
             .ok_or(RuntimeError::InvalidInput)?;
         let valid = matches!(
@@ -494,15 +495,17 @@ impl<const N: usize> ServiceRegistry<N> {
     }
 
     pub fn required_services_ready(&self) -> bool {
-        self.records[..self.len].iter().flatten().all(|record| {
-            !record.descriptor.required || record.state == ServiceState::Ready
-        })
+        self.records[..self.len]
+            .iter()
+            .flatten()
+            .all(|record| !record.descriptor.required || record.state == ServiceState::Ready)
     }
 
     pub fn required_service_failed(&self) -> bool {
-        self.records[..self.len].iter().flatten().any(|record| {
-            record.descriptor.required && record.state == ServiceState::Failed
-        })
+        self.records[..self.len]
+            .iter()
+            .flatten()
+            .any(|record| record.descriptor.required && record.state == ServiceState::Failed)
     }
 }
 
@@ -730,7 +733,10 @@ mod tests {
         let mut registry = ServiceRegistry::<1>::new();
         let descriptor = ServiceDescriptor::new(b"orbi-notify", true).unwrap();
         assert_eq!(registry.register(descriptor, 1), Ok(0));
-        assert_eq!(registry.register(descriptor, 2), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            registry.register(descriptor, 2),
+            Err(RuntimeError::InvalidInput)
+        );
         assert_eq!(
             registry.register(ServiceDescriptor::new(b"orbi-files", false).unwrap(), 3),
             Err(RuntimeError::CapacityExceeded)
@@ -744,13 +750,25 @@ mod tests {
     #[test]
     fn required_service_gates_runtime_readiness() {
         let mut registry = ServiceRegistry::<2>::new();
-        let required = registry.register(ServiceDescriptor::new(b"orbi-trust", true).unwrap(), 10).unwrap();
-        let optional = registry.register(ServiceDescriptor::new(b"orbi-widgets", false).unwrap(), 11).unwrap();
+        let required = registry
+            .register(ServiceDescriptor::new(b"orbi-trust", true).unwrap(), 10)
+            .unwrap();
+        let optional = registry
+            .register(ServiceDescriptor::new(b"orbi-widgets", false).unwrap(), 11)
+            .unwrap();
         assert!(!registry.required_services_ready());
-        registry.transition(required, ServiceState::Starting, 1).unwrap();
-        registry.transition(required, ServiceState::Ready, 2).unwrap();
-        registry.transition(optional, ServiceState::Starting, 1).unwrap();
-        registry.transition(optional, ServiceState::Failed, 2).unwrap();
+        registry
+            .transition(required, ServiceState::Starting, 1)
+            .unwrap();
+        registry
+            .transition(required, ServiceState::Ready, 2)
+            .unwrap();
+        registry
+            .transition(optional, ServiceState::Starting, 1)
+            .unwrap();
+        registry
+            .transition(optional, ServiceState::Failed, 2)
+            .unwrap();
         assert!(registry.required_services_ready());
         assert!(!registry.required_service_failed());
     }
@@ -758,31 +776,44 @@ mod tests {
     #[test]
     fn service_registry_rejects_stale_generations_and_invalid_transitions() {
         let mut registry = ServiceRegistry::<1>::new();
-        let index = registry.register(ServiceDescriptor::new(b"orbi-files", true).unwrap(), 7).unwrap();
+        let index = registry
+            .register(ServiceDescriptor::new(b"orbi-files", true).unwrap(), 7)
+            .unwrap();
         assert_eq!(
             registry.transition(index, ServiceState::Ready, 1),
             Err(RuntimeError::InvalidTransition)
         );
-        registry.transition(index, ServiceState::Starting, 2).unwrap();
+        registry
+            .transition(index, ServiceState::Starting, 2)
+            .unwrap();
         assert_eq!(
             registry.transition(index, ServiceState::Ready, 2),
             Err(RuntimeError::InvalidTransition)
         );
         registry.transition(index, ServiceState::Ready, 3).unwrap();
-        registry.transition(index, ServiceState::Stopping, 4).unwrap();
-        registry.transition(index, ServiceState::Stopped, 5).unwrap();
-        registry.transition(index, ServiceState::Starting, 6).unwrap();
+        registry
+            .transition(index, ServiceState::Stopping, 4)
+            .unwrap();
+        registry
+            .transition(index, ServiceState::Stopped, 5)
+            .unwrap();
+        registry
+            .transition(index, ServiceState::Starting, 6)
+            .unwrap();
         assert_eq!(registry.get(index).unwrap().generation, 6);
     }
 
     #[test]
     fn required_service_failure_is_reported() {
         let mut registry = ServiceRegistry::<1>::new();
-        let index = registry.register(ServiceDescriptor::new(b"orbi-trust", true).unwrap(), 9).unwrap();
-        registry.transition(index, ServiceState::Starting, 1).unwrap();
+        let index = registry
+            .register(ServiceDescriptor::new(b"orbi-trust", true).unwrap(), 9)
+            .unwrap();
+        registry
+            .transition(index, ServiceState::Starting, 1)
+            .unwrap();
         registry.transition(index, ServiceState::Failed, 2).unwrap();
         assert!(!registry.required_services_ready());
         assert!(registry.required_service_failed());
     }
-
 }
