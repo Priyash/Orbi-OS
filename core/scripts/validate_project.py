@@ -365,3 +365,6 @@ print(f"Orbi structural validation: PASS ({checks} checks)")
 print("Scope: manifests, path dependencies, JSON, XML and selected contract invariants only.")
 print("Not covered: Rust compilation/tests, formatting, Clippy, seL4 validation, sandbox or hardware tests.")
 
+
+# UEFI bootstrap smoke-test runner.
+check((ROOT.parent / "platforms/x86_64/uefi/scripts/qemu_boot_smoke.sh").is_file(), "missing QEMU/OVMF UEFI smoke test")
