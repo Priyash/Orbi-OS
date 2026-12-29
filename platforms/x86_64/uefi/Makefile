@@ -19,7 +19,7 @@ $(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/ke
 $(OUT)/BOOTX64-DEV.EFI: src/orbi_boot.c src/uefi_kernel_loader.c src/kernel_image.c src/kernel_image.h src/kernel_manifest.c src/kernel_manifest.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/orbi_boot.c -o $(OUT)/orbi_boot_dev.obj
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/uefi_kernel_loader.c -o $(OUT)/uefi_kernel_loader_dev.obj
- 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/kernel_image.c -o $(OUT)/kernel_image_dev.obj
+	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/kernel_image.c -o $(OUT)/kernel_image_dev.obj
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/kernel_manifest.c -o $(OUT)/kernel_manifest_dev.obj
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $(OUT)/orbi_boot_dev.obj $(OUT)/uefi_kernel_loader_dev.obj $(OUT)/kernel_image_dev.obj $(OUT)/kernel_manifest_dev.obj
 image: all platforms-kernel
