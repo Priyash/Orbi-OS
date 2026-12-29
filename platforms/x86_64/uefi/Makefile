@@ -8,10 +8,25 @@ $(OUT):
 	mkdir -p $(OUT)
 $(OUT)/orbi_boot.obj: src/orbi_boot.c | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj
-	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $<
-image: all
-	python3 scripts/make_fat12_image.py $(OUT)/BOOTX64.EFI $(OUT)/orbi-uefi-x86_64.img
+$(OUT)/uefi_kernel_loader.obj: src/uefi_kernel_loader.c src/kernel_image.h | $(OUT)
+	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/kernel_image.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
+	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj
+	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
+$(OUT)/BOOTX64-DEV.EFI: src/orbi_boot.c src/uefi_kernel_loader.c src/kernel_image.c src/kernel_image.h | $(OUT)
+	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/orbi_boot.c -o $(OUT)/orbi_boot_dev.obj
+	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/uefi_kernel_loader.c -o $(OUT)/uefi_kernel_loader_dev.obj
+	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/kernel_image.c -o $(OUT)/kernel_image_dev.obj
+	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $(OUT)/orbi_boot_dev.obj $(OUT)/uefi_kernel_loader_dev.obj $(OUT)/kernel_image_dev.obj
+image: all platforms-kernel
+	python3 scripts/make_fat12_image.py $(OUT)/BOOTX64.EFI $(OUT)/orbi-uefi-x86_64.img ../kernel/build/orbi-kernel.elf
+platforms-kernel:
+	$(MAKE) -C ../kernel all
+qemu-image: $(OUT)/BOOTX64-DEV.EFI platforms-kernel
+	python3 scripts/make_fat12_image.py $(OUT)/BOOTX64-DEV.EFI $(OUT)/orbi-uefi-x86_64.img ../kernel/build/orbi-kernel.elf
+qemu-test: qemu-image
+	bash scripts/qemu_boot_smoke.sh
 host-test: | $(OUT)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/kernel_image.c tests/test_kernel_image.c -o $(OUT)/test-kernel-image
 	$(OUT)/test-kernel-image
