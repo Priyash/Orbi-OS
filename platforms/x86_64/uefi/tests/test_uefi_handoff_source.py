@@ -11,7 +11,7 @@ class UefiHandoffSourceTests(unittest.TestCase):
             "/* UEFI requires a fresh memory-map key", 1
         )[0]
         self.assertIn("EFI_MAX_MEMORY_MAP_BYTES", capture)
-        self.assertLess(capture.index("AllocatePool"), capture.index("GetMemoryMap"))
+        self.assertLess(capture.index("status = bs->AllocatePool"), capture.index("status = bs->GetMemoryMap"))
         self.assertIn("map->BufferCapacity", capture)
         self.assertIn("descriptor_size < sizeof(EFI_MEMORY_DESCRIPTOR)", capture)
 
