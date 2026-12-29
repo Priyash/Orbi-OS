@@ -235,7 +235,12 @@ EFI_STATUS orbi_exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs
     UINTN attempt;
     EFI_STATUS status;
     if (bs == (EFI_BOOT_SERVICES *)0 || map == (ORBI_MEMORY_MAP *)0 ||
-        bs->ExitBootServices == 0 || bs->GetMemoryMap == 0) {
+        bs->ExitBootServices == 0 || bs->GetMemoryMap == 0 ||
+        map->Descriptors == (EFI_MEMORY_DESCRIPTOR *)0 || map->MapKey == 0 ||
+        map->BufferCapacity == 0 || map->BufferCapacity > EFI_MAX_MEMORY_MAP_BYTES ||
+        map->MapBytes == 0 || map->MapBytes > map->BufferCapacity ||
+        map->DescriptorSize < sizeof(EFI_MEMORY_DESCRIPTOR) ||
+        map->DescriptorVersion != 1) {
         return EFI_INVALID_PARAMETER;
     }
     for (attempt = 0; attempt < 4; ++attempt) {
@@ -246,7 +251,7 @@ EFI_STATUS orbi_exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs
         status = bs->GetMemoryMap(&map->MapBytes, map->Descriptors, &map->MapKey,
                                   &map->DescriptorSize, &map->DescriptorVersion);
         if (EFI_ERROR(status) || map->DescriptorSize < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-            map->MapBytes > EFI_MAX_MEMORY_MAP_BYTES) return EFI_INVALID_PARAMETER;
+            map->MapBytes > map->BufferCapacity) return EFI_INVALID_PARAMETER;
     }
     return EFI_INVALID_PARAMETER;
 }
