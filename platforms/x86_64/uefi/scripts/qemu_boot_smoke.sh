@@ -38,9 +38,14 @@ if [[ "$status" -ne 124 && "$status" -ne 0 ]]; then
   echo "QEMU exited unexpectedly: $status" >&2
   exit 1
 fi
+if ! grep -Fq "ORBI_UEFI_LOADER_ENTRY_V1" "$tmp/serial.log"; then
+  cat "$tmp/serial.log" >&2
+  echo "UEFI loader entry marker was not observed" >&2
+  exit 1
+fi
 if ! grep -Fq "ORBI_NATIVE_KERNEL_ENTRY_V1" "$tmp/serial.log"; then
   cat "$tmp/serial.log" >&2
   echo "Native kernel entry marker was not observed" >&2
   exit 1
 fi
-echo "QEMU/OVMF native kernel boot smoke test: PASS"
+echo "QEMU/OVMF UEFI-to-native-kernel boot smoke test: PASS"
