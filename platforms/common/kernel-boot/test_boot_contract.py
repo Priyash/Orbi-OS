@@ -10,7 +10,7 @@ class KernelBootContractTests(unittest.TestCase):
         self.kernel = KernelImage(0x200000, len(self.payload), 0, hashlib.sha256(self.payload).hexdigest())
         self.handoff = BootHandoff(
             memory_map_key=7, descriptor_version=1, descriptor_size=48,
-            memory_ranges=(MemoryRange(0x100000, 0x400000, MemoryKind.USABLE),),
+            memory_ranges=(MemoryRange(0x100000, 0x400000, MemoryKind.LOADER),),
             framebuffer_base=0x800000, framebuffer_bytes=0x100000, acpi_rsdp=0x90000,
         )
 
@@ -33,6 +33,11 @@ class KernelBootContractTests(unittest.TestCase):
             MemoryRange(0x200000, 0x1000, MemoryKind.RESERVED),
         ))
         with self.assertRaisesRegex(BootContractError, "overlap"):
+            bad.validate(self.kernel)
+
+    def test_rejects_kernel_in_unallocated_conventional_memory(self):
+        bad = BootHandoff(7, 1, 48, (MemoryRange(0x100000, 0x400000, MemoryKind.USABLE),))
+        with self.assertRaisesRegex(BootContractError, "loader-owned"):
             bad.validate(self.kernel)
 
     def test_rejects_kernel_in_reserved_memory(self):
