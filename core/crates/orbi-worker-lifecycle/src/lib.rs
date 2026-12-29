@@ -67,7 +67,8 @@ impl std::error::Error for LifecycleError {}
 pub trait WorkerResetBackend {
     fn stop_child(&mut self, slot_id: u8, generation: u64) -> Result<(), ResetBackendError>;
     fn revoke_task_authority(&mut self, task_id: &str) -> Result<(), ResetBackendError>;
-    fn clear_task_mailboxes(&mut self, slot_id: u8, task_id: &str) -> Result<(), ResetBackendError>;
+    fn clear_task_mailboxes(&mut self, slot_id: u8, task_id: &str)
+        -> Result<(), ResetBackendError>;
     /// Destroy the prior private address-space backing and construct a fresh
     /// address space from an immutable, verified worker image. The platform
     /// adapter must revoke old frame capabilities, unmap old writable pages,
@@ -286,12 +287,7 @@ mod tests {
             self.stage(ResetStage::ProvisionEpoch)?;
             Ok(self.epoch)
         }
-        fn restart_child(
-            &mut self,
-            _: u8,
-            _: u64,
-            _: [u8; 16],
-        ) -> Result<(), ResetBackendError> {
+        fn restart_child(&mut self, _: u8, _: u64, _: [u8; 16]) -> Result<(), ResetBackendError> {
             self.stage(ResetStage::RestartChild)
         }
     }

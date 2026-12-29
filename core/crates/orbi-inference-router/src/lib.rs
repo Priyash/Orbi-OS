@@ -78,7 +78,10 @@ pub fn route(
 
     let consent = evaluate_cloud(policy, consent_status);
     let (provider, contract_id) = match consent {
-        PolicyDecision::CloudPermitted { provider, contract_id } => (provider, contract_id),
+        PolicyDecision::CloudPermitted {
+            provider,
+            contract_id,
+        } => (provider, contract_id),
         PolicyDecision::LocalPermitted | PolicyDecision::CloudDenied(_) => {
             return RouteDecision {
                 location: ExecutionLocation::None,
@@ -117,7 +120,9 @@ pub fn route(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use orbi_policy::{CloudConsent, CloudConsentReceiptVerifier, CloudConsentStatusVerifier, VerifiedCloudConsent};
+    use orbi_policy::{
+        CloudConsent, CloudConsentReceiptVerifier, CloudConsentStatusVerifier, VerifiedCloudConsent,
+    };
     use orbi_types::{DataClass, ExecutionMode};
 
     struct TestReceiptVerifier;
@@ -127,7 +132,9 @@ mod tests {
         }
     }
     impl CloudConsentStatusVerifier for TestReceiptVerifier {
-        fn is_active(&self, contract_id: &str, _now_unix: u64) -> bool { contract_id == "router-contract" }
+        fn is_active(&self, contract_id: &str, _now_unix: u64) -> bool {
+            contract_id == "router-contract"
+        }
     }
 
     fn test_consent() -> VerifiedCloudConsent {
@@ -162,22 +169,50 @@ mod tests {
     #[test]
     fn local_model_wins_in_auto_mode() {
         let local = ModelProfile {
-            id: "small-local".into(), location: ExecutionLocation::OnDevice,
-            required_memory_mb: 1024, supports_task_class: true, provider: None,
+            id: "small-local".into(),
+            location: ExecutionLocation::OnDevice,
+            required_memory_mb: 1024,
+            supports_task_class: true,
+            provider: None,
         };
-        let device = DeviceProfile { available_memory_mb: 2048, thermal_ok: true, battery_ok: true, network_available: true };
-        let result = route(device, &[local], &[], &policy(ExecutionMode::Auto, None), &TestReceiptVerifier);
+        let device = DeviceProfile {
+            available_memory_mb: 2048,
+            thermal_ok: true,
+            battery_ok: true,
+            network_available: true,
+        };
+        let result = route(
+            device,
+            &[local],
+            &[],
+            &policy(ExecutionMode::Auto, None),
+            &TestReceiptVerifier,
+        );
         assert_eq!(result.location, ExecutionLocation::OnDevice);
     }
 
     #[test]
     fn cloud_is_never_a_silent_fallback() {
         let cloud = ModelProfile {
-            id: "remote-model".into(), location: ExecutionLocation::ApprovedCloud,
-            required_memory_mb: 0, supports_task_class: true, provider: Some("provider-a".into()),
+            id: "remote-model".into(),
+            location: ExecutionLocation::ApprovedCloud,
+            required_memory_mb: 0,
+            supports_task_class: true,
+            provider: Some("provider-a".into()),
         };
-        let device = DeviceProfile { available_memory_mb: 0, thermal_ok: false, battery_ok: false, network_available: true };
-        let result = route(device, &[], &[cloud], &policy(ExecutionMode::Auto, None), &TestReceiptVerifier);
+        let device = DeviceProfile {
+            available_memory_mb: 0,
+            thermal_ok: false,
+            battery_ok: false,
+            network_available: true,
+        };
+        let result = route(
+            device,
+            &[],
+            &[cloud],
+            &policy(ExecutionMode::Auto, None),
+            &TestReceiptVerifier,
+        );
         assert_eq!(result.location, ExecutionLocation::None);
         assert_eq!(result.reason, RouteReason::CloudNotPermitted);
     }
@@ -185,13 +220,30 @@ mod tests {
     #[test]
     fn cloud_requires_matching_explicit_consent() {
         let cloud = ModelProfile {
-            id: "remote-model".into(), location: ExecutionLocation::ApprovedCloud,
-            required_memory_mb: 0, supports_task_class: true, provider: Some("provider-a".into()),
+            id: "remote-model".into(),
+            location: ExecutionLocation::ApprovedCloud,
+            required_memory_mb: 0,
+            supports_task_class: true,
+            provider: Some("provider-a".into()),
         };
         let consent = test_consent();
-        let device = DeviceProfile { available_memory_mb: 0, thermal_ok: false, battery_ok: false, network_available: true };
-        let result = route(device, &[], &[cloud], &policy(ExecutionMode::CloudAllowed, Some(consent)), &TestReceiptVerifier);
+        let device = DeviceProfile {
+            available_memory_mb: 0,
+            thermal_ok: false,
+            battery_ok: false,
+            network_available: true,
+        };
+        let result = route(
+            device,
+            &[],
+            &[cloud],
+            &policy(ExecutionMode::CloudAllowed, Some(consent)),
+            &TestReceiptVerifier,
+        );
         assert_eq!(result.location, ExecutionLocation::ApprovedCloud);
-        assert_eq!(result.consent_contract_id.as_deref(), Some("router-contract"));
+        assert_eq!(
+            result.consent_contract_id.as_deref(),
+            Some("router-contract")
+        );
     }
 }

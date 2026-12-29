@@ -101,13 +101,27 @@ pub enum FrameError {
 }
 
 pub fn encode(frame: &Frame<'_>, output: &mut [u8]) -> Result<usize, FrameError> {
-    if frame.sequence == 0 { return Err(FrameError::InvalidSequence); }
-    if frame.task_id.iter().all(|byte| *byte == 0) { return Err(FrameError::InvalidTaskId); }
-    if frame.sender_epoch.iter().all(|byte| *byte == 0) { return Err(FrameError::InvalidSenderEpoch); }
-    if frame.payload.len() > MAX_PAYLOAD_BYTES { return Err(FrameError::FrameTooLarge); }
-    let total = HEADER_BYTES.checked_add(frame.payload.len()).ok_or(FrameError::FrameTooLarge)?;
-    if total > MAILBOX_BYTES { return Err(FrameError::FrameTooLarge); }
-    if output.len() < total { return Err(FrameError::DestinationTooSmall); }
+    if frame.sequence == 0 {
+        return Err(FrameError::InvalidSequence);
+    }
+    if frame.task_id.iter().all(|byte| *byte == 0) {
+        return Err(FrameError::InvalidTaskId);
+    }
+    if frame.sender_epoch.iter().all(|byte| *byte == 0) {
+        return Err(FrameError::InvalidSenderEpoch);
+    }
+    if frame.payload.len() > MAX_PAYLOAD_BYTES {
+        return Err(FrameError::FrameTooLarge);
+    }
+    let total = HEADER_BYTES
+        .checked_add(frame.payload.len())
+        .ok_or(FrameError::FrameTooLarge)?;
+    if total > MAILBOX_BYTES {
+        return Err(FrameError::FrameTooLarge);
+    }
+    if output.len() < total {
+        return Err(FrameError::DestinationTooSmall);
+    }
 
     output[..total].fill(0);
     output[0..4].copy_from_slice(MAGIC);
@@ -131,27 +145,57 @@ pub fn encode(frame: &Frame<'_>, output: &mut [u8]) -> Result<usize, FrameError>
 }
 
 pub fn decode(input: &[u8]) -> Result<DecodedFrame<'_>, FrameError> {
-    if input.len() < HEADER_BYTES { return Err(FrameError::InvalidLength); }
-    if input.len() > MAILBOX_BYTES { return Err(FrameError::FrameTooLarge); }
-    if &input[0..4] != MAGIC { return Err(FrameError::InvalidMagic); }
+    if input.len() < HEADER_BYTES {
+        return Err(FrameError::InvalidLength);
+    }
+    if input.len() > MAILBOX_BYTES {
+        return Err(FrameError::FrameTooLarge);
+    }
+    if &input[0..4] != MAGIC {
+        return Err(FrameError::InvalidMagic);
+    }
     let version = u16::from_le_bytes([input[4], input[5]]);
-    if version != FRAME_VERSION { return Err(FrameError::UnsupportedVersion); }
-    if input[8..12] != [0, 0, 0, 0] { return Err(FrameError::InvalidFlags); }
+    if version != FRAME_VERSION {
+        return Err(FrameError::UnsupportedVersion);
+    }
+    if input[8..12] != [0, 0, 0, 0] {
+        return Err(FrameError::InvalidFlags);
+    }
 
-    let sequence = u64::from_le_bytes(input[12..20].try_into().map_err(|_| FrameError::InvalidLength)?);
-    if sequence == 0 { return Err(FrameError::InvalidSequence); }
+    let sequence = u64::from_le_bytes(
+        input[12..20]
+            .try_into()
+            .map_err(|_| FrameError::InvalidLength)?,
+    );
+    if sequence == 0 {
+        return Err(FrameError::InvalidSequence);
+    }
     let mut task_id = [0_u8; 16];
     task_id.copy_from_slice(&input[20..36]);
-    if task_id.iter().all(|byte| *byte == 0) { return Err(FrameError::InvalidTaskId); }
+    if task_id.iter().all(|byte| *byte == 0) {
+        return Err(FrameError::InvalidTaskId);
+    }
     let mut capability_ref = [0_u8; 32];
     capability_ref.copy_from_slice(&input[36..68]);
     let mut sender_epoch = [0_u8; 16];
     sender_epoch.copy_from_slice(&input[80..96]);
-    if sender_epoch.iter().all(|byte| *byte == 0) { return Err(FrameError::InvalidSenderEpoch); }
-    let payload_len = u32::from_le_bytes(input[68..72].try_into().map_err(|_| FrameError::InvalidLength)?) as usize;
-    if payload_len > MAX_PAYLOAD_BYTES { return Err(FrameError::FrameTooLarge); }
-    if input.len() != HEADER_BYTES + payload_len { return Err(FrameError::InvalidLength); }
-    if input[73..80].iter().any(|byte| *byte != 0) { return Err(FrameError::NonZeroReservedBytes); }
+    if sender_epoch.iter().all(|byte| *byte == 0) {
+        return Err(FrameError::InvalidSenderEpoch);
+    }
+    let payload_len = u32::from_le_bytes(
+        input[68..72]
+            .try_into()
+            .map_err(|_| FrameError::InvalidLength)?,
+    ) as usize;
+    if payload_len > MAX_PAYLOAD_BYTES {
+        return Err(FrameError::FrameTooLarge);
+    }
+    if input.len() != HEADER_BYTES + payload_len {
+        return Err(FrameError::InvalidLength);
+    }
+    if input[73..80].iter().any(|byte| *byte != 0) {
+        return Err(FrameError::NonZeroReservedBytes);
+    }
     let data_class = decode_data_class(input[72])?;
     let kind = MessageKind::try_from(u16::from_le_bytes([input[6], input[7]]))?;
     let payload = &input[HEADER_BYTES..];
@@ -159,9 +203,19 @@ pub fn decode(input: &[u8]) -> Result<DecodedFrame<'_>, FrameError> {
     hasher.update(&input[..96]);
     hasher.update(payload);
     let digest = hasher.finalize();
-    if digest[..] != input[96..128] { return Err(FrameError::DigestMismatch); }
+    if digest[..] != input[96..128] {
+        return Err(FrameError::DigestMismatch);
+    }
 
-    Ok(DecodedFrame { kind, sequence, task_id, capability_ref, sender_epoch, data_class, payload })
+    Ok(DecodedFrame {
+        kind,
+        sequence,
+        task_id,
+        capability_ref,
+        sender_epoch,
+        data_class,
+        payload,
+    })
 }
 
 /// Verifier boundary for a sender epoch provisioned by the Trust Authority.
@@ -192,13 +246,20 @@ impl VerifiedSenderEpoch {
         authorization_receipt: &str,
         verifier: &V,
     ) -> Result<Self, SequenceError> {
-        if sender_id.trim().is_empty() || sender_id.len() > 128 || channel_id >= 63
+        if sender_id.trim().is_empty()
+            || sender_id.len() > 128
+            || channel_id >= 63
             || sender_epoch.iter().all(|byte| *byte == 0)
             || authorization_receipt.trim().is_empty()
-            || !verifier.verify(&sender_id, channel_id, &sender_epoch, authorization_receipt) {
+            || !verifier.verify(&sender_id, channel_id, &sender_epoch, authorization_receipt)
+        {
             return Err(SequenceError::UnverifiedSenderEpoch);
         }
-        Ok(Self { sender_id, channel_id, sender_epoch })
+        Ok(Self {
+            sender_id,
+            channel_id,
+            sender_epoch,
+        })
     }
 }
 
@@ -232,20 +293,35 @@ impl SequenceGuard {
         }
     }
 
-    pub fn sender_id(&self) -> &str { &self.sender_id }
+    pub fn sender_id(&self) -> &str {
+        &self.sender_id
+    }
 
-    pub fn channel_id(&self) -> u8 { self.channel_id }
+    pub fn channel_id(&self) -> u8 {
+        self.channel_id
+    }
 
     /// Opaque verified sender epoch for frame construction.
-    pub fn epoch(&self) -> &[u8; 16] { &self.sender_epoch }
+    pub fn epoch(&self) -> &[u8; 16] {
+        &self.sender_epoch
+    }
 
     /// The channel's peer identity is fixed at setup. The frame epoch must match
     /// that verified peer epoch and the sequence must be exactly next.
     pub fn accept(&mut self, frame: &DecodedFrame<'_>) -> Result<(), SequenceError> {
-        if frame.sender_epoch != self.sender_epoch { return Err(SequenceError::WrongSenderEpoch); }
-        if frame.sequence <= self.last_sequence { return Err(SequenceError::ReplayOrOutOfOrder); }
-        let expected = self.last_sequence.checked_add(1).ok_or(SequenceError::Exhausted)?;
-        if frame.sequence != expected { return Err(SequenceError::SequenceGap); }
+        if frame.sender_epoch != self.sender_epoch {
+            return Err(SequenceError::WrongSenderEpoch);
+        }
+        if frame.sequence <= self.last_sequence {
+            return Err(SequenceError::ReplayOrOutOfOrder);
+        }
+        let expected = self
+            .last_sequence
+            .checked_add(1)
+            .ok_or(SequenceError::Exhausted)?;
+        if frame.sequence != expected {
+            return Err(SequenceError::SequenceGap);
+        }
         self.last_sequence = frame.sequence;
         Ok(())
     }
@@ -314,39 +390,62 @@ mod tests {
         let mut bytes = [0_u8; MAILBOX_BYTES];
         let written = encode(&sample_frame(b"payload"), &mut bytes).expect("encode");
         bytes[written] = 1;
-        assert_eq!(decode(&bytes[..written + 1]), Err(FrameError::InvalidLength));
+        assert_eq!(
+            decode(&bytes[..written + 1]),
+            Err(FrameError::InvalidLength)
+        );
     }
 
     #[test]
     fn oversized_payload_and_zero_task_id_are_rejected() {
         let payload = vec![0_u8; MAX_PAYLOAD_BYTES + 1];
         let mut bytes = [0_u8; MAILBOX_BYTES];
-        assert_eq!(encode(&sample_frame(&payload), &mut bytes), Err(FrameError::FrameTooLarge));
+        assert_eq!(
+            encode(&sample_frame(&payload), &mut bytes),
+            Err(FrameError::FrameTooLarge)
+        );
         let mut invalid = sample_frame(b"x");
         invalid.task_id = [0; 16];
         assert_eq!(encode(&invalid, &mut bytes), Err(FrameError::InvalidTaskId));
         let mut invalid = sample_frame(b"x");
         invalid.sender_epoch = [0; 16];
-        assert_eq!(encode(&invalid, &mut bytes), Err(FrameError::InvalidSenderEpoch));
+        assert_eq!(
+            encode(&invalid, &mut bytes),
+            Err(FrameError::InvalidSenderEpoch)
+        );
     }
 
     struct TestEpochVerifier;
     impl SenderEpochVerifier for TestEpochVerifier {
         fn verify(&self, sender_id: &str, channel_id: u8, epoch: &[u8; 16], receipt: &str) -> bool {
-            sender_id == "agent_supervisor" && channel_id == 3
-                && *epoch == [4; 16] && receipt == "trusted-test-epoch"
+            sender_id == "agent_supervisor"
+                && channel_id == 3
+                && *epoch == [4; 16]
+                && receipt == "trusted-test-epoch"
         }
     }
 
     #[test]
     fn sequence_guard_requires_verified_epoch_and_blocks_replay_and_gaps() {
         assert_eq!(
-            VerifiedSenderEpoch::verify("agent_supervisor".into(), 3, [4; 16], "spoofed", &TestEpochVerifier).err(),
+            VerifiedSenderEpoch::verify(
+                "agent_supervisor".into(),
+                3,
+                [4; 16],
+                "spoofed",
+                &TestEpochVerifier
+            )
+            .err(),
             Some(SequenceError::UnverifiedSenderEpoch)
         );
         let epoch = VerifiedSenderEpoch::verify(
-            "agent_supervisor".into(), 3, [4; 16], "trusted-test-epoch", &TestEpochVerifier,
-        ).expect("verified epoch");
+            "agent_supervisor".into(),
+            3,
+            [4; 16],
+            "trusted-test-epoch",
+            &TestEpochVerifier,
+        )
+        .expect("verified epoch");
         let mut guard = SequenceGuard::new(epoch);
         let mut bytes = [0_u8; MAILBOX_BYTES];
         let written = encode(&sample_frame(b"one"), &mut bytes).expect("encode");

@@ -16,7 +16,12 @@ const MAX_FIELD: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-pub enum OperationCode { Read = 1, Search = 2, Write = 3, Execute = 4 }
+pub enum OperationCode {
+    Read = 1,
+    Search = 2,
+    Write = 3,
+    Execute = 4,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorizationRpc {
@@ -34,8 +39,13 @@ pub struct AuthorizationRpc {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
-    Allow { remaining_calls: u64, remaining_bytes: u64 },
-    Deny { reason: u16 },
+    Allow {
+        remaining_calls: u64,
+        remaining_bytes: u64,
+    },
+    Deny {
+        reason: u16,
+    },
     Unavailable,
 }
 
@@ -83,8 +93,15 @@ impl<T: TrustTransport> TrustAuthorityClient<T> {
         if task_id.iter().all(|b| *b == 0) || capability_ref.iter().all(|b| *b == 0) {
             return Err(RpcError::InvalidIdentity);
         }
-        Ok(Self { task_id, capability_ref, data_class, outbound_epoch,
-            outbound_sequence: 0, inbound_sequence, transport })
+        Ok(Self {
+            task_id,
+            capability_ref,
+            data_class,
+            outbound_epoch,
+            outbound_sequence: 0,
+            inbound_sequence,
+            transport,
+        })
     }
 
     pub fn authorize(&mut self, request: &AuthorizationRpc) -> Result<Decision, RpcError> {
@@ -92,7 +109,10 @@ impl<T: TrustTransport> TrustAuthorityClient<T> {
         if class_rank(request.data_class_ceiling) > class_rank(self.data_class) {
             return Err(RpcError::WrongDataClass);
         }
-        let next = self.outbound_sequence.checked_add(1).ok_or(RpcError::InvalidIdentity)?;
+        let next = self
+            .outbound_sequence
+            .checked_add(1)
+            .ok_or(RpcError::InvalidIdentity)?;
         let payload = encode_request(next, request)?;
         let mut frame_bytes = [0u8; MAILBOX_BYTES];
         let frame = Frame {
@@ -110,30 +130,54 @@ impl<T: TrustTransport> TrustAuthorityClient<T> {
         // this sequence could turn a retry into a replay.
         self.outbound_sequence = next;
         let response_bytes = self.transport.exchange(&frame_bytes[..frame_len])?;
-        if response_bytes.len() > MAILBOX_BYTES { return Err(RpcError::InvalidResponse); }
+        if response_bytes.len() > MAILBOX_BYTES {
+            return Err(RpcError::InvalidResponse);
+        }
         let decoded = decode(&response_bytes).map_err(|_| RpcError::InvalidResponse)?;
         self.validate_response(&decoded, next, request.data_class_ceiling)?;
-        self.inbound_sequence.accept(&decoded).map_err(RpcError::Sequence)?;
+        self.inbound_sequence
+            .accept(&decoded)
+            .map_err(RpcError::Sequence)?;
         decode_decision(decoded.payload)
     }
 
     fn validate_response(
-        &self, response: &DecodedFrame<'_>, correlation: u64, expected_class: DataClass,
+        &self,
+        response: &DecodedFrame<'_>,
+        correlation: u64,
+        expected_class: DataClass,
     ) -> Result<(), RpcError> {
-        if response.kind != MessageKind::AuthorizationDecision { return Err(RpcError::WrongMessageKind); }
-        if response.task_id != self.task_id { return Err(RpcError::WrongTask); }
-        if response.capability_ref != self.capability_ref { return Err(RpcError::WrongCapability); }
+        if response.kind != MessageKind::AuthorizationDecision {
+            return Err(RpcError::WrongMessageKind);
+        }
+        if response.task_id != self.task_id {
+            return Err(RpcError::WrongTask);
+        }
+        if response.capability_ref != self.capability_ref {
+            return Err(RpcError::WrongCapability);
+        }
         if response.data_class != expected_class
-            || class_rank(response.data_class) > class_rank(self.data_class) {
+            || class_rank(response.data_class) > class_rank(self.data_class)
+        {
             return Err(RpcError::WrongDataClass);
         }
-        if response.payload.len() < 10 { return Err(RpcError::InvalidResponse); }
-        let echoed = u64::from_le_bytes(response.payload[1..9].try_into().map_err(|_| RpcError::InvalidResponse)?);
-        if echoed != correlation { return Err(RpcError::WrongCorrelation); }
+        if response.payload.len() < 10 {
+            return Err(RpcError::InvalidResponse);
+        }
+        let echoed = u64::from_le_bytes(
+            response.payload[1..9]
+                .try_into()
+                .map_err(|_| RpcError::InvalidResponse)?,
+        );
+        if echoed != correlation {
+            return Err(RpcError::WrongCorrelation);
+        }
         Ok(())
     }
 
-    pub fn into_transport(self) -> T { self.transport }
+    pub fn into_transport(self) -> T {
+        self.transport
+    }
 }
 
 fn epoch_bytes(epoch: &VerifiedSenderEpoch) -> &[u8; 16] {
@@ -143,8 +187,14 @@ fn epoch_bytes(epoch: &VerifiedSenderEpoch) -> &[u8; 16] {
 }
 
 fn validate_request(request: &AuthorizationRpc) -> Result<(), RpcError> {
-    for value in [&request.grant_id, &request.principal_id, &request.object_type,
-        &request.object_id, &request.purpose, &request.audience] {
+    for value in [
+        &request.grant_id,
+        &request.principal_id,
+        &request.object_type,
+        &request.object_id,
+        &request.purpose,
+        &request.audience,
+    ] {
         if value.is_empty() || value.len() > MAX_FIELD || value.chars().any(char::is_control) {
             return Err(RpcError::InvalidField);
         }
@@ -160,27 +210,54 @@ fn encode_request(correlation: u64, request: &AuthorizationRpc) -> Result<Vec<u8
     out.push(class_code(request.data_class_ceiling));
     out.extend_from_slice(&request.now_unix.to_le_bytes());
     out.extend_from_slice(&request.bytes.to_le_bytes());
-    for value in [&request.grant_id, &request.principal_id, &request.object_type,
-        &request.object_id, &request.purpose, &request.audience] {
-        if value.len() > u16::MAX as usize { return Err(RpcError::PayloadTooLarge); }
+    for value in [
+        &request.grant_id,
+        &request.principal_id,
+        &request.object_type,
+        &request.object_id,
+        &request.purpose,
+        &request.audience,
+    ] {
+        if value.len() > u16::MAX as usize {
+            return Err(RpcError::PayloadTooLarge);
+        }
         out.extend_from_slice(&(value.len() as u16).to_le_bytes());
         out.extend_from_slice(value.as_bytes());
     }
-    if out.len() > MAILBOX_BYTES - 128 { return Err(RpcError::PayloadTooLarge); }
+    if out.len() > MAILBOX_BYTES - 128 {
+        return Err(RpcError::PayloadTooLarge);
+    }
     Ok(out)
 }
 
 fn decode_decision(payload: &[u8]) -> Result<Decision, RpcError> {
-    if payload.len() < 10 || payload[0] != WIRE_VERSION { return Err(RpcError::InvalidResponse); }
+    if payload.len() < 10 || payload[0] != WIRE_VERSION {
+        return Err(RpcError::InvalidResponse);
+    }
     let code = payload[9];
     match code {
         0 if payload.len() == 26 => {
-            let calls = u64::from_le_bytes(payload[10..18].try_into().map_err(|_| RpcError::InvalidResponse)?);
-            let bytes = u64::from_le_bytes(payload[18..26].try_into().map_err(|_| RpcError::InvalidResponse)?);
-            Ok(Decision::Allow { remaining_calls: calls, remaining_bytes: bytes })
+            let calls = u64::from_le_bytes(
+                payload[10..18]
+                    .try_into()
+                    .map_err(|_| RpcError::InvalidResponse)?,
+            );
+            let bytes = u64::from_le_bytes(
+                payload[18..26]
+                    .try_into()
+                    .map_err(|_| RpcError::InvalidResponse)?,
+            );
+            Ok(Decision::Allow {
+                remaining_calls: calls,
+                remaining_bytes: bytes,
+            })
         }
         1 if payload.len() == 12 => {
-            let reason = u16::from_le_bytes(payload[10..12].try_into().map_err(|_| RpcError::InvalidResponse)?);
+            let reason = u16::from_le_bytes(
+                payload[10..12]
+                    .try_into()
+                    .map_err(|_| RpcError::InvalidResponse)?,
+            );
             Ok(Decision::Deny { reason })
         }
         2 if payload.len() == 10 => Ok(Decision::Unavailable),
@@ -189,9 +266,16 @@ fn decode_decision(payload: &[u8]) -> Result<Decision, RpcError> {
 }
 
 fn class_code(class: DataClass) -> u8 {
-    match class { DataClass::Public => 0, DataClass::Personal => 1, DataClass::Sensitive => 2, DataClass::Restricted => 3 }
+    match class {
+        DataClass::Public => 0,
+        DataClass::Personal => 1,
+        DataClass::Sensitive => 2,
+        DataClass::Restricted => 3,
+    }
 }
-fn class_rank(class: DataClass) -> u8 { class_code(class) }
+fn class_rank(class: DataClass) -> u8 {
+    class_code(class)
+}
 
 #[cfg(test)]
 mod tests {
@@ -201,12 +285,17 @@ mod tests {
     struct Epochs;
     impl SenderEpochVerifier for Epochs {
         fn verify(&self, sender: &str, channel: u8, epoch: &[u8; 16], receipt: &str) -> bool {
-            (sender == "worker-1" && channel == 1 && *epoch == [1;16] && receipt == "worker-ok")
-                || (sender == "trust_authority" && channel == 1 && *epoch == [2;16] && receipt == "trust-ok")
+            (sender == "worker-1" && channel == 1 && *epoch == [1; 16] && receipt == "worker-ok")
+                || (sender == "trust_authority"
+                    && channel == 1
+                    && *epoch == [2; 16]
+                    && receipt == "trust-ok")
         }
     }
 
-    struct FakeTransport { calls: usize }
+    struct FakeTransport {
+        calls: usize,
+    }
     impl TrustTransport for FakeTransport {
         fn exchange(&mut self, request_frame: &[u8]) -> Result<Vec<u8>, RpcError> {
             self.calls += 1;
@@ -219,9 +308,13 @@ mod tests {
             payload.extend_from_slice(&4096u64.to_le_bytes());
             let mut out = [0u8; MAILBOX_BYTES];
             let frame = Frame {
-                kind: MessageKind::AuthorizationDecision, sequence: self.calls as u64,
-                task_id: req.task_id, capability_ref: req.capability_ref,
-                sender_epoch: [2;16], data_class: req.data_class, payload: &payload,
+                kind: MessageKind::AuthorizationDecision,
+                sequence: self.calls as u64,
+                task_id: req.task_id,
+                capability_ref: req.capability_ref,
+                sender_epoch: [2; 16],
+                data_class: req.data_class,
+                payload: &payload,
             };
             let len = encode(&frame, &mut out).map_err(|_| RpcError::EncodeFailure)?;
             Ok(out[..len].to_vec())
@@ -229,24 +322,48 @@ mod tests {
     }
 
     fn client() -> TrustAuthorityClient<FakeTransport> {
-        let worker = VerifiedSenderEpoch::verify("worker-1".into(), 1, [1;16], "worker-ok", &Epochs).unwrap();
-        let trust = VerifiedSenderEpoch::verify("trust_authority".into(), 1, [2;16], "trust-ok", &Epochs).unwrap();
-        TrustAuthorityClient::new([3;16], [4;32], DataClass::Personal, worker,
-            SequenceGuard::new(trust), FakeTransport { calls: 0 }).unwrap()
+        let worker =
+            VerifiedSenderEpoch::verify("worker-1".into(), 1, [1; 16], "worker-ok", &Epochs)
+                .unwrap();
+        let trust =
+            VerifiedSenderEpoch::verify("trust_authority".into(), 1, [2; 16], "trust-ok", &Epochs)
+                .unwrap();
+        TrustAuthorityClient::new(
+            [3; 16],
+            [4; 32],
+            DataClass::Personal,
+            worker,
+            SequenceGuard::new(trust),
+            FakeTransport { calls: 0 },
+        )
+        .unwrap()
     }
 
     fn request() -> AuthorizationRpc {
-        AuthorizationRpc { grant_id:"g1".into(), principal_id:"agent1".into(),
-            object_type:"workspace".into(), object_id:"space/file".into(),
-            operation:OperationCode::Read, purpose:"task".into(), audience:"worker-1".into(),
-            now_unix:100, bytes:10, data_class_ceiling:DataClass::Personal }
+        AuthorizationRpc {
+            grant_id: "g1".into(),
+            principal_id: "agent1".into(),
+            object_type: "workspace".into(),
+            object_id: "space/file".into(),
+            operation: OperationCode::Read,
+            purpose: "task".into(),
+            audience: "worker-1".into(),
+            now_unix: 100,
+            bytes: 10,
+            data_class_ceiling: DataClass::Personal,
+        }
     }
 
     #[test]
     fn rpc_round_trip_accepts_correlated_authority_decision() {
         let mut client = client();
-        assert_eq!(client.authorize(&request()).unwrap(),
-            Decision::Allow { remaining_calls: 9, remaining_bytes: 4096 });
+        assert_eq!(
+            client.authorize(&request()).unwrap(),
+            Decision::Allow {
+                remaining_calls: 9,
+                remaining_bytes: 4096
+            }
+        );
     }
 
     #[test]
@@ -271,10 +388,10 @@ mod tests {
 #[cfg(unix)]
 pub mod unix_transport {
     use super::{RpcError, TrustTransport};
+    use orbi_ipc::MAILBOX_BYTES;
     use std::io::{Read, Write};
     use std::os::unix::net::UnixStream;
     use std::time::Duration;
-    use orbi_ipc::MAILBOX_BYTES;
 
     pub struct UnixStreamTransport {
         stream: UnixStream,
@@ -282,8 +399,12 @@ pub mod unix_transport {
 
     impl UnixStreamTransport {
         pub fn new(stream: UnixStream, timeout: Duration) -> Result<Self, RpcError> {
-            stream.set_read_timeout(Some(timeout)).map_err(|_| RpcError::TransportUnavailable)?;
-            stream.set_write_timeout(Some(timeout)).map_err(|_| RpcError::TransportUnavailable)?;
+            stream
+                .set_read_timeout(Some(timeout))
+                .map_err(|_| RpcError::TransportUnavailable)?;
+            stream
+                .set_write_timeout(Some(timeout))
+                .map_err(|_| RpcError::TransportUnavailable)?;
             Ok(Self { stream })
         }
     }
@@ -293,19 +414,30 @@ pub mod unix_transport {
             if request_frame.is_empty() || request_frame.len() > MAILBOX_BYTES {
                 return Err(RpcError::PayloadTooLarge);
             }
-            let length = u32::try_from(request_frame.len()).map_err(|_| RpcError::PayloadTooLarge)?;
-            self.stream.write_all(&length.to_le_bytes()).map_err(|_| RpcError::TransportUnavailable)?;
-            self.stream.write_all(request_frame).map_err(|_| RpcError::TransportUnavailable)?;
-            self.stream.flush().map_err(|_| RpcError::TransportUnavailable)?;
+            let length =
+                u32::try_from(request_frame.len()).map_err(|_| RpcError::PayloadTooLarge)?;
+            self.stream
+                .write_all(&length.to_le_bytes())
+                .map_err(|_| RpcError::TransportUnavailable)?;
+            self.stream
+                .write_all(request_frame)
+                .map_err(|_| RpcError::TransportUnavailable)?;
+            self.stream
+                .flush()
+                .map_err(|_| RpcError::TransportUnavailable)?;
 
             let mut prefix = [0_u8; 4];
-            self.stream.read_exact(&mut prefix).map_err(|_| RpcError::TransportUnavailable)?;
+            self.stream
+                .read_exact(&mut prefix)
+                .map_err(|_| RpcError::TransportUnavailable)?;
             let response_length = u32::from_le_bytes(prefix) as usize;
             if response_length == 0 || response_length > MAILBOX_BYTES {
                 return Err(RpcError::InvalidResponse);
             }
             let mut response = vec![0_u8; response_length];
-            self.stream.read_exact(&mut response).map_err(|_| RpcError::TransportUnavailable)?;
+            self.stream
+                .read_exact(&mut response)
+                .map_err(|_| RpcError::TransportUnavailable)?;
             Ok(response)
         }
     }
@@ -337,10 +469,13 @@ pub mod unix_transport {
         #[test]
         fn unix_transport_rejects_empty_and_oversized_frames() {
             let (client, _server) = UnixStream::pair().unwrap();
-            let mut transport = UnixStreamTransport::new(client, Duration::from_millis(10)).unwrap();
+            let mut transport =
+                UnixStreamTransport::new(client, Duration::from_millis(10)).unwrap();
             assert_eq!(transport.exchange(&[]), Err(RpcError::PayloadTooLarge));
-            assert_eq!(transport.exchange(&vec![0; MAILBOX_BYTES + 1]), Err(RpcError::PayloadTooLarge));
+            assert_eq!(
+                transport.exchange(&vec![0; MAILBOX_BYTES + 1]),
+                Err(RpcError::PayloadTooLarge)
+            );
         }
     }
-
 }

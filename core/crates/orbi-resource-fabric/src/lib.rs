@@ -2,11 +2,17 @@
 //! Placement is subordinate to policy: resource fit never overrides data residency or consent.
 #![forbid(unsafe_code)]
 
-use orbi_policy::{evaluate_cloud, CloudConsentStatusVerifier, PolicyContext, PolicyDecision, VerifiedCloudConsent};
+use orbi_policy::{
+    evaluate_cloud, CloudConsentStatusVerifier, PolicyContext, PolicyDecision, VerifiedCloudConsent,
+};
 use orbi_types::{DataClass, ExecutionMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NodeKind { OriginDevice, EnrolledPeer, ApprovedCloud }
+pub enum NodeKind {
+    OriginDevice,
+    EnrolledPeer,
+    ApprovedCloud,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComputeNode {
@@ -79,7 +85,9 @@ pub struct VerifiedPeerExecutionConsent(PeerExecutionConsent);
 
 impl std::fmt::Debug for VerifiedPeerExecutionConsent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("VerifiedPeerExecutionConsent").field(&self.0).finish()
+        f.debug_tuple("VerifiedPeerExecutionConsent")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -98,7 +106,9 @@ impl VerifiedPeerExecutionConsent {
         Ok(Self(consent))
     }
 
-    fn consent(&self) -> &PeerExecutionConsent { &self.0 }
+    fn consent(&self) -> &PeerExecutionConsent {
+        &self.0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,7 +133,13 @@ pub struct PlacementPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PlacementReason { OriginDeviceFit, EnrolledPeerFit, ExplicitlyApprovedCloud, LocalOnly, NoPolicyCompliantNode }
+pub enum PlacementReason {
+    OriginDeviceFit,
+    EnrolledPeerFit,
+    ExplicitlyApprovedCloud,
+    LocalOnly,
+    NoPolicyCompliantNode,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlacementDecision {
@@ -134,7 +150,10 @@ pub struct PlacementDecision {
 }
 
 fn resource_fit<V: NodeAttestationVerifier>(
-    node: &ComputeNode, workload: &WorkloadRequirements, now_unix: u64, verifier: &V,
+    node: &ComputeNode,
+    workload: &WorkloadRequirements,
+    now_unix: u64,
+    verifier: &V,
 ) -> bool {
     verifier.verify(node, now_unix)
         && node.attestation.subject_node_id == node.node_id
@@ -143,12 +162,17 @@ fn resource_fit<V: NodeAttestationVerifier>(
         && node.available_cpu_millis >= workload.minimum_cpu_millis
         && (!workload.requires_accelerator || node.accelerator_available)
         && node.thermals_ok
-        && node.supported_workloads.iter().any(|id| id == &workload.workload_id)
+        && node
+            .supported_workloads
+            .iter()
+            .any(|id| id == &workload.workload_id)
         && node.accepted_data_classes.contains(&workload.data_class)
 }
 
 pub fn place<V: NodeAttestationVerifier>(
-    nodes: &[ComputeNode], workload: &WorkloadRequirements, policy: &PlacementPolicy,
+    nodes: &[ComputeNode],
+    workload: &WorkloadRequirements,
+    policy: &PlacementPolicy,
     verifier: &V,
     consent_status: &impl CloudConsentStatusVerifier,
     peer_status: &impl PeerExecutionConsentVerifier,
@@ -157,18 +181,30 @@ pub fn place<V: NodeAttestationVerifier>(
         !policy.required_trust_domain.trim().is_empty()
             && node.kind == NodeKind::OriginDevice
             && node.attestation.trust_domain_id == policy.required_trust_domain
-            && policy.required_region.as_ref().map_or(true, |region| node.region.as_ref() == Some(region))
+            && policy
+                .required_region
+                .as_ref()
+                .map_or(true, |region| node.region.as_ref() == Some(region))
             && resource_fit(node, workload, policy.now_unix, verifier)
     }) {
-        return PlacementDecision { node_id: Some(local.node_id.clone()), authorization_ref: None, reason: PlacementReason::OriginDeviceFit };
+        return PlacementDecision {
+            node_id: Some(local.node_id.clone()),
+            authorization_ref: None,
+            reason: PlacementReason::OriginDeviceFit,
+        };
     }
 
     if policy.mode == ExecutionMode::LocalOnly {
-        return PlacementDecision { node_id: None, authorization_ref: None, reason: PlacementReason::LocalOnly };
+        return PlacementDecision {
+            node_id: None,
+            authorization_ref: None,
+            reason: PlacementReason::LocalOnly,
+        };
     }
 
     if workload.data_class != DataClass::Restricted
-        && !policy.required_trust_domain.trim().is_empty() {
+        && !policy.required_trust_domain.trim().is_empty()
+    {
         if let Some(consent) = &policy.peer_consent {
             let grant = consent.consent();
             if peer_status.is_active(&grant.grant_id, policy.now_unix)
@@ -182,17 +218,28 @@ pub fn place<V: NodeAttestationVerifier>(
                     node.kind == NodeKind::EnrolledPeer
                         && node.node_id == grant.peer_node_id
                         && node.attestation.trust_domain_id == policy.required_trust_domain
-                        && policy.required_region.as_ref().map_or(true, |region| node.region.as_ref() == Some(region))
+                        && policy
+                            .required_region
+                            .as_ref()
+                            .map_or(true, |region| node.region.as_ref() == Some(region))
                         && resource_fit(node, workload, policy.now_unix, verifier)
                 }) {
-                    return PlacementDecision { node_id: Some(peer.node_id.clone()), authorization_ref: Some(grant.grant_id.clone()), reason: PlacementReason::EnrolledPeerFit };
+                    return PlacementDecision {
+                        node_id: Some(peer.node_id.clone()),
+                        authorization_ref: Some(grant.grant_id.clone()),
+                        reason: PlacementReason::EnrolledPeerFit,
+                    };
                 }
             }
         }
     }
 
     if workload.data_class == DataClass::Restricted {
-        return PlacementDecision { node_id: None, authorization_ref: None, reason: PlacementReason::NoPolicyCompliantNode };
+        return PlacementDecision {
+            node_id: None,
+            authorization_ref: None,
+            reason: PlacementReason::NoPolicyCompliantNode,
+        };
     }
 
     let cloud_policy = PolicyContext {
@@ -205,25 +252,40 @@ pub fn place<V: NodeAttestationVerifier>(
         cloud_consent: policy.cloud_consent.clone(),
     };
     let (permitted_provider, contract_id) = match evaluate_cloud(&cloud_policy, consent_status) {
-        PolicyDecision::CloudPermitted { provider, contract_id } => (provider, contract_id),
+        PolicyDecision::CloudPermitted {
+            provider,
+            contract_id,
+        } => (provider, contract_id),
         PolicyDecision::LocalPermitted | PolicyDecision::CloudDenied(_) => {
-            return PlacementDecision { node_id: None, authorization_ref: None, reason: PlacementReason::NoPolicyCompliantNode };
+            return PlacementDecision {
+                node_id: None,
+                authorization_ref: None,
+                reason: PlacementReason::NoPolicyCompliantNode,
+            };
         }
     };
 
     if let Some(cloud) = nodes.iter().find(|node| {
         node.kind == NodeKind::ApprovedCloud
             && node.provider.as_deref() == Some(permitted_provider.as_str())
-            && policy.required_region.as_ref().map_or(true, |region| node.region.as_ref() == Some(region))
+            && policy
+                .required_region
+                .as_ref()
+                .map_or(true, |region| node.region.as_ref() == Some(region))
             && resource_fit(node, workload, policy.now_unix, verifier)
     }) {
         return PlacementDecision {
-            node_id: Some(cloud.node_id.clone()), authorization_ref: Some(contract_id),
+            node_id: Some(cloud.node_id.clone()),
+            authorization_ref: Some(contract_id),
             reason: PlacementReason::ExplicitlyApprovedCloud,
         };
     }
 
-    PlacementDecision { node_id: None, authorization_ref: None, reason: PlacementReason::NoPolicyCompliantNode }
+    PlacementDecision {
+        node_id: None,
+        authorization_ref: None,
+        reason: PlacementReason::NoPolicyCompliantNode,
+    }
 }
 
 #[cfg(test)]
@@ -238,7 +300,9 @@ mod tests {
         }
     }
     impl CloudConsentStatusVerifier for TestReceiptVerifier {
-        fn is_active(&self, contract_id: &str, _now_unix: u64) -> bool { contract_id == "resource-contract" }
+        fn is_active(&self, contract_id: &str, _now_unix: u64) -> bool {
+            contract_id == "resource-contract"
+        }
     }
 
     fn verified_consent() -> VerifiedCloudConsent {
@@ -257,7 +321,6 @@ mod tests {
         consent.authorization_receipt = format!("signed-test-receipt:{}", consent.contract_id);
         VerifiedCloudConsent::verify(consent, &TestReceiptVerifier).expect("test receipt")
     }
-
 
     struct TestPeerConsentVerifier;
     impl PeerExecutionConsentVerifier for TestPeerConsentVerifier {
@@ -281,7 +344,8 @@ mod tests {
             authorization_receipt: String::new(),
         };
         consent.authorization_receipt = format!("peer-test:{}", consent.grant_id);
-        VerifiedPeerExecutionConsent::verify(consent, &TestPeerConsentVerifier).expect("peer receipt")
+        VerifiedPeerExecutionConsent::verify(consent, &TestPeerConsentVerifier)
+            .expect("peer receipt")
     }
 
     struct TestAttestationVerifier;
@@ -295,43 +359,73 @@ mod tests {
         }
     }
 
-    fn verifier() -> TestAttestationVerifier { TestAttestationVerifier }
+    fn verifier() -> TestAttestationVerifier {
+        TestAttestationVerifier
+    }
 
     fn workload() -> WorkloadRequirements {
         WorkloadRequirements {
-            workload_id: "summarise".into(), minimum_memory_mb: 512,
-            minimum_cpu_millis: 500, requires_accelerator: false,
-            data_class: DataClass::Sensitive, purpose: "summarise-selected-content".into(),
+            workload_id: "summarise".into(),
+            minimum_memory_mb: 512,
+            minimum_cpu_millis: 500,
+            requires_accelerator: false,
+            data_class: DataClass::Sensitive,
+            purpose: "summarise-selected-content".into(),
             requested_retention_seconds: 60,
         }
     }
 
     fn node(id: &str, kind: NodeKind) -> ComputeNode {
         ComputeNode {
-            node_id: id.into(), kind, attestation: NodeAttestation {
-                subject_node_id: id.into(), trust_domain_id: "user-domain".into(),
-                valid_until_unix: 10_000, measurement_sha256: "a".repeat(64),
-                issuer_id: "enrollment-authority".into(), signature: vec![1,2,3],
+            node_id: id.into(),
+            kind,
+            attestation: NodeAttestation {
+                subject_node_id: id.into(),
+                trust_domain_id: "user-domain".into(),
+                valid_until_unix: 10_000,
+                measurement_sha256: "a".repeat(64),
+                issuer_id: "enrollment-authority".into(),
+                signature: vec![1, 2, 3],
             },
-            available_memory_mb: 2048, available_cpu_millis: 2000,
-            accelerator_available: true, thermals_ok: true,
+            available_memory_mb: 2048,
+            available_cpu_millis: 2000,
+            accelerator_available: true,
+            thermals_ok: true,
             supported_workloads: vec!["summarise".into()],
             accepted_data_classes: vec![DataClass::Sensitive],
-            provider: None, region: None,
+            provider: None,
+            region: None,
         }
     }
 
     fn policy(mode: ExecutionMode) -> PlacementPolicy {
         PlacementPolicy {
-            mode, required_trust_domain: "user-domain".into(), now_unix: 100,
-            peer_consent: None, cloud_consent: None, required_region: None,
+            mode,
+            required_trust_domain: "user-domain".into(),
+            now_unix: 100,
+            peer_consent: None,
+            cloud_consent: None,
+            required_region: None,
         }
     }
 
     #[test]
     fn origin_device_always_wins_when_it_fits() {
-        let nodes = vec![node("peer-1", NodeKind::EnrolledPeer), node("device", NodeKind::OriginDevice)];
-        let decision = place(&nodes, &workload(), &PlacementPolicy { peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")), ..policy(ExecutionMode::Auto) }, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let nodes = vec![
+            node("peer-1", NodeKind::EnrolledPeer),
+            node("device", NodeKind::OriginDevice),
+        ];
+        let decision = place(
+            &nodes,
+            &workload(),
+            &PlacementPolicy {
+                peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")),
+                ..policy(ExecutionMode::Auto)
+            },
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(decision.node_id.as_deref(), Some("device"));
         assert_eq!(decision.reason, PlacementReason::OriginDeviceFit);
     }
@@ -339,14 +433,28 @@ mod tests {
     #[test]
     fn peer_execution_requires_exact_task_bound_consent() {
         let nodes = vec![node("peer-1", NodeKind::EnrolledPeer)];
-        let denied = place(&nodes, &workload(), &policy(ExecutionMode::Auto), &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let denied = place(
+            &nodes,
+            &workload(),
+            &policy(ExecutionMode::Auto),
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(denied.node_id, None);
 
         let granted_policy = PlacementPolicy {
             peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")),
             ..policy(ExecutionMode::Auto)
         };
-        let allowed = place(&nodes, &workload(), &granted_policy, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let allowed = place(
+            &nodes,
+            &workload(),
+            &granted_policy,
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(allowed.node_id.as_deref(), Some("peer-1"));
         assert_eq!(allowed.authorization_ref.as_deref(), Some("peer-grant-1"));
 
@@ -354,7 +462,14 @@ mod tests {
             peer_consent: Some(peer_consent("peer-1", "different-purpose")),
             ..policy(ExecutionMode::Auto)
         };
-        let denied = place(&nodes, &workload(), &mismatched, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let denied = place(
+            &nodes,
+            &workload(),
+            &mismatched,
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(denied.node_id, None);
     }
 
@@ -365,11 +480,26 @@ mod tests {
         let mut local = node("device", NodeKind::OriginDevice);
         local.accepted_data_classes.push(DataClass::Restricted);
         let peer = node("peer", NodeKind::EnrolledPeer);
-        let chosen = place(&[peer], &restricted, &PlacementPolicy {
-            peer_consent: Some(peer_consent("peer", "summarise-selected-content")), ..policy(ExecutionMode::Auto)
-        }, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let chosen = place(
+            &[peer],
+            &restricted,
+            &PlacementPolicy {
+                peer_consent: Some(peer_consent("peer", "summarise-selected-content")),
+                ..policy(ExecutionMode::Auto)
+            },
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(chosen.node_id, None);
-        let chosen = place(&[local], &restricted, &policy(ExecutionMode::Auto), &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let chosen = place(
+            &[local],
+            &restricted,
+            &policy(ExecutionMode::Auto),
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(chosen.node_id.as_deref(), Some("device"));
     }
 
@@ -377,9 +507,17 @@ mod tests {
     fn expired_device_attestation_is_not_a_placement_candidate() {
         let mut peer = node("peer-1", NodeKind::EnrolledPeer);
         peer.attestation.valid_until_unix = 99;
-        let decision = place(&[peer], &workload(), &PlacementPolicy {
-            peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")), ..policy(ExecutionMode::Auto)
-        }, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let decision = place(
+            &[peer],
+            &workload(),
+            &PlacementPolicy {
+                peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")),
+                ..policy(ExecutionMode::Auto)
+            },
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(decision.node_id, None);
     }
 
@@ -387,9 +525,17 @@ mod tests {
     fn missing_or_invalid_node_attestation_never_qualifies_for_execution() {
         let mut peer = node("peer-1", NodeKind::EnrolledPeer);
         peer.attestation.signature.clear();
-        let decision = place(&[peer], &workload(), &PlacementPolicy {
-            peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")), ..policy(ExecutionMode::Auto)
-        }, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let decision = place(
+            &[peer],
+            &workload(),
+            &PlacementPolicy {
+                peer_consent: Some(peer_consent("peer-1", "summarise-selected-content")),
+                ..policy(ExecutionMode::Auto)
+            },
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(decision.node_id, None);
     }
 
@@ -399,26 +545,56 @@ mod tests {
         cloud.provider = Some("provider-x".into());
         cloud.region = Some("in".into());
         let consent = verified_consent();
-        let allowed = place(&[cloud.clone()], &workload(), &PlacementPolicy {
-            mode: ExecutionMode::CloudAllowed, required_trust_domain: "user-domain".into(),
-            now_unix: 100, peer_consent: None, cloud_consent: Some(consent.clone()), required_region: Some("in".into()),
-        }, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        let allowed = place(
+            &[cloud.clone()],
+            &workload(),
+            &PlacementPolicy {
+                mode: ExecutionMode::CloudAllowed,
+                required_trust_domain: "user-domain".into(),
+                now_unix: 100,
+                peer_consent: None,
+                cloud_consent: Some(consent.clone()),
+                required_region: Some("in".into()),
+            },
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(allowed.node_id.as_deref(), Some("cloud-1"));
-        assert_eq!(allowed.authorization_ref.as_deref(), Some("resource-contract"));
-        let denied = place(&[cloud], &workload(), &PlacementPolicy {
-            mode: ExecutionMode::CloudAllowed, required_trust_domain: "user-domain".into(),
-            now_unix: 100, peer_consent: None, cloud_consent: Some({
-                let mut raw = CloudConsent {
-                    contract_id: "resource-contract".into(), provider: "provider-x".into(),
-                    permitted_data_classes: vec![DataClass::Sensitive], purpose: "different".into(),
-                    expires_at_unix: 500, permitted_regions: vec!["in".into()], max_retention_seconds: 3600,
-                    provider_training: false, terms_sha256: "a".repeat(64), authorization_receipt: String::new(),
-                };
-                raw.authorization_receipt = format!("signed-test-receipt:{}", raw.contract_id);
-                VerifiedCloudConsent::verify(raw, &TestReceiptVerifier).expect("test receipt")
-            }),
-            required_region: Some("in".into()),
-        }, &verifier(), &TestReceiptVerifier, &TestPeerConsentVerifier);
+        assert_eq!(
+            allowed.authorization_ref.as_deref(),
+            Some("resource-contract")
+        );
+        let denied = place(
+            &[cloud],
+            &workload(),
+            &PlacementPolicy {
+                mode: ExecutionMode::CloudAllowed,
+                required_trust_domain: "user-domain".into(),
+                now_unix: 100,
+                peer_consent: None,
+                cloud_consent: Some({
+                    let mut raw = CloudConsent {
+                        contract_id: "resource-contract".into(),
+                        provider: "provider-x".into(),
+                        permitted_data_classes: vec![DataClass::Sensitive],
+                        purpose: "different".into(),
+                        expires_at_unix: 500,
+                        permitted_regions: vec!["in".into()],
+                        max_retention_seconds: 3600,
+                        provider_training: false,
+                        terms_sha256: "a".repeat(64),
+                        authorization_receipt: String::new(),
+                    };
+                    raw.authorization_receipt = format!("signed-test-receipt:{}", raw.contract_id);
+                    VerifiedCloudConsent::verify(raw, &TestReceiptVerifier).expect("test receipt")
+                }),
+                required_region: Some("in".into()),
+            },
+            &verifier(),
+            &TestReceiptVerifier,
+            &TestPeerConsentVerifier,
+        );
         assert_eq!(denied.node_id, None);
     }
 }

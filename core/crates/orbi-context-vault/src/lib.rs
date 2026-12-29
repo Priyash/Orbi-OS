@@ -10,8 +10,8 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use orbi_types::DataClass;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fmt;
 use std::collections::BTreeSet;
+use std::fmt;
 use zeroize::{Zeroize, Zeroizing};
 
 pub const MAX_CAPSULE_BYTES: usize = 1_048_576;
@@ -66,7 +66,10 @@ impl fmt::Debug for RetrievedContextField {
         f.debug_struct("RetrievedContextField")
             .field("field_name", &self.field_name)
             .field("data_class", &self.data_class)
-            .field("content", &format_args!("[REDACTED: {} bytes]", self.content.len()))
+            .field(
+                "content",
+                &format_args!("[REDACTED: {} bytes]", self.content.len()),
+            )
             .finish()
     }
 }
@@ -105,7 +108,10 @@ impl fmt::Debug for CapsuleField {
             .field("field_name", &self.field_name)
             .field("data_class", &self.data_class)
             .field("content_sha256", &self.content_sha256)
-            .field("content", &format_args!("[REDACTED: {} bytes]", self.content.len()))
+            .field(
+                "content",
+                &format_args!("[REDACTED: {} bytes]", self.content.len()),
+            )
             .finish()
     }
 }
@@ -135,7 +141,10 @@ impl fmt::Debug for CapsuleClaims {
         f.debug_struct("CapsuleClaims")
             .field("schema_version", &self.schema_version)
             .field("signing_key_id", &self.signing_key_id)
-            .field("authorization_reference_sha256", &self.authorization_reference_sha256)
+            .field(
+                "authorization_reference_sha256",
+                &self.authorization_reference_sha256,
+            )
             .field("capsule_id", &self.capsule_id)
             .field("task_id", &self.task_id)
             .field("owner_id", &self.owner_id)
@@ -148,7 +157,14 @@ impl fmt::Debug for CapsuleClaims {
             .field("retention_deadline_unix", &self.retention_deadline_unix)
             .field("data_class", &self.data_class)
             .field("field_count", &self.fields.len())
-            .field("payload_bytes", &self.fields.iter().map(|field| field.content.len()).sum::<usize>())
+            .field(
+                "payload_bytes",
+                &self
+                    .fields
+                    .iter()
+                    .map(|field| field.content.len())
+                    .sum::<usize>(),
+            )
             .finish()
     }
 }
@@ -169,8 +185,12 @@ pub struct SignedContextCapsule {
 }
 
 impl SignedContextCapsule {
-    pub fn key_id(&self) -> &str { &self.key_id }
-    pub fn signature(&self) -> &[u8] { &self.signature }
+    pub fn key_id(&self) -> &str {
+        &self.key_id
+    }
+    pub fn signature(&self) -> &[u8] {
+        &self.signature
+    }
 }
 
 impl fmt::Debug for SignedContextCapsule {
@@ -198,7 +218,10 @@ impl CapsuleSigningService {
         }
         let signing_key = SigningKey::from_bytes(&seed);
         seed.zeroize();
-        Ok(Self { key_id, signing_key })
+        Ok(Self {
+            key_id,
+            signing_key,
+        })
     }
 
     pub fn verifying_key_bytes(&self) -> [u8; 32] {
@@ -208,9 +231,18 @@ impl CapsuleSigningService {
     fn sign(&self, claims: CapsuleClaims) -> Result<SignedContextCapsule, VaultError> {
         // The claims are a fixed-order struct and all repeated selections are
         // sorted before construction, giving one canonical JSON byte sequence.
-        let canonical = Zeroizing::new(serde_json::to_vec(&claims).map_err(|_| VaultError::EncodingFailure)?);
-        let signature = self.signing_key.sign(canonical.as_slice()).to_bytes().to_vec();
-        Ok(SignedContextCapsule { claims, key_id: self.key_id.clone(), signature })
+        let canonical =
+            Zeroizing::new(serde_json::to_vec(&claims).map_err(|_| VaultError::EncodingFailure)?);
+        let signature = self
+            .signing_key
+            .sign(canonical.as_slice())
+            .to_bytes()
+            .to_vec();
+        Ok(SignedContextCapsule {
+            claims,
+            key_id: self.key_id.clone(),
+            signature,
+        })
     }
 }
 
@@ -234,9 +266,15 @@ pub trait CapsuleAuthorizationStatusVerifier {
 
 impl CapsuleVerifier {
     pub fn new(key_id: String, key_bytes: [u8; 32]) -> Result<Self, VaultError> {
-        if !valid_identifier(&key_id, 128) { return Err(VaultError::InvalidRequest); }
-        let verifying_key = VerifyingKey::from_bytes(&key_bytes).map_err(|_| VaultError::InvalidSigningKey)?;
-        Ok(Self { key_id, verifying_key })
+        if !valid_identifier(&key_id, 128) {
+            return Err(VaultError::InvalidRequest);
+        }
+        let verifying_key =
+            VerifyingKey::from_bytes(&key_bytes).map_err(|_| VaultError::InvalidSigningKey)?;
+        Ok(Self {
+            key_id,
+            verifying_key,
+        })
     }
 
     /// Verifies cryptographic integrity and all audience/task bindings. This
@@ -257,20 +295,31 @@ impl CapsuleVerifier {
         if capsule.key_id != self.key_id || claims.signing_key_id != self.key_id {
             return Err(VaultError::UntrustedSigningKey);
         }
-        if !is_sha256_hex(&claims.authorization_reference_sha256) { return Err(VaultError::InvalidCapsule); }
-        if !valid_identifier(&claims.capsule_id, 128) || !valid_identifier(&claims.task_id, 128)
-            || claims.task_id != task_id || claims.owner_id != owner_id || claims.agent_id != agent_id
-            || claims.purpose != purpose || claims.audience != audience
-            || claims.audience_kind != audience_kind {
+        if !is_sha256_hex(&claims.authorization_reference_sha256) {
+            return Err(VaultError::InvalidCapsule);
+        }
+        if !valid_identifier(&claims.capsule_id, 128)
+            || !valid_identifier(&claims.task_id, 128)
+            || claims.task_id != task_id
+            || claims.owner_id != owner_id
+            || claims.agent_id != agent_id
+            || claims.purpose != purpose
+            || claims.audience != audience
+            || claims.audience_kind != audience_kind
+        {
             return Err(VaultError::BindingMismatch);
         }
-        if claims.issued_at_unix > now_unix || now_unix >= claims.expires_at_unix
+        if claims.issued_at_unix > now_unix
+            || now_unix >= claims.expires_at_unix
             || now_unix >= claims.retention_deadline_unix
-            || claims.retention_deadline_unix < claims.expires_at_unix {
+            || claims.retention_deadline_unix < claims.expires_at_unix
+        {
             return Err(VaultError::Expired);
         }
-        if claims.schema_version != 2 || claims.fields.is_empty()
-            || claims.fields.len() > MAX_FIELDS {
+        if claims.schema_version != 2
+            || claims.fields.is_empty()
+            || claims.fields.len() > MAX_FIELDS
+        {
             return Err(VaultError::InvalidCapsule);
         }
         let mut aggregate_class = DataClass::Public;
@@ -278,9 +327,11 @@ impl CapsuleVerifier {
         let mut unique_sources = BTreeSet::new();
         let mut total_bytes = 0_usize;
         for field in &claims.fields {
-            if !valid_identifier(&field.source_id, 128) || !valid_field_name(&field.field_name)
+            if !valid_identifier(&field.source_id, 128)
+                || !valid_field_name(&field.field_name)
                 || !is_sha256_hex(&field.content_sha256)
-                || field.content_sha256 != sha256_hex(&field.content) {
+                || field.content_sha256 != sha256_hex(&field.content)
+            {
                 return Err(VaultError::InvalidCapsule);
             }
             let current = (field.source_id.as_str(), field.field_name.as_str());
@@ -289,21 +340,33 @@ impl CapsuleVerifier {
             }
             previous = Some(current);
             unique_sources.insert(field.source_id.as_str());
-            if unique_sources.len() > MAX_SOURCES { return Err(VaultError::InvalidCapsule); }
+            if unique_sources.len() > MAX_SOURCES {
+                return Err(VaultError::InvalidCapsule);
+            }
             if class_rank(field.data_class) > class_rank(aggregate_class) {
                 aggregate_class = field.data_class;
             }
-            total_bytes = total_bytes.checked_add(field.content.len()).ok_or(VaultError::PayloadTooLarge)?;
-            if total_bytes > MAX_CAPSULE_BYTES { return Err(VaultError::PayloadTooLarge); }
+            total_bytes = total_bytes
+                .checked_add(field.content.len())
+                .ok_or(VaultError::PayloadTooLarge)?;
+            if total_bytes > MAX_CAPSULE_BYTES {
+                return Err(VaultError::PayloadTooLarge);
+            }
         }
-        if aggregate_class != claims.data_class { return Err(VaultError::InvalidCapsule); }
-        let canonical = Zeroizing::new(serde_json::to_vec(claims).map_err(|_| VaultError::EncodingFailure)?);
-        let signature = Signature::from_slice(&capsule.signature).map_err(|_| VaultError::InvalidSignature)?;
+        if aggregate_class != claims.data_class {
+            return Err(VaultError::InvalidCapsule);
+        }
+        let canonical =
+            Zeroizing::new(serde_json::to_vec(claims).map_err(|_| VaultError::EncodingFailure)?);
+        let signature =
+            Signature::from_slice(&capsule.signature).map_err(|_| VaultError::InvalidSignature)?;
         if claims.data_class == DataClass::Restricted
-            && audience_kind != CapsuleAudienceKind::TrustedLocalService {
+            && audience_kind != CapsuleAudienceKind::TrustedLocalService
+        {
             return Err(VaultError::DataClassExceeded);
         }
-        self.verifying_key.verify_strict(canonical.as_slice(), &signature)
+        self.verifying_key
+            .verify_strict(canonical.as_slice(), &signature)
             .map_err(|_| VaultError::InvalidSignature)
     }
 
@@ -324,11 +387,18 @@ impl CapsuleVerifier {
         if encoded.len() > MAX_SERIALIZED_CAPSULE_BYTES {
             return Err(VaultError::PayloadTooLarge);
         }
-        let capsule: SignedContextCapsule = serde_json::from_slice(encoded)
-            .map_err(|_| VaultError::InvalidCapsule)?;
+        let capsule: SignedContextCapsule =
+            serde_json::from_slice(encoded).map_err(|_| VaultError::InvalidCapsule)?;
         self.verify_for_delivery(
-            &capsule, task_id, owner_id, agent_id, purpose, audience,
-            audience_kind, now_unix, status,
+            &capsule,
+            task_id,
+            owner_id,
+            agent_id,
+            purpose,
+            audience,
+            audience_kind,
+            now_unix,
+            status,
         )?;
         Ok(capsule)
     }
@@ -349,7 +419,14 @@ impl CapsuleVerifier {
         status: &V,
     ) -> Result<(), VaultError> {
         self.verify_for(
-            capsule, task_id, owner_id, agent_id, purpose, audience, audience_kind, now_unix,
+            capsule,
+            task_id,
+            owner_id,
+            agent_id,
+            purpose,
+            audience,
+            audience_kind,
+            now_unix,
         )?;
         if !status.is_active(
             &capsule.claims.authorization_reference_sha256,
@@ -394,31 +471,45 @@ pub fn issue_capsule<S: ContextSourceAdapter, A: ContextApprovalVerifier>(
 
     // Canonical order makes approval verification and signed serialization use
     // the same exact source/field representation.
-    request.sources.sort_by(|a, b| a.source_id.cmp(&b.source_id));
-    for selection in &mut request.sources { selection.fields.sort(); }
-    if !approval_verifier.verify(&request, now_unix) { return Err(VaultError::ApprovalDenied); }
+    request
+        .sources
+        .sort_by(|a, b| a.source_id.cmp(&b.source_id));
+    for selection in &mut request.sources {
+        selection.fields.sort();
+    }
+    if !approval_verifier.verify(&request, now_unix) {
+        return Err(VaultError::ApprovalDenied);
+    }
 
     let mut capsule_fields = Vec::new();
     let mut total_bytes = 0_usize;
     let mut aggregate_class = DataClass::Public;
     for selection in &request.sources {
-        let mut selected = source_adapter.read_selected_fields(
-            &request.owner_id, &selection.source_id, &selection.fields,
-        ).map_err(|_| VaultError::SourceFailure("source adapter failed".into()))?;
+        let mut selected = source_adapter
+            .read_selected_fields(&request.owner_id, &selection.source_id, &selection.fields)
+            .map_err(|_| VaultError::SourceFailure("source adapter failed".into()))?;
         selected.sort_by(|a, b| a.field_name.cmp(&b.field_name));
         let requested: BTreeSet<&str> = selection.fields.iter().map(String::as_str).collect();
         let mut returned = BTreeSet::new();
         for field in selected {
-            if !requested.contains(field.field_name.as_str()) { return Err(VaultError::UnrequestedField); }
-            if !returned.insert(field.field_name.clone()) { return Err(VaultError::DuplicateField); }
+            if !requested.contains(field.field_name.as_str()) {
+                return Err(VaultError::UnrequestedField);
+            }
+            if !returned.insert(field.field_name.clone()) {
+                return Err(VaultError::DuplicateField);
+            }
             if class_rank(field.data_class) > class_rank(request.data_class_ceiling) {
                 return Err(VaultError::DataClassExceeded);
             }
-            total_bytes = total_bytes.checked_add(field.content.len()).ok_or(VaultError::PayloadTooLarge)?;
+            total_bytes = total_bytes
+                .checked_add(field.content.len())
+                .ok_or(VaultError::PayloadTooLarge)?;
             if total_bytes > request.max_payload_bytes || total_bytes > MAX_CAPSULE_BYTES {
                 return Err(VaultError::PayloadTooLarge);
             }
-            if class_rank(field.data_class) > class_rank(aggregate_class) { aggregate_class = field.data_class; }
+            if class_rank(field.data_class) > class_rank(aggregate_class) {
+                aggregate_class = field.data_class;
+            }
             let content = field.content.to_vec();
             capsule_fields.push(CapsuleField {
                 source_id: selection.source_id.clone(),
@@ -430,10 +521,15 @@ pub fn issue_capsule<S: ContextSourceAdapter, A: ContextApprovalVerifier>(
             // field.content is a Zeroizing<Vec<u8>> and is wiped when the
             // adapter result is dropped at the end of this iteration.
         }
-        if returned.len() != requested.len() { return Err(VaultError::MissingField); }
+        if returned.len() != requested.len() {
+            return Err(VaultError::MissingField);
+        }
     }
-    capsule_fields.sort_by(|a, b| (&a.source_id, &a.field_name).cmp(&(&b.source_id, &b.field_name)));
-    if capsule_fields.is_empty() { return Err(VaultError::InvalidRequest); }
+    capsule_fields
+        .sort_by(|a, b| (&a.source_id, &a.field_name).cmp(&(&b.source_id, &b.field_name)));
+    if capsule_fields.is_empty() {
+        return Err(VaultError::InvalidRequest);
+    }
 
     let authorization_reference_sha256 = sha256_hex(request.authorization_reference.as_bytes());
     let claims = CapsuleClaims {
@@ -457,30 +553,45 @@ pub fn issue_capsule<S: ContextSourceAdapter, A: ContextApprovalVerifier>(
 }
 
 fn validate_request(request: &CapsuleRequest, now_unix: u64) -> Result<(), VaultError> {
-    if !valid_identifier(&request.capsule_id, 128) || !valid_identifier(&request.task_id, 128)
+    if !valid_identifier(&request.capsule_id, 128)
+        || !valid_identifier(&request.task_id, 128)
         || !valid_identifier(&request.owner_id, 128)
-        || !valid_identifier(&request.agent_id, 128) || !valid_text(&request.purpose, 256)
+        || !valid_identifier(&request.agent_id, 128)
+        || !valid_text(&request.purpose, 256)
         || !valid_identifier(&request.audience, 128)
         || !valid_text(&request.authorization_reference, 256)
-        || request.sources.is_empty() || request.sources.len() > MAX_SOURCES
+        || request.sources.is_empty()
+        || request.sources.len() > MAX_SOURCES
         || (request.data_class_ceiling == DataClass::Restricted
             && request.audience_kind != CapsuleAudienceKind::TrustedLocalService)
         || request.expires_at_unix <= now_unix
         || request.retention_deadline_unix < request.expires_at_unix
-        || request.max_payload_bytes == 0 || request.max_payload_bytes > MAX_CAPSULE_BYTES {
+        || request.max_payload_bytes == 0
+        || request.max_payload_bytes > MAX_CAPSULE_BYTES
+    {
         return Err(VaultError::InvalidRequest);
     }
     let mut source_ids = BTreeSet::new();
     let mut field_count = 0_usize;
     for selection in &request.sources {
-        if !valid_identifier(&selection.source_id, 128) || selection.fields.is_empty()
-            || !source_ids.insert(selection.source_id.as_str()) {
+        if !valid_identifier(&selection.source_id, 128)
+            || selection.fields.is_empty()
+            || !source_ids.insert(selection.source_id.as_str())
+        {
             return Err(VaultError::InvalidRequest);
         }
-        field_count = field_count.checked_add(selection.fields.len()).ok_or(VaultError::InvalidRequest)?;
-        if field_count > MAX_FIELDS { return Err(VaultError::InvalidRequest); }
+        field_count = field_count
+            .checked_add(selection.fields.len())
+            .ok_or(VaultError::InvalidRequest)?;
+        if field_count > MAX_FIELDS {
+            return Err(VaultError::InvalidRequest);
+        }
         let mut fields = BTreeSet::new();
-        if selection.fields.iter().any(|name| !valid_field_name(name) || !fields.insert(name.as_str())) {
+        if selection
+            .fields
+            .iter()
+            .any(|name| !valid_field_name(name) || !fields.insert(name.as_str()))
+        {
             return Err(VaultError::InvalidRequest);
         }
     }
@@ -492,11 +603,17 @@ fn valid_text(value: &str, max_len: usize) -> bool {
 }
 
 fn valid_identifier(value: &str, max_len: usize) -> bool {
-    valid_text(value, max_len) && value.chars().all(|ch| ch.is_ascii_alphanumeric() || "_-.:".contains(ch))
+    valid_text(value, max_len)
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "_-.:".contains(ch))
 }
 
 fn valid_field_name(value: &str) -> bool {
-    valid_text(value, 128) && value.chars().all(|ch| ch.is_ascii_alphanumeric() || "_.-".contains(ch))
+    valid_text(value, 128)
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "_.-".contains(ch))
 }
 
 fn class_rank(class: DataClass) -> u8 {
@@ -509,11 +626,18 @@ fn class_rank(class: DataClass) -> u8 {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join("")
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join("")
 }
 
 fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 #[cfg(test)]
@@ -521,25 +645,45 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
-    struct TestStatus { active: bool }
+    struct TestStatus {
+        active: bool,
+    }
     impl CapsuleAuthorizationStatusVerifier for TestStatus {
-        fn is_active(&self, reference: &str, owner: &str, task: &str, audience: &str, _now: u64) -> bool {
-            self.active && is_sha256_hex(reference) && owner == "owner-1"
-                && task == "task-42" && audience == "device-local-agent-1"
+        fn is_active(
+            &self,
+            reference: &str,
+            owner: &str,
+            task: &str,
+            audience: &str,
+            _now: u64,
+        ) -> bool {
+            self.active
+                && is_sha256_hex(reference)
+                && owner == "owner-1"
+                && task == "task-42"
+                && audience == "device-local-agent-1"
         }
     }
 
-    struct TestApproval { accept: bool }
+    struct TestApproval {
+        accept: bool,
+    }
     impl ContextApprovalVerifier for TestApproval {
         fn verify(&self, request: &CapsuleRequest, _now_unix: u64) -> bool {
             self.accept && request.authorization_reference.starts_with("approval:")
         }
     }
 
-    struct TestSource { extra: bool, calls: Cell<u32> }
+    struct TestSource {
+        extra: bool,
+        calls: Cell<u32>,
+    }
     impl ContextSourceAdapter for TestSource {
         fn read_selected_fields(
-            &self, _owner_id: &str, source_id: &str, allowed_fields: &[String],
+            &self,
+            _owner_id: &str,
+            source_id: &str,
+            allowed_fields: &[String],
         ) -> Result<Vec<RetrievedContextField>, VaultError> {
             self.calls.set(self.calls.get() + 1);
             let mut result = Vec::new();
@@ -550,12 +694,15 @@ mod tests {
                     _ => continue,
                 };
                 result.push(RetrievedContextField {
-                    field_name: field.clone(), data_class: class, content: Zeroizing::new(value),
+                    field_name: field.clone(),
+                    data_class: class,
+                    content: Zeroizing::new(value),
                 });
             }
             if self.extra {
                 result.push(RetrievedContextField {
-                    field_name: "private_notes".into(), data_class: DataClass::Sensitive,
+                    field_name: "private_notes".into(),
+                    data_class: DataClass::Sensitive,
                     content: Zeroizing::new(b"should not escape".to_vec()),
                 });
             }
@@ -566,15 +713,22 @@ mod tests {
 
     fn request() -> CapsuleRequest {
         CapsuleRequest {
-            capsule_id: "capsule-1".into(), task_id: "task-42".into(), owner_id: "owner-1".into(),
-            agent_id: "agent-1".into(), purpose: "prepare-approved-summary".into(),
-            audience: "device-local-agent-1".into(), audience_kind: CapsuleAudienceKind::LocalAgent,
+            capsule_id: "capsule-1".into(),
+            task_id: "task-42".into(),
+            owner_id: "owner-1".into(),
+            agent_id: "agent-1".into(),
+            purpose: "prepare-approved-summary".into(),
+            audience: "device-local-agent-1".into(),
+            audience_kind: CapsuleAudienceKind::LocalAgent,
             data_class_ceiling: DataClass::Sensitive,
             sources: vec![SourceSelection {
-                source_id: "contacts".into(), fields: vec!["email".into(), "display_name".into()],
+                source_id: "contacts".into(),
+                fields: vec!["email".into(), "display_name".into()],
             }],
-            expires_at_unix: 200, retention_deadline_unix: 300,
-            max_payload_bytes: 1024, authorization_reference: "approval:42".into(),
+            expires_at_unix: 200,
+            retention_deadline_unix: 300,
+            max_payload_bytes: 1024,
+            authorization_reference: "approval:42".into(),
         }
     }
 
@@ -584,47 +738,171 @@ mod tests {
 
     #[test]
     fn capsule_contains_only_requested_fields_and_is_bound_and_signed() {
-        let source = TestSource { extra: false, calls: Cell::new(0) };
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
         let signing = signer();
-        let capsule = issue_capsule(request(), 100, &source, &TestApproval { accept: true }, &signing).unwrap();
+        let capsule = issue_capsule(
+            request(),
+            100,
+            &source,
+            &TestApproval { accept: true },
+            &signing,
+        )
+        .unwrap();
         assert_eq!(capsule.claims.fields.len(), 2);
         assert_eq!(capsule.claims.fields[0].field_name, "display_name");
-        let verifier = CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
-        assert_eq!(verifier.verify_for(&capsule, "task-42", "owner-1", "agent-1", "prepare-approved-summary", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 150), Ok(()));
-        assert_eq!(verifier.verify_for(&capsule, "task-42", "owner-1", "agent-1", "prepare-approved-summary", "other-device", CapsuleAudienceKind::LocalAgent, 150), Err(VaultError::BindingMismatch));
-        assert_eq!(verifier.verify_for(&capsule, "task-43", "owner-1", "agent-1", "prepare-approved-summary", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 150), Err(VaultError::BindingMismatch));
+        let verifier =
+            CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
+        assert_eq!(
+            verifier.verify_for(
+                &capsule,
+                "task-42",
+                "owner-1",
+                "agent-1",
+                "prepare-approved-summary",
+                "device-local-agent-1",
+                CapsuleAudienceKind::LocalAgent,
+                150
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            verifier.verify_for(
+                &capsule,
+                "task-42",
+                "owner-1",
+                "agent-1",
+                "prepare-approved-summary",
+                "other-device",
+                CapsuleAudienceKind::LocalAgent,
+                150
+            ),
+            Err(VaultError::BindingMismatch)
+        );
+        assert_eq!(
+            verifier.verify_for(
+                &capsule,
+                "task-43",
+                "owner-1",
+                "agent-1",
+                "prepare-approved-summary",
+                "device-local-agent-1",
+                CapsuleAudienceKind::LocalAgent,
+                150
+            ),
+            Err(VaultError::BindingMismatch)
+        );
     }
 
     #[test]
     fn delivery_rechecks_live_approval_and_rejects_revoked_capsules() {
-        let source = TestSource { extra: false, calls: Cell::new(0) };
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
         let signing = signer();
-        let capsule = issue_capsule(request(), 100, &source, &TestApproval { accept: true }, &signing).unwrap();
-        let verifier = CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
-        let binding = ("task-42", "owner-1", "agent-1", "prepare-approved-summary", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 150);
-        assert_eq!(verifier.verify_for_delivery(&capsule, binding.0, binding.1, binding.2, binding.3, binding.4, binding.5, binding.6, &TestStatus { active: true }), Ok(()));
-        assert_eq!(verifier.verify_for_delivery(&capsule, binding.0, binding.1, binding.2, binding.3, binding.4, binding.5, binding.6, &TestStatus { active: false }), Err(VaultError::ApprovalDenied));
+        let capsule = issue_capsule(
+            request(),
+            100,
+            &source,
+            &TestApproval { accept: true },
+            &signing,
+        )
+        .unwrap();
+        let verifier =
+            CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
+        let binding = (
+            "task-42",
+            "owner-1",
+            "agent-1",
+            "prepare-approved-summary",
+            "device-local-agent-1",
+            CapsuleAudienceKind::LocalAgent,
+            150,
+        );
+        assert_eq!(
+            verifier.verify_for_delivery(
+                &capsule,
+                binding.0,
+                binding.1,
+                binding.2,
+                binding.3,
+                binding.4,
+                binding.5,
+                binding.6,
+                &TestStatus { active: true }
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            verifier.verify_for_delivery(
+                &capsule,
+                binding.0,
+                binding.1,
+                binding.2,
+                binding.3,
+                binding.4,
+                binding.5,
+                binding.6,
+                &TestStatus { active: false }
+            ),
+            Err(VaultError::ApprovalDenied)
+        );
     }
 
     #[test]
     fn serialized_capsule_is_size_bounded_before_decode() {
-        let verifier = CapsuleVerifier::new("context-key-1".into(), signer().verifying_key_bytes()).unwrap();
+        let verifier =
+            CapsuleVerifier::new("context-key-1".into(), signer().verifying_key_bytes()).unwrap();
         let oversized = vec![0_u8; MAX_SERIALIZED_CAPSULE_BYTES + 1];
-        assert!(matches!(verifier.decode_and_verify_for_delivery(&oversized, "task-42", "owner-1", "agent-1", "p", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 150, &TestStatus { active: true }), Err(VaultError::PayloadTooLarge)));
+        assert!(matches!(
+            verifier.decode_and_verify_for_delivery(
+                &oversized,
+                "task-42",
+                "owner-1",
+                "agent-1",
+                "p",
+                "device-local-agent-1",
+                CapsuleAudienceKind::LocalAgent,
+                150,
+                &TestStatus { active: true }
+            ),
+            Err(VaultError::PayloadTooLarge)
+        ));
     }
 
     #[test]
     fn denied_approval_prevents_any_source_read() {
-        let source = TestSource { extra: false, calls: Cell::new(0) };
-        let result = issue_capsule(request(), 100, &source, &TestApproval { accept: false }, &signer());
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
+        let result = issue_capsule(
+            request(),
+            100,
+            &source,
+            &TestApproval { accept: false },
+            &signer(),
+        );
         assert_eq!(result.err(), Some(VaultError::ApprovalDenied));
         assert_eq!(source.calls.get(), 0);
     }
 
     #[test]
     fn adapter_cannot_return_unrequested_fields() {
-        let source = TestSource { extra: true, calls: Cell::new(0) };
-        let result = issue_capsule(request(), 100, &source, &TestApproval { accept: true }, &signer());
+        let source = TestSource {
+            extra: true,
+            calls: Cell::new(0),
+        };
+        let result = issue_capsule(
+            request(),
+            100,
+            &source,
+            &TestApproval { accept: true },
+            &signer(),
+        );
         assert_eq!(result.err(), Some(VaultError::UnrequestedField));
     }
 
@@ -632,39 +910,107 @@ mod tests {
     fn sensitive_field_cannot_exceed_approved_class_ceiling() {
         let mut req = request();
         req.data_class_ceiling = DataClass::Personal;
-        let source = TestSource { extra: false, calls: Cell::new(0) };
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
         let result = issue_capsule(req, 100, &source, &TestApproval { accept: true }, &signer());
         assert_eq!(result.err(), Some(VaultError::DataClassExceeded));
     }
 
     #[test]
     fn capsule_content_tampering_fails_signature_validation() {
-        let source = TestSource { extra: false, calls: Cell::new(0) };
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
         let signing = signer();
-        let mut capsule = issue_capsule(request(), 100, &source, &TestApproval { accept: true }, &signing).unwrap();
+        let mut capsule = issue_capsule(
+            request(),
+            100,
+            &source,
+            &TestApproval { accept: true },
+            &signing,
+        )
+        .unwrap();
         capsule.claims.fields[0].content[0] ^= 1;
         capsule.claims.fields[0].content_sha256 = sha256_hex(&capsule.claims.fields[0].content);
-        let verifier = CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
-        assert_eq!(verifier.verify_for(&capsule, "task-42", "owner-1", "agent-1", "prepare-approved-summary", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 150), Err(VaultError::InvalidSignature));
+        let verifier =
+            CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
+        assert_eq!(
+            verifier.verify_for(
+                &capsule,
+                "task-42",
+                "owner-1",
+                "agent-1",
+                "prepare-approved-summary",
+                "device-local-agent-1",
+                CapsuleAudienceKind::LocalAgent,
+                150
+            ),
+            Err(VaultError::InvalidSignature)
+        );
     }
 
     #[test]
     fn capsule_expiry_and_retention_window_are_enforced() {
-        let source = TestSource { extra: false, calls: Cell::new(0) };
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
         let signing = signer();
-        let capsule = issue_capsule(request(), 100, &source, &TestApproval { accept: true }, &signing).unwrap();
-        let verifier = CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
-        assert_eq!(verifier.verify_for(&capsule, "task-42", "owner-1", "agent-1", "prepare-approved-summary", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 200), Err(VaultError::Expired));
-        assert_eq!(verifier.verify_for(&capsule, "task-42", "owner-1", "agent-1", "prepare-approved-summary", "device-local-agent-1", CapsuleAudienceKind::LocalAgent, 300), Err(VaultError::Expired));
+        let capsule = issue_capsule(
+            request(),
+            100,
+            &source,
+            &TestApproval { accept: true },
+            &signing,
+        )
+        .unwrap();
+        let verifier =
+            CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
+        assert_eq!(
+            verifier.verify_for(
+                &capsule,
+                "task-42",
+                "owner-1",
+                "agent-1",
+                "prepare-approved-summary",
+                "device-local-agent-1",
+                CapsuleAudienceKind::LocalAgent,
+                200
+            ),
+            Err(VaultError::Expired)
+        );
+        assert_eq!(
+            verifier.verify_for(
+                &capsule,
+                "task-42",
+                "owner-1",
+                "agent-1",
+                "prepare-approved-summary",
+                "device-local-agent-1",
+                CapsuleAudienceKind::LocalAgent,
+                300
+            ),
+            Err(VaultError::Expired)
+        );
     }
 
     #[test]
     fn restricted_context_is_released_only_to_a_trusted_local_service() {
-        for audience_kind in [CapsuleAudienceKind::LocalAgent, CapsuleAudienceKind::EnrolledPeer, CapsuleAudienceKind::ApprovedCloud] {
+        for audience_kind in [
+            CapsuleAudienceKind::LocalAgent,
+            CapsuleAudienceKind::EnrolledPeer,
+            CapsuleAudienceKind::ApprovedCloud,
+        ] {
             let mut denied = request();
             denied.data_class_ceiling = DataClass::Restricted;
             denied.audience_kind = audience_kind;
-            assert_eq!(validate_request(&denied, 100), Err(VaultError::InvalidRequest));
+            assert_eq!(
+                validate_request(&denied, 100),
+                Err(VaultError::InvalidRequest)
+            );
         }
         let mut trusted_local = request();
         trusted_local.data_class_ceiling = DataClass::Restricted;
@@ -676,7 +1022,10 @@ mod tests {
     fn payload_budget_is_enforced_before_signing() {
         let mut req = request();
         req.max_payload_bytes = 4;
-        let source = TestSource { extra: false, calls: Cell::new(0) };
+        let source = TestSource {
+            extra: false,
+            calls: Cell::new(0),
+        };
         let result = issue_capsule(req, 100, &source, &TestApproval { accept: true }, &signer());
         assert_eq!(result.err(), Some(VaultError::PayloadTooLarge));
     }

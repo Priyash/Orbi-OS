@@ -75,7 +75,11 @@ pub fn transition(state: TaskState, next: TaskState) -> Result<TaskState, Transi
             | (Running, Revoked)
             | (Running, Quarantined)
     );
-    if valid { Ok(next) } else { Err(TransitionError::InvalidTransition) }
+    if valid {
+        Ok(next)
+    } else {
+        Err(TransitionError::InvalidTransition)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,29 +108,57 @@ mod tests {
     #[test]
     fn admission_fails_closed() {
         let ok = AdmissionFacts {
-            authorized: true, capabilities_valid: true, budget_available: true,
-            quota_available: true, data_policy_satisfied: true, executor_trusted: true,
+            authorized: true,
+            capabilities_valid: true,
+            budget_available: true,
+            quota_available: true,
+            data_policy_satisfied: true,
+            executor_trusted: true,
         };
         assert!(admit(ok));
-        assert!(!admit(AdmissionFacts { data_policy_satisfied: false, ..ok }));
-        assert!(!admit(AdmissionFacts { executor_trusted: false, ..ok }));
+        assert!(!admit(AdmissionFacts {
+            data_policy_satisfied: false,
+            ..ok
+        }));
+        assert!(!admit(AdmissionFacts {
+            executor_trusted: false,
+            ..ok
+        }));
     }
 
     #[test]
     fn task_cannot_skip_authorization() {
-        assert_eq!(transition(TaskState::Draft, TaskState::Running), Err(TransitionError::InvalidTransition));
-        assert_eq!(transition(TaskState::Draft, TaskState::Authorized), Ok(TaskState::Authorized));
+        assert_eq!(
+            transition(TaskState::Draft, TaskState::Running),
+            Err(TransitionError::InvalidTransition)
+        );
+        assert_eq!(
+            transition(TaskState::Draft, TaskState::Authorized),
+            Ok(TaskState::Authorized)
+        );
     }
 
     #[test]
     fn revocation_is_terminal_for_run_admission() {
-        assert_eq!(transition(TaskState::Running, TaskState::Revoked), Ok(TaskState::Revoked));
+        assert_eq!(
+            transition(TaskState::Running, TaskState::Revoked),
+            Ok(TaskState::Revoked)
+        );
     }
 
     #[test]
     fn quarantined_work_cannot_be_released_by_generic_transition() {
-        assert_eq!(transition(TaskState::Quarantined, TaskState::Ready), Err(TransitionError::InvalidTransition));
-        assert_eq!(transition(TaskState::Quarantined, TaskState::Completed), Err(TransitionError::InvalidTransition));
-        assert_eq!(transition(TaskState::Quarantined, TaskState::Failed), Err(TransitionError::InvalidTransition));
+        assert_eq!(
+            transition(TaskState::Quarantined, TaskState::Ready),
+            Err(TransitionError::InvalidTransition)
+        );
+        assert_eq!(
+            transition(TaskState::Quarantined, TaskState::Completed),
+            Err(TransitionError::InvalidTransition)
+        );
+        assert_eq!(
+            transition(TaskState::Quarantined, TaskState::Failed),
+            Err(TransitionError::InvalidTransition)
+        );
     }
 }

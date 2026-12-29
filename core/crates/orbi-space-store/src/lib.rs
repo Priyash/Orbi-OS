@@ -79,7 +79,9 @@ impl SpaceState {
 }
 
 fn parse_optional_state(value: Option<&str>) -> Result<Option<SpaceState>, SpaceStoreError> {
-    value.map(|state| SpaceState::from_db(state).ok_or(SpaceStoreError::InvalidSpace)).transpose()
+    value
+        .map(|state| SpaceState::from_db(state).ok_or(SpaceStoreError::InvalidSpace))
+        .transpose()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,7 +160,10 @@ pub enum SpaceStoreError {
     AlreadyExists,
     AlreadyApplied,
     NotFound,
-    Conflict { expected_revision: u64, current_revision: u64 },
+    Conflict {
+        expected_revision: u64,
+        current_revision: u64,
+    },
     InvalidSpace,
     InvalidTransition,
     InvalidEventKey,
@@ -170,7 +175,9 @@ pub enum SpaceStoreError {
 }
 
 impl From<rusqlite::Error> for SpaceStoreError {
-    fn from(value: rusqlite::Error) -> Self { Self::Sql(value.to_string()) }
+    fn from(value: rusqlite::Error) -> Self {
+        Self::Sql(value.to_string())
+    }
 }
 
 pub struct SpaceStore {
@@ -195,11 +202,15 @@ impl SpaceStore {
             "CREATE TABLE IF NOT EXISTS schema_meta (
                  key TEXT PRIMARY KEY NOT NULL,
                  value INTEGER NOT NULL
-             );"
+             );",
         )?;
-        let version: Option<i64> = connection.query_row(
-            "SELECT value FROM schema_meta WHERE key='schema_version'", [], |row| row.get(0)
-        ).optional()?;
+        let version: Option<i64> = connection
+            .query_row(
+                "SELECT value FROM schema_meta WHERE key='schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
         match version {
             None => connection.execute_batch(
                 "BEGIN IMMEDIATE;
@@ -258,9 +269,14 @@ impl SpaceStore {
         Ok(Self { connection })
     }
 
-    pub fn create_space(&mut self, definition: &SpaceDefinition) -> Result<SpaceSnapshot, SpaceStoreError> {
+    pub fn create_space(
+        &mut self,
+        definition: &SpaceDefinition,
+    ) -> Result<SpaceSnapshot, SpaceStoreError> {
         validate_space(definition)?;
-        let tx = self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let inserted = tx.execute(
             "INSERT OR IGNORE INTO spaces
              (space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at)
@@ -269,7 +285,9 @@ impl SpaceStore {
                 definition.idempotency_key, definition.title, definition.objective,
                 class_to_db(definition.data_class), to_i64(definition.created_at_unix)?],
         )?;
-        if inserted != 1 { return Err(SpaceStoreError::AlreadyExists); }
+        if inserted != 1 {
+            return Err(SpaceStoreError::AlreadyExists);
+        }
         tx.execute(
             "INSERT INTO space_events(owner_id,space_id,event_key,event_type,occurred_at,from_state,to_state,detail_code)
              VALUES (?1,?2,?3,'space_created',?4,NULL,'proposed','')",
@@ -277,25 +295,51 @@ impl SpaceStore {
                 format!("space-created:{}", definition.space_id), to_i64(definition.created_at_unix)?],
         )?;
         tx.commit()?;
-        self.get_space(&definition.owner_id, &definition.space_id)?.ok_or(SpaceStoreError::NotFound)
+        self.get_space(&definition.owner_id, &definition.space_id)?
+            .ok_or(SpaceStoreError::NotFound)
     }
 
-    pub fn get_space(&self, owner_id: &str, space_id: &str) -> Result<Option<SpaceSnapshot>, SpaceStoreError> {
+    pub fn get_space(
+        &self,
+        owner_id: &str,
+        space_id: &str,
+    ) -> Result<Option<SpaceSnapshot>, SpaceStoreError> {
         let row: Option<(String,String,String,String,String,String,String,String,i64,i64,i64)> = self.connection.query_row(
             "SELECT space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at
              FROM spaces WHERE owner_id=?1 AND space_id=?2",
             params![owner_id, space_id],
             |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?,row.get(6)?,row.get(7)?,row.get(8)?,row.get(9)?,row.get(10)?))
         ).optional()?;
-        row.map(|(space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at)| {
-            Ok(SpaceSnapshot {
-                space_id, owner_id, intent_id, idempotency_key, title, objective,
-                data_class: class_from_db(&data_class).ok_or(SpaceStoreError::InvalidSpace)?,
-                state: SpaceState::from_db(&state).ok_or(SpaceStoreError::InvalidSpace)?,
-                revision: from_i64(revision)?, created_at_unix: from_i64(created_at)?,
-                updated_at_unix: from_i64(updated_at)?,
-            })
-        }).transpose()
+        row.map(
+            |(
+                space_id,
+                owner_id,
+                intent_id,
+                idempotency_key,
+                title,
+                objective,
+                data_class,
+                state,
+                revision,
+                created_at,
+                updated_at,
+            )| {
+                Ok(SpaceSnapshot {
+                    space_id,
+                    owner_id,
+                    intent_id,
+                    idempotency_key,
+                    title,
+                    objective,
+                    data_class: class_from_db(&data_class).ok_or(SpaceStoreError::InvalidSpace)?,
+                    state: SpaceState::from_db(&state).ok_or(SpaceStoreError::InvalidSpace)?,
+                    revision: from_i64(revision)?,
+                    created_at_unix: from_i64(created_at)?,
+                    updated_at_unix: from_i64(updated_at)?,
+                })
+            },
+        )
+        .transpose()
     }
 
     /// State transitions use optimistic concurrency and a caller-generated event
@@ -311,29 +355,56 @@ impl SpaceStore {
         now: u64,
     ) -> Result<SpaceSnapshot, SpaceStoreError> {
         validate_event_key(event_key)?;
-        let tx = self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if event_exists(&tx, owner_id, space_id, event_key)? { return Err(SpaceStoreError::AlreadyApplied); }
-        let current = read_state_revision(&tx, owner_id, space_id)?;
-        let (current_state, current_revision, current_updated_at) = current.ok_or(SpaceStoreError::NotFound)?;
-        if now < current_updated_at { return Err(SpaceStoreError::NonMonotonicTimestamp); }
-        if current_revision != expected_revision {
-            return Err(SpaceStoreError::Conflict { expected_revision, current_revision });
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if event_exists(&tx, owner_id, space_id, event_key)? {
+            return Err(SpaceStoreError::AlreadyApplied);
         }
-        if !current_state.can_transition_to(next) { return Err(SpaceStoreError::InvalidTransition); }
-        let new_revision = expected_revision.checked_add(1).ok_or(SpaceStoreError::TimestampOutOfRange)?;
+        let current = read_state_revision(&tx, owner_id, space_id)?;
+        let (current_state, current_revision, current_updated_at) =
+            current.ok_or(SpaceStoreError::NotFound)?;
+        if now < current_updated_at {
+            return Err(SpaceStoreError::NonMonotonicTimestamp);
+        }
+        if current_revision != expected_revision {
+            return Err(SpaceStoreError::Conflict {
+                expected_revision,
+                current_revision,
+            });
+        }
+        if !current_state.can_transition_to(next) {
+            return Err(SpaceStoreError::InvalidTransition);
+        }
+        let new_revision = expected_revision
+            .checked_add(1)
+            .ok_or(SpaceStoreError::TimestampOutOfRange)?;
         let changed = tx.execute(
             "UPDATE spaces SET state=?3,revision=?4,updated_at=?5
              WHERE owner_id=?1 AND space_id=?2 AND revision=?6",
-            params![owner_id, space_id, next.as_db(), to_i64(new_revision)?, to_i64(now)?, to_i64(expected_revision)?],
+            params![
+                owner_id,
+                space_id,
+                next.as_db(),
+                to_i64(new_revision)?,
+                to_i64(now)?,
+                to_i64(expected_revision)?
+            ],
         )?;
-        if changed != 1 { return Err(SpaceStoreError::Conflict { expected_revision, current_revision }); }
+        if changed != 1 {
+            return Err(SpaceStoreError::Conflict {
+                expected_revision,
+                current_revision,
+            });
+        }
         tx.execute(
             "INSERT INTO space_events(owner_id,space_id,event_key,event_type,occurred_at,from_state,to_state,detail_code)
              VALUES (?1,?2,?3,'state_transition',?4,?5,?6,?7)",
             params![owner_id, space_id, event_key, to_i64(now)?, current_state.as_db(), next.as_db(), safe_code(detail_code, 64)],
         )?;
         tx.commit()?;
-        self.get_space(owner_id, space_id)?.ok_or(SpaceStoreError::NotFound)
+        self.get_space(owner_id, space_id)?
+            .ok_or(SpaceStoreError::NotFound)
     }
 
     /// Artifacts are append-only metadata over externally stored content-addressed
@@ -349,43 +420,83 @@ impl SpaceStore {
     ) -> Result<ArtifactRecord, SpaceStoreError> {
         validate_event_key(event_key)?;
         validate_artifact(draft)?;
-        let tx = self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if event_exists(&tx, owner_id, space_id, event_key)? { return Err(SpaceStoreError::AlreadyApplied); }
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if event_exists(&tx, owner_id, space_id, event_key)? {
+            return Err(SpaceStoreError::AlreadyApplied);
+        }
         let current = read_full_space(&tx, owner_id, space_id)?;
         let snapshot = current.ok_or(SpaceStoreError::NotFound)?;
         if snapshot.revision != expected_revision {
-            return Err(SpaceStoreError::Conflict { expected_revision, current_revision: snapshot.revision });
+            return Err(SpaceStoreError::Conflict {
+                expected_revision,
+                current_revision: snapshot.revision,
+            });
         }
-        if now < snapshot.updated_at_unix { return Err(SpaceStoreError::NonMonotonicTimestamp); }
-        if !matches!(snapshot.state, SpaceState::Active | SpaceState::AwaitingApproval) {
+        if now < snapshot.updated_at_unix {
+            return Err(SpaceStoreError::NonMonotonicTimestamp);
+        }
+        if !matches!(
+            snapshot.state,
+            SpaceState::Active | SpaceState::AwaitingApproval
+        ) {
             return Err(SpaceStoreError::InvalidTransition);
         }
         if class_rank(draft.data_class) > class_rank(snapshot.data_class) {
             return Err(SpaceStoreError::ArtifactExceedsSpaceClassification);
         }
         let record = ArtifactRecord {
-            space_id: space_id.to_owned(), owner_id: owner_id.to_owned(),
-            artifact_id: draft.artifact_id.clone(), kind: draft.kind.clone(),
-            title: draft.title.clone(), media_type: draft.media_type.clone(),
-            data_class: draft.data_class, content_sha256: draft.content_sha256.clone(),
-            blob_ref: draft.blob_ref.clone(), provenance_ref: draft.provenance_ref.clone(),
+            space_id: space_id.to_owned(),
+            owner_id: owner_id.to_owned(),
+            artifact_id: draft.artifact_id.clone(),
+            kind: draft.kind.clone(),
+            title: draft.title.clone(),
+            media_type: draft.media_type.clone(),
+            data_class: draft.data_class,
+            content_sha256: draft.content_sha256.clone(),
+            blob_ref: draft.blob_ref.clone(),
+            provenance_ref: draft.provenance_ref.clone(),
             created_at_unix: now,
         };
         tx.execute(
             "INSERT INTO artifacts(artifact_id,owner_id,space_id,kind,title,media_type,data_class,
              content_sha256,blob_ref,provenance_ref,created_at)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
-            params![record.artifact_id,record.owner_id,record.space_id,record.kind,record.title,
-                record.media_type,class_to_db(record.data_class),record.content_sha256,
-                record.blob_ref,record.provenance_ref,to_i64(now)?],
+            params![
+                record.artifact_id,
+                record.owner_id,
+                record.space_id,
+                record.kind,
+                record.title,
+                record.media_type,
+                class_to_db(record.data_class),
+                record.content_sha256,
+                record.blob_ref,
+                record.provenance_ref,
+                to_i64(now)?
+            ],
         )?;
-        let new_revision = expected_revision.checked_add(1).ok_or(SpaceStoreError::TimestampOutOfRange)?;
+        let new_revision = expected_revision
+            .checked_add(1)
+            .ok_or(SpaceStoreError::TimestampOutOfRange)?;
         let changed = tx.execute(
             "UPDATE spaces SET revision=?3,updated_at=?4
              WHERE owner_id=?1 AND space_id=?2 AND revision=?5",
-            params![owner_id,space_id,to_i64(new_revision)?,to_i64(now)?,to_i64(expected_revision)?],
+            params![
+                owner_id,
+                space_id,
+                to_i64(new_revision)?,
+                to_i64(now)?,
+                to_i64(expected_revision)?
+            ],
         )?;
-        if changed != 1 { return Err(SpaceStoreError::Conflict { expected_revision, current_revision: snapshot.revision }); }
+        if changed != 1 {
+            return Err(SpaceStoreError::Conflict {
+                expected_revision,
+                current_revision: snapshot.revision,
+            });
+        }
         tx.execute(
             "INSERT INTO space_events(owner_id,space_id,event_key,event_type,occurred_at,from_state,to_state,detail_code)
              VALUES (?1,?2,?3,'artifact_added',?4,?5,?5,?6)",
@@ -397,22 +508,37 @@ impl SpaceStore {
 
     /// Returns metadata-only lifecycle events. Event details are codes, not raw
     /// user content, so the activity surface can explain provenance safely.
-    pub fn list_events(&self, owner_id: &str, space_id: &str) -> Result<Vec<SpaceEvent>, SpaceStoreError> {
+    pub fn list_events(
+        &self,
+        owner_id: &str,
+        space_id: &str,
+    ) -> Result<Vec<SpaceEvent>, SpaceStoreError> {
         let mut statement = self.connection.prepare(
             "SELECT event_id,event_key,event_type,occurred_at,from_state,to_state,detail_code
-             FROM space_events WHERE owner_id=?1 AND space_id=?2 ORDER BY event_id"
+             FROM space_events WHERE owner_id=?1 AND space_id=?2 ORDER BY event_id",
         )?;
-        let rows = statement.query_map(params![owner_id,space_id], |row| {
-            Ok((row.get::<_,i64>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,
-                row.get::<_,i64>(3)?,row.get::<_,Option<String>>(4)?,row.get::<_,Option<String>>(5)?,
-                row.get::<_,String>(6)?))
+        let rows = statement.query_map(params![owner_id, space_id], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, Option<String>>(5)?,
+                row.get::<_, String>(6)?,
+            ))
         })?;
         let mut events = Vec::new();
         for row in rows {
-            let (event_id,event_key,event_type,occurred_at,from_state,to_state,detail_code) = row?;
+            let (event_id, event_key, event_type, occurred_at, from_state, to_state, detail_code) =
+                row?;
             events.push(SpaceEvent {
-                event_id: from_i64(event_id)?, owner_id: owner_id.to_owned(), space_id: space_id.to_owned(),
-                event_key,event_type,occurred_at_unix: from_i64(occurred_at)?,
+                event_id: from_i64(event_id)?,
+                owner_id: owner_id.to_owned(),
+                space_id: space_id.to_owned(),
+                event_key,
+                event_type,
+                occurred_at_unix: from_i64(occurred_at)?,
                 from_state: parse_optional_state(from_state.as_deref())?,
                 to_state: parse_optional_state(to_state.as_deref())?,
                 detail_code,
@@ -421,23 +547,53 @@ impl SpaceStore {
         Ok(events)
     }
 
-    pub fn list_artifacts(&self, owner_id: &str, space_id: &str) -> Result<Vec<ArtifactRecord>, SpaceStoreError> {
+    pub fn list_artifacts(
+        &self,
+        owner_id: &str,
+        space_id: &str,
+    ) -> Result<Vec<ArtifactRecord>, SpaceStoreError> {
         let mut statement = self.connection.prepare(
             "SELECT artifact_id,kind,title,media_type,data_class,content_sha256,blob_ref,provenance_ref,created_at
              FROM artifacts WHERE owner_id=?1 AND space_id=?2 ORDER BY created_at,artifact_id"
         )?;
-        let rows = statement.query_map(params![owner_id,space_id], |row| {
-            Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,
-                row.get::<_,String>(3)?,row.get::<_,String>(4)?,row.get::<_,String>(5)?,
-                row.get::<_,String>(6)?,row.get::<_,String>(7)?,row.get::<_,i64>(8)?))
+        let rows = statement.query_map(params![owner_id, space_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, String>(7)?,
+                row.get::<_, i64>(8)?,
+            ))
         })?;
         let mut artifacts = Vec::new();
         for row in rows {
-            let (artifact_id,kind,title,media_type,data_class,content_sha256,blob_ref,provenance_ref,created_at) = row?;
+            let (
+                artifact_id,
+                kind,
+                title,
+                media_type,
+                data_class,
+                content_sha256,
+                blob_ref,
+                provenance_ref,
+                created_at,
+            ) = row?;
             artifacts.push(ArtifactRecord {
-                space_id: space_id.to_owned(), owner_id: owner_id.to_owned(), artifact_id,
-                kind,title,media_type,data_class: class_from_db(&data_class).ok_or(SpaceStoreError::InvalidArtifact)?,
-                content_sha256,blob_ref,provenance_ref,created_at_unix: from_i64(created_at)?,
+                space_id: space_id.to_owned(),
+                owner_id: owner_id.to_owned(),
+                artifact_id,
+                kind,
+                title,
+                media_type,
+                data_class: class_from_db(&data_class).ok_or(SpaceStoreError::InvalidArtifact)?,
+                content_sha256,
+                blob_ref,
+                provenance_ref,
+                created_at_unix: from_i64(created_at)?,
             });
         }
         Ok(artifacts)
@@ -445,42 +601,68 @@ impl SpaceStore {
 }
 
 fn validate_space(definition: &SpaceDefinition) -> Result<(), SpaceStoreError> {
-    if definition.space_id.trim().is_empty() || definition.owner_id.trim().is_empty()
-        || definition.intent_id.trim().is_empty() || definition.idempotency_key.trim().is_empty()
-        || definition.title.trim().is_empty() || definition.objective.trim().is_empty()
-        || definition.created_at_unix == 0 || definition.space_id.len() > 128
-        || definition.owner_id.len() > 128 || definition.intent_id.len() > 128
-        || definition.idempotency_key.len() > 256 || definition.title.len() > 256
-        || definition.objective.len() > 4096 || has_control_chars(&definition.space_id)
-        || has_control_chars(&definition.owner_id) || has_control_chars(&definition.intent_id)
-        || has_control_chars(&definition.idempotency_key) || has_control_chars(&definition.title)
-        || has_control_chars(&definition.objective) {
+    if definition.space_id.trim().is_empty()
+        || definition.owner_id.trim().is_empty()
+        || definition.intent_id.trim().is_empty()
+        || definition.idempotency_key.trim().is_empty()
+        || definition.title.trim().is_empty()
+        || definition.objective.trim().is_empty()
+        || definition.created_at_unix == 0
+        || definition.space_id.len() > 128
+        || definition.owner_id.len() > 128
+        || definition.intent_id.len() > 128
+        || definition.idempotency_key.len() > 256
+        || definition.title.len() > 256
+        || definition.objective.len() > 4096
+        || has_control_chars(&definition.space_id)
+        || has_control_chars(&definition.owner_id)
+        || has_control_chars(&definition.intent_id)
+        || has_control_chars(&definition.idempotency_key)
+        || has_control_chars(&definition.title)
+        || has_control_chars(&definition.objective)
+    {
         return Err(SpaceStoreError::InvalidSpace);
     }
     Ok(())
 }
 
 fn validate_artifact(draft: &ArtifactDraft) -> Result<(), SpaceStoreError> {
-    if draft.artifact_id.trim().is_empty() || draft.kind.trim().is_empty() || draft.title.trim().is_empty()
-        || draft.media_type.trim().is_empty() || draft.artifact_id.len() > 128 || draft.kind.len() > 64
-        || draft.title.len() > 256 || draft.media_type.len() > 128
-        || has_control_chars(&draft.artifact_id) || has_control_chars(&draft.kind)
-        || has_control_chars(&draft.title) || has_control_chars(&draft.media_type)
+    if draft.artifact_id.trim().is_empty()
+        || draft.kind.trim().is_empty()
+        || draft.title.trim().is_empty()
+        || draft.media_type.trim().is_empty()
+        || draft.artifact_id.len() > 128
+        || draft.kind.len() > 64
+        || draft.title.len() > 256
+        || draft.media_type.len() > 128
+        || has_control_chars(&draft.artifact_id)
+        || has_control_chars(&draft.kind)
+        || has_control_chars(&draft.title)
+        || has_control_chars(&draft.media_type)
         || !is_sha256_hex(&draft.content_sha256)
         || draft.blob_ref != format!("cas://sha256/{}", draft.content_sha256)
-        || !(draft.provenance_ref.starts_with("intent:") || draft.provenance_ref.starts_with("agent:")
-            || draft.provenance_ref.starts_with("tool:") || draft.provenance_ref.starts_with("user:"))
-        || draft.provenance_ref.len() > 512 || has_control_chars(&draft.provenance_ref) {
+        || !(draft.provenance_ref.starts_with("intent:")
+            || draft.provenance_ref.starts_with("agent:")
+            || draft.provenance_ref.starts_with("tool:")
+            || draft.provenance_ref.starts_with("user:"))
+        || draft.provenance_ref.len() > 512
+        || has_control_chars(&draft.provenance_ref)
+    {
         return Err(SpaceStoreError::InvalidArtifact);
     }
     Ok(())
 }
 
 fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-fn has_control_chars(value: &str) -> bool { value.chars().any(char::is_control) }
+fn has_control_chars(value: &str) -> bool {
+    value.chars().any(char::is_control)
+}
 
 fn validate_event_key(value: &str) -> Result<(), SpaceStoreError> {
     if value.trim().is_empty() || value.len() > 128 || has_control_chars(value) {
@@ -526,12 +708,18 @@ fn from_i64(value: i64) -> Result<u64, SpaceStoreError> {
 }
 
 fn safe_code(value: &str, max_len: usize) -> String {
-    value.chars().filter(|ch| ch.is_ascii_alphanumeric() || *ch == '_' || *ch == '-')
-        .take(max_len).collect()
+    value
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '_' || *ch == '-')
+        .take(max_len)
+        .collect()
 }
 
 fn event_exists(
-    tx: &rusqlite::Transaction<'_>, owner_id: &str, space_id: &str, event_key: &str,
+    tx: &rusqlite::Transaction<'_>,
+    owner_id: &str,
+    space_id: &str,
+    event_key: &str,
 ) -> Result<bool, SpaceStoreError> {
     Ok(tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM space_events WHERE owner_id=?1 AND space_id=?2 AND event_key=?3)",
@@ -540,20 +728,31 @@ fn event_exists(
 }
 
 fn read_state_revision(
-    tx: &rusqlite::Transaction<'_>, owner_id: &str, space_id: &str,
-) -> Result<Option<(SpaceState,u64,u64)>, SpaceStoreError> {
-    let row: Option<(String,i64,i64)> = tx.query_row(
-        "SELECT state,revision,updated_at FROM spaces WHERE owner_id=?1 AND space_id=?2",
-        params![owner_id,space_id], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))
-    ).optional()?;
-    row.map(|(state,revision,updated_at)| Ok((
-        SpaceState::from_db(&state).ok_or(SpaceStoreError::InvalidSpace)?,
-        from_i64(revision)?, from_i64(updated_at)?,
-    ))).transpose()
+    tx: &rusqlite::Transaction<'_>,
+    owner_id: &str,
+    space_id: &str,
+) -> Result<Option<(SpaceState, u64, u64)>, SpaceStoreError> {
+    let row: Option<(String, i64, i64)> = tx
+        .query_row(
+            "SELECT state,revision,updated_at FROM spaces WHERE owner_id=?1 AND space_id=?2",
+            params![owner_id, space_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    row.map(|(state, revision, updated_at)| {
+        Ok((
+            SpaceState::from_db(&state).ok_or(SpaceStoreError::InvalidSpace)?,
+            from_i64(revision)?,
+            from_i64(updated_at)?,
+        ))
+    })
+    .transpose()
 }
 
 fn read_full_space(
-    tx: &rusqlite::Transaction<'_>, owner_id: &str, space_id: &str,
+    tx: &rusqlite::Transaction<'_>,
+    owner_id: &str,
+    space_id: &str,
 ) -> Result<Option<SpaceSnapshot>, SpaceStoreError> {
     let row: Option<(String,String,String,String,String,String,String,String,i64,i64,i64)> = tx.query_row(
         "SELECT space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at
@@ -561,14 +760,36 @@ fn read_full_space(
         params![owner_id,space_id],
         |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?,row.get(6)?,row.get(7)?,row.get(8)?,row.get(9)?,row.get(10)?))
     ).optional()?;
-    row.map(|(space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at)| {
-        Ok(SpaceSnapshot {
-            space_id,owner_id,intent_id,idempotency_key,title,objective,
-            data_class: class_from_db(&data_class).ok_or(SpaceStoreError::InvalidSpace)?,
-            state: SpaceState::from_db(&state).ok_or(SpaceStoreError::InvalidSpace)?,
-            revision: from_i64(revision)?,created_at_unix: from_i64(created_at)?,updated_at_unix: from_i64(updated_at)?,
-        })
-    }).transpose()
+    row.map(
+        |(
+            space_id,
+            owner_id,
+            intent_id,
+            idempotency_key,
+            title,
+            objective,
+            data_class,
+            state,
+            revision,
+            created_at,
+            updated_at,
+        )| {
+            Ok(SpaceSnapshot {
+                space_id,
+                owner_id,
+                intent_id,
+                idempotency_key,
+                title,
+                objective,
+                data_class: class_from_db(&data_class).ok_or(SpaceStoreError::InvalidSpace)?,
+                state: SpaceState::from_db(&state).ok_or(SpaceStoreError::InvalidSpace)?,
+                revision: from_i64(revision)?,
+                created_at_unix: from_i64(created_at)?,
+                updated_at_unix: from_i64(updated_at)?,
+            })
+        },
+    )
+    .transpose()
 }
 
 #[cfg(test)]
@@ -577,26 +798,44 @@ mod tests {
 
     fn space() -> SpaceDefinition {
         SpaceDefinition {
-            space_id: "space-launch".into(), owner_id: "owner-a".into(),
-            intent_id: "intent-launch".into(), idempotency_key: "launch-2026".into(),
-            title: "Prepare the launch".into(), objective: "Prepare and review the launch plan".into(),
-            data_class: DataClass::Personal, created_at_unix: 100,
+            space_id: "space-launch".into(),
+            owner_id: "owner-a".into(),
+            intent_id: "intent-launch".into(),
+            idempotency_key: "launch-2026".into(),
+            title: "Prepare the launch".into(),
+            objective: "Prepare and review the launch plan".into(),
+            data_class: DataClass::Personal,
+            created_at_unix: 100,
         }
     }
 
     fn artifact(class: DataClass) -> ArtifactDraft {
         let digest = "a".repeat(64);
         ArtifactDraft {
-            artifact_id: "artifact-1".into(), kind: "document".into(),
-            title: "Launch brief".into(), media_type: "text/markdown".into(),
-            data_class: class, content_sha256: digest.clone(),
-            blob_ref: format!("cas://sha256/{digest}"), provenance_ref: "agent:planner-1".into(),
+            artifact_id: "artifact-1".into(),
+            kind: "document".into(),
+            title: "Launch brief".into(),
+            media_type: "text/markdown".into(),
+            data_class: class,
+            content_sha256: digest.clone(),
+            blob_ref: format!("cas://sha256/{digest}"),
+            provenance_ref: "agent:planner-1".into(),
         }
     }
 
     fn activate(store: &mut SpaceStore) -> SpaceSnapshot {
         store.create_space(&space()).unwrap();
-        store.transition("owner-a", "space-launch", 0, SpaceState::Active, "activate-1", "user_started", 101).unwrap()
+        store
+            .transition(
+                "owner-a",
+                "space-launch",
+                0,
+                SpaceState::Active,
+                "activate-1",
+                "user_started",
+                101,
+            )
+            .unwrap()
     }
 
     #[test]
@@ -605,7 +844,17 @@ mod tests {
         let created = store.create_space(&space()).unwrap();
         assert_eq!(created.state, SpaceState::Proposed);
         assert_eq!(created.revision, 0);
-        let active = store.transition("owner-a", "space-launch", 0, SpaceState::Active, "activate-1", "user_started", 101).unwrap();
+        let active = store
+            .transition(
+                "owner-a",
+                "space-launch",
+                0,
+                SpaceState::Active,
+                "activate-1",
+                "user_started",
+                101,
+            )
+            .unwrap();
         assert_eq!(active.revision, 1);
         assert_eq!(active.state, SpaceState::Active);
     }
@@ -614,69 +863,207 @@ mod tests {
     fn owner_scope_prevents_cross_owner_space_reads() {
         let mut store = SpaceStore::in_memory().unwrap();
         store.create_space(&space()).unwrap();
-        assert!(store.get_space("owner-b", "space-launch").unwrap().is_none());
+        assert!(store
+            .get_space("owner-b", "space-launch")
+            .unwrap()
+            .is_none());
     }
 
     #[test]
     fn optimistic_revision_prevents_lost_updates_and_event_key_is_idempotent() {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
-        let updated = store.transition("owner-a", "space-launch", 1, SpaceState::Paused, "pause-1", "user_paused", 102).unwrap();
+        let updated = store
+            .transition(
+                "owner-a",
+                "space-launch",
+                1,
+                SpaceState::Paused,
+                "pause-1",
+                "user_paused",
+                102,
+            )
+            .unwrap();
         assert_eq!(updated.revision, 2);
-        assert_eq!(store.transition("owner-a", "space-launch", 1, SpaceState::Paused, "pause-1", "user_paused", 103), Err(SpaceStoreError::AlreadyApplied));
-        assert!(matches!(store.transition("owner-a", "space-launch", 1, SpaceState::Active, "resume-1", "user_resumed", 104), Err(SpaceStoreError::Conflict { .. })));
+        assert_eq!(
+            store.transition(
+                "owner-a",
+                "space-launch",
+                1,
+                SpaceState::Paused,
+                "pause-1",
+                "user_paused",
+                103
+            ),
+            Err(SpaceStoreError::AlreadyApplied)
+        );
+        assert!(matches!(
+            store.transition(
+                "owner-a",
+                "space-launch",
+                1,
+                SpaceState::Active,
+                "resume-1",
+                "user_resumed",
+                104
+            ),
+            Err(SpaceStoreError::Conflict { .. })
+        ));
     }
 
     #[test]
     fn completed_spaces_cannot_be_resumed() {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
-        store.transition("owner-a", "space-launch", 1, SpaceState::Completed, "complete-1", "outcome_verified", 102).unwrap();
-        assert_eq!(store.transition("owner-a", "space-launch", 2, SpaceState::Active, "resume-1", "bad_transition", 103), Err(SpaceStoreError::InvalidTransition));
+        store
+            .transition(
+                "owner-a",
+                "space-launch",
+                1,
+                SpaceState::Completed,
+                "complete-1",
+                "outcome_verified",
+                102,
+            )
+            .unwrap();
+        assert_eq!(
+            store.transition(
+                "owner-a",
+                "space-launch",
+                2,
+                SpaceState::Active,
+                "resume-1",
+                "bad_transition",
+                103
+            ),
+            Err(SpaceStoreError::InvalidTransition)
+        );
     }
 
     #[test]
     fn artifact_must_respect_space_data_class_and_content_address() {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
-        assert_eq!(store.add_artifact("owner-a", "space-launch", 1, "artifact-event-1", &artifact(DataClass::Sensitive), 102), Err(SpaceStoreError::ArtifactExceedsSpaceClassification));
+        assert_eq!(
+            store.add_artifact(
+                "owner-a",
+                "space-launch",
+                1,
+                "artifact-event-1",
+                &artifact(DataClass::Sensitive),
+                102
+            ),
+            Err(SpaceStoreError::ArtifactExceedsSpaceClassification)
+        );
         let mut invalid = artifact(DataClass::Personal);
         invalid.blob_ref = "cas://sha256/not-the-digest".into();
-        assert_eq!(store.add_artifact("owner-a", "space-launch", 1, "artifact-event-2", &invalid, 102), Err(SpaceStoreError::InvalidArtifact));
+        assert_eq!(
+            store.add_artifact(
+                "owner-a",
+                "space-launch",
+                1,
+                "artifact-event-2",
+                &invalid,
+                102
+            ),
+            Err(SpaceStoreError::InvalidArtifact)
+        );
     }
 
     #[test]
     fn artifact_append_updates_space_revision_and_is_owner_scoped() {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
-        let record = store.add_artifact("owner-a", "space-launch", 1, "artifact-event-1", &artifact(DataClass::Personal), 102).unwrap();
+        let record = store
+            .add_artifact(
+                "owner-a",
+                "space-launch",
+                1,
+                "artifact-event-1",
+                &artifact(DataClass::Personal),
+                102,
+            )
+            .unwrap();
         assert_eq!(record.provenance_ref, "agent:planner-1");
-        assert_eq!(store.get_space("owner-a", "space-launch").unwrap().unwrap().revision, 2);
-        assert_eq!(store.list_artifacts("owner-b", "space-launch").unwrap().len(), 0);
-        assert_eq!(store.list_artifacts("owner-a", "space-launch").unwrap(), vec![record]);
+        assert_eq!(
+            store
+                .get_space("owner-a", "space-launch")
+                .unwrap()
+                .unwrap()
+                .revision,
+            2
+        );
+        assert_eq!(
+            store
+                .list_artifacts("owner-b", "space-launch")
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            store.list_artifacts("owner-a", "space-launch").unwrap(),
+            vec![record]
+        );
     }
 
     #[test]
     fn duplicate_artifact_event_key_is_not_applied_twice() {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
-        store.add_artifact("owner-a", "space-launch", 1, "artifact-event-1", &artifact(DataClass::Personal), 102).unwrap();
-        assert_eq!(store.add_artifact("owner-a", "space-launch", 2, "artifact-event-1", &artifact(DataClass::Personal), 103), Err(SpaceStoreError::AlreadyApplied));
-        assert_eq!(store.list_artifacts("owner-a", "space-launch").unwrap().len(), 1);
+        store
+            .add_artifact(
+                "owner-a",
+                "space-launch",
+                1,
+                "artifact-event-1",
+                &artifact(DataClass::Personal),
+                102,
+            )
+            .unwrap();
+        assert_eq!(
+            store.add_artifact(
+                "owner-a",
+                "space-launch",
+                2,
+                "artifact-event-1",
+                &artifact(DataClass::Personal),
+                103
+            ),
+            Err(SpaceStoreError::AlreadyApplied)
+        );
+        assert_eq!(
+            store
+                .list_artifacts("owner-a", "space-launch")
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]
     fn space_timeline_is_owner_scoped_and_contains_no_raw_content() {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
-        store.transition("owner-a", "space-launch", 1, SpaceState::AwaitingApproval,
-            "approval-1", "external_send_pending", 102).unwrap();
+        store
+            .transition(
+                "owner-a",
+                "space-launch",
+                1,
+                SpaceState::AwaitingApproval,
+                "approval-1",
+                "external_send_pending",
+                102,
+            )
+            .unwrap();
         let events = store.list_events("owner-a", "space-launch").unwrap();
         assert_eq!(events.len(), 3);
         assert_eq!(events[2].from_state, Some(SpaceState::Active));
         assert_eq!(events[2].to_state, Some(SpaceState::AwaitingApproval));
         assert_eq!(events[2].detail_code, "external_send_pending");
-        assert!(store.list_events("owner-b", "space-launch").unwrap().is_empty());
+        assert!(store
+            .list_events("owner-b", "space-launch")
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -685,6 +1072,9 @@ mod tests {
         store.create_space(&space()).unwrap();
         let mut duplicate = space();
         duplicate.space_id = "space-launch-2".into();
-        assert_eq!(store.create_space(&duplicate), Err(SpaceStoreError::AlreadyExists));
+        assert_eq!(
+            store.create_space(&duplicate),
+            Err(SpaceStoreError::AlreadyExists)
+        );
     }
 }

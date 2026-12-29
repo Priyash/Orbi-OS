@@ -1,8 +1,8 @@
 //! Deterministic privacy policy checks. Model output is never policy input.
 #![forbid(unsafe_code)]
 
-use std::fmt;
 use orbi_types::{DataClass, ExecutionMode};
+use std::fmt;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct CloudConsent {
@@ -57,7 +57,9 @@ pub struct VerifiedCloudConsent(CloudConsent);
 
 impl fmt::Debug for VerifiedCloudConsent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("VerifiedCloudConsent").field(&self.0).finish()
+        f.debug_tuple("VerifiedCloudConsent")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -66,7 +68,8 @@ impl VerifiedCloudConsent {
         consent: CloudConsent,
         verifier: &V,
     ) -> Result<Self, &'static str> {
-        if consent.contract_id.trim().is_empty() || consent.authorization_receipt.trim().is_empty() {
+        if consent.contract_id.trim().is_empty() || consent.authorization_receipt.trim().is_empty()
+        {
             return Err("cloud consent receipt is incomplete");
         }
         if !verifier.verify_receipt(&consent) {
@@ -75,7 +78,9 @@ impl VerifiedCloudConsent {
         Ok(Self(consent))
     }
 
-    fn consent(&self) -> &CloudConsent { &self.0 }
+    fn consent(&self) -> &CloudConsent {
+        &self.0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +97,10 @@ pub struct PolicyContext {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PolicyDecision {
     LocalPermitted,
-    CloudPermitted { provider: String, contract_id: String },
+    CloudPermitted {
+        provider: String,
+        contract_id: String,
+    },
     CloudDenied(&'static str),
 }
 
@@ -100,7 +108,10 @@ fn is_sha256_hex(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-pub fn evaluate_cloud<V: CloudConsentStatusVerifier>(context: &PolicyContext, status: &V) -> PolicyDecision {
+pub fn evaluate_cloud<V: CloudConsentStatusVerifier>(
+    context: &PolicyContext,
+    status: &V,
+) -> PolicyDecision {
     if context.mode == ExecutionMode::LocalOnly {
         return PolicyDecision::CloudDenied("local-only mode");
     }
@@ -117,8 +128,10 @@ pub fn evaluate_cloud<V: CloudConsentStatusVerifier>(context: &PolicyContext, st
     if !status.is_active(&consent.contract_id, context.now_unix) {
         return PolicyDecision::CloudDenied("cloud consent is revoked or inactive");
     }
-    if consent.provider.trim().is_empty() || consent.purpose.trim().is_empty()
-        || context.requested_purpose.trim().is_empty() {
+    if consent.provider.trim().is_empty()
+        || consent.purpose.trim().is_empty()
+        || context.requested_purpose.trim().is_empty()
+    {
         return PolicyDecision::CloudDenied("provider and purpose must be explicit");
     }
     if consent.expires_at_unix <= context.now_unix {
@@ -131,7 +144,11 @@ pub fn evaluate_cloud<V: CloudConsentStatusVerifier>(context: &PolicyContext, st
         return PolicyDecision::CloudDenied("data class not permitted");
     }
     if context.requested_region.trim().is_empty()
-        || !consent.permitted_regions.iter().any(|region| region == &context.requested_region) {
+        || !consent
+            .permitted_regions
+            .iter()
+            .any(|region| region == &context.requested_region)
+    {
         return PolicyDecision::CloudDenied("execution region is not explicitly permitted");
     }
     if context.requested_retention_seconds > consent.max_retention_seconds {
@@ -219,7 +236,10 @@ mod tests {
     #[test]
     fn local_only_cannot_be_overridden_by_consent() {
         assert_eq!(
-            evaluate_cloud(&context(ExecutionMode::LocalOnly, Some(verified_consent())), &TestReceiptVerifier),
+            evaluate_cloud(
+                &context(ExecutionMode::LocalOnly, Some(verified_consent())),
+                &TestReceiptVerifier
+            ),
             PolicyDecision::CloudDenied("local-only mode")
         );
     }
@@ -228,49 +248,78 @@ mod tests {
     fn restricted_data_never_routes_to_cloud_even_with_consent() {
         let mut context = context(ExecutionMode::CloudAllowed, Some(verified_consent()));
         context.data_class = DataClass::Restricted;
-        assert_eq!(evaluate_cloud(&context, &TestReceiptVerifier), PolicyDecision::CloudDenied("restricted data cannot leave the device"));
+        assert_eq!(
+            evaluate_cloud(&context, &TestReceiptVerifier),
+            PolicyDecision::CloudDenied("restricted data cannot leave the device")
+        );
     }
 
     #[test]
     fn purpose_must_match() {
         let mut context = context(ExecutionMode::CloudAllowed, Some(verified_consent()));
         context.requested_purpose = "other-purpose".into();
-        assert_eq!(evaluate_cloud(&context, &TestReceiptVerifier), PolicyDecision::CloudDenied("consent purpose mismatch"));
+        assert_eq!(
+            evaluate_cloud(&context, &TestReceiptVerifier),
+            PolicyDecision::CloudDenied("consent purpose mismatch")
+        );
     }
 
     #[test]
     fn cloud_requires_explicit_region_retention_and_terms_contract() {
         let mut context = context(ExecutionMode::CloudAllowed, Some(verified_consent()));
         context.requested_region = "us".into();
-        assert_eq!(evaluate_cloud(&context, &TestReceiptVerifier), PolicyDecision::CloudDenied("execution region is not explicitly permitted"));
+        assert_eq!(
+            evaluate_cloud(&context, &TestReceiptVerifier),
+            PolicyDecision::CloudDenied("execution region is not explicitly permitted")
+        );
 
         context.requested_region = "in".into();
         context.requested_retention_seconds = 3601;
-        assert_eq!(evaluate_cloud(&context, &TestReceiptVerifier), PolicyDecision::CloudDenied("requested retention exceeds user approval"));
+        assert_eq!(
+            evaluate_cloud(&context, &TestReceiptVerifier),
+            PolicyDecision::CloudDenied("requested retention exceeds user approval")
+        );
 
         context.requested_retention_seconds = 60;
         let mut consent = raw_consent();
         consent.provider_training = true;
-        context.cloud_consent = Some(VerifiedCloudConsent::verify(consent, &TestReceiptVerifier).expect("valid receipt"));
-        assert_eq!(evaluate_cloud(&context, &TestReceiptVerifier), PolicyDecision::CloudDenied("provider training on user content is not permitted"));
+        context.cloud_consent = Some(
+            VerifiedCloudConsent::verify(consent, &TestReceiptVerifier).expect("valid receipt"),
+        );
+        assert_eq!(
+            evaluate_cloud(&context, &TestReceiptVerifier),
+            PolicyDecision::CloudDenied("provider training on user content is not permitted")
+        );
     }
 
     #[test]
     fn malformed_provider_terms_digest_fails_closed() {
         let mut consent = raw_consent();
         consent.terms_sha256 = "not-a-digest".into();
-        let context = context(ExecutionMode::CloudAllowed, Some(VerifiedCloudConsent::verify(consent, &TestReceiptVerifier).expect("valid receipt")));
-        assert_eq!(evaluate_cloud(&context, &TestReceiptVerifier), PolicyDecision::CloudDenied("provider terms digest is invalid"));
+        let context = context(
+            ExecutionMode::CloudAllowed,
+            Some(
+                VerifiedCloudConsent::verify(consent, &TestReceiptVerifier).expect("valid receipt"),
+            ),
+        );
+        assert_eq!(
+            evaluate_cloud(&context, &TestReceiptVerifier),
+            PolicyDecision::CloudDenied("provider terms digest is invalid")
+        );
     }
     struct RevokedStatus;
     impl CloudConsentStatusVerifier for RevokedStatus {
-        fn is_active(&self, _contract_id: &str, _now_unix: u64) -> bool { false }
+        fn is_active(&self, _contract_id: &str, _now_unix: u64) -> bool {
+            false
+        }
     }
 
     #[test]
     fn previously_verified_consent_is_rechecked_for_revocation() {
         let context = context(ExecutionMode::CloudAllowed, Some(verified_consent()));
-        assert_eq!(evaluate_cloud(&context, &RevokedStatus), PolicyDecision::CloudDenied("cloud consent is revoked or inactive"));
+        assert_eq!(
+            evaluate_cloud(&context, &RevokedStatus),
+            PolicyDecision::CloudDenied("cloud consent is revoked or inactive")
+        );
     }
-
 }

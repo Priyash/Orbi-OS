@@ -86,11 +86,12 @@ impl WorkerSupervisor {
     pub fn new(initial_epochs: [[u8; 16]; WORKER_SLOT_COUNT]) -> Result<Self, SupervisorError> {
         let mut slots = Vec::with_capacity(WORKER_SLOT_COUNT);
         for (slot_id, epoch) in initial_epochs.into_iter().enumerate() {
-            let slot = WorkerSlot::new(slot_id as u8, epoch)
-                .map_err(SupervisorError::Lifecycle)?;
+            let slot = WorkerSlot::new(slot_id as u8, epoch).map_err(SupervisorError::Lifecycle)?;
             slots.push(slot);
         }
-        Ok(Self { slots: Mutex::new(slots) })
+        Ok(Self {
+            slots: Mutex::new(slots),
+        })
     }
 
     /// Atomically reserve the first available slot and start its worker.
@@ -159,24 +160,31 @@ impl WorkerSupervisor {
     /// than silently recovered because slot/task ownership would be uncertain.
     pub fn snapshot(&self) -> Result<Vec<WorkerSnapshot>, SupervisorError> {
         let slots = self.lock()?;
-        Ok(slots.iter().map(|slot| WorkerSnapshot {
-            slot_id: slot.slot_id(),
-            generation: slot.generation(),
-            state: slot.state(),
-            task_id: slot.task_id().map(str::to_owned),
-            sender_epoch: slot.sender_epoch(),
-        }).collect())
+        Ok(slots
+            .iter()
+            .map(|slot| WorkerSnapshot {
+                slot_id: slot.slot_id(),
+                generation: slot.generation(),
+                state: slot.state(),
+                task_id: slot.task_id().map(str::to_owned),
+                sender_epoch: slot.sender_epoch(),
+            })
+            .collect())
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Vec<WorkerSlot>>, SupervisorError> {
-        self.slots.lock().map_err(|_| SupervisorError::RegistryUnavailable)
+        self.slots
+            .lock()
+            .map_err(|_| SupervisorError::RegistryUnavailable)
     }
 }
 
 fn valid_task_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
-        && value.chars().all(|ch| ch.is_ascii_alphanumeric() || "_-.:".contains(ch))
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "_-.:".contains(ch))
 }
 
 #[cfg(test)]
@@ -194,20 +202,44 @@ mod tests {
     }
 
     impl WorkerResetBackend for FakeBackend {
-        fn stop_child(&mut self, _: u8, _: u64) -> Result<(), ResetBackendError> { Ok(()) }
-        fn revoke_task_authority(&mut self, _: &str) -> Result<(), ResetBackendError> { Ok(()) }
-        fn clear_task_mailboxes(&mut self, _: u8, _: &str) -> Result<(), ResetBackendError> { Ok(()) }
-        fn rebuild_private_address_space_from_clean_image(&mut self, _: u8, _: u64) -> Result<(), ResetBackendError> { Ok(()) }
-        fn provision_fresh_sender_epoch(&mut self, _: u8, _: u64) -> Result<[u8; 16], ResetBackendError> {
-            if self.fail_reset == Some(ResetStage::ProvisionEpoch) { return Err(ResetBackendError::StateUnknown); }
+        fn stop_child(&mut self, _: u8, _: u64) -> Result<(), ResetBackendError> {
+            Ok(())
+        }
+        fn revoke_task_authority(&mut self, _: &str) -> Result<(), ResetBackendError> {
+            Ok(())
+        }
+        fn clear_task_mailboxes(&mut self, _: u8, _: &str) -> Result<(), ResetBackendError> {
+            Ok(())
+        }
+        fn rebuild_private_address_space_from_clean_image(
+            &mut self,
+            _: u8,
+            _: u64,
+        ) -> Result<(), ResetBackendError> {
+            Ok(())
+        }
+        fn provision_fresh_sender_epoch(
+            &mut self,
+            _: u8,
+            _: u64,
+        ) -> Result<[u8; 16], ResetBackendError> {
+            if self.fail_reset == Some(ResetStage::ProvisionEpoch) {
+                return Err(ResetBackendError::StateUnknown);
+            }
             Ok(self.epoch)
         }
-        fn restart_child(&mut self, _: u8, _: u64, _: [u8; 16]) -> Result<(), ResetBackendError> { Ok(()) }
+        fn restart_child(&mut self, _: u8, _: u64, _: [u8; 16]) -> Result<(), ResetBackendError> {
+            Ok(())
+        }
     }
 
     impl WorkerRuntimeBackend for FakeBackend {
         fn start_worker(&mut self, _: u8, _: u64, _: &str, _: [u8; 16]) -> Result<(), StartError> {
-            if self.fail_start { Err(StartError::SpawnFailed) } else { Ok(()) }
+            if self.fail_start {
+                Err(StartError::SpawnFailed)
+            } else {
+                Ok(())
+            }
         }
     }
 
@@ -233,23 +265,42 @@ mod tests {
         let supervisor = supervisor();
         let mut backend = FakeBackend::default();
         supervisor.dispatch("task-a", &mut backend).unwrap();
-        assert_eq!(supervisor.dispatch("task-a", &mut backend), Err(SupervisorError::DuplicateTask));
+        assert_eq!(
+            supervisor.dispatch("task-a", &mut backend),
+            Err(SupervisorError::DuplicateTask)
+        );
     }
 
     #[test]
     fn pool_exhaustion_is_explicit() {
         let supervisor = supervisor();
         let mut backend = FakeBackend::default();
-        for i in 0..WORKER_SLOT_COUNT { supervisor.dispatch(&format!("task-{i}"), &mut backend).unwrap(); }
-        assert_eq!(supervisor.dispatch("task-overflow", &mut backend), Err(SupervisorError::PoolExhausted));
+        for i in 0..WORKER_SLOT_COUNT {
+            supervisor
+                .dispatch(&format!("task-{i}"), &mut backend)
+                .unwrap();
+        }
+        assert_eq!(
+            supervisor.dispatch("task-overflow", &mut backend),
+            Err(SupervisorError::PoolExhausted)
+        );
     }
 
     #[test]
     fn startup_failure_quarantines_slot() {
         let supervisor = supervisor();
-        let mut backend = FakeBackend { fail_start: true, ..FakeBackend::default() };
-        assert_eq!(supervisor.dispatch("task-a", &mut backend), Err(SupervisorError::StartFailed(StartError::SpawnFailed)));
-        assert_eq!(supervisor.snapshot().unwrap()[0].state, WorkerState::Quarantined);
+        let mut backend = FakeBackend {
+            fail_start: true,
+            ..FakeBackend::default()
+        };
+        assert_eq!(
+            supervisor.dispatch("task-a", &mut backend),
+            Err(SupervisorError::StartFailed(StartError::SpawnFailed))
+        );
+        assert_eq!(
+            supervisor.snapshot().unwrap()[0].state,
+            WorkerState::Quarantined
+        );
     }
 
     #[test]
@@ -258,14 +309,23 @@ mod tests {
         let mut backend = FakeBackend::default();
         let mut lease = supervisor.dispatch("task-a", &mut backend).unwrap();
         lease.sender_epoch = [9; 16];
-        assert_eq!(supervisor.reclaim(&lease, &mut backend), Err(SupervisorError::LeaseMismatch));
-        assert_eq!(supervisor.snapshot().unwrap()[0].state, WorkerState::Running);
+        assert_eq!(
+            supervisor.reclaim(&lease, &mut backend),
+            Err(SupervisorError::LeaseMismatch)
+        );
+        assert_eq!(
+            supervisor.snapshot().unwrap()[0].state,
+            WorkerState::Running
+        );
     }
 
     #[test]
     fn successful_reclaim_increments_generation_and_changes_epoch() {
         let supervisor = supervisor();
-        let mut backend = FakeBackend { epoch: [8; 16], ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [8; 16],
+            ..FakeBackend::default()
+        };
         let lease = supervisor.dispatch("task-a", &mut backend).unwrap();
         supervisor.reclaim(&lease, &mut backend).unwrap();
         let snapshot = supervisor.snapshot().unwrap();
@@ -278,10 +338,17 @@ mod tests {
     #[test]
     fn reset_failure_quarantines_worker_and_blocks_reuse() {
         let supervisor = supervisor();
-        let mut backend = FakeBackend { epoch: [8; 16], fail_reset: Some(ResetStage::ProvisionEpoch), ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [8; 16],
+            fail_reset: Some(ResetStage::ProvisionEpoch),
+            ..FakeBackend::default()
+        };
         let lease = supervisor.dispatch("task-a", &mut backend).unwrap();
         assert!(supervisor.reclaim(&lease, &mut backend).is_err());
-        assert_eq!(supervisor.snapshot().unwrap()[0].state, WorkerState::Quarantined);
+        assert_eq!(
+            supervisor.snapshot().unwrap()[0].state,
+            WorkerState::Quarantined
+        );
     }
 
     #[test]
@@ -296,8 +363,15 @@ mod tests {
             }));
         }
         let results: Vec<_> = joins.into_iter().map(|join| join.join().unwrap()).collect();
-        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), WORKER_SLOT_COUNT);
-        let mut ids: Vec<_> = results.into_iter().filter_map(Result::ok).map(|lease| lease.slot_id).collect();
+        assert_eq!(
+            results.iter().filter(|result| result.is_ok()).count(),
+            WORKER_SLOT_COUNT
+        );
+        let mut ids: Vec<_> = results
+            .into_iter()
+            .filter_map(Result::ok)
+            .map(|lease| lease.slot_id)
+            .collect();
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), WORKER_SLOT_COUNT);
@@ -307,6 +381,9 @@ mod tests {
     fn invalid_task_identifier_is_rejected() {
         let supervisor = supervisor();
         let mut backend = FakeBackend::default();
-        assert_eq!(supervisor.dispatch("../escape", &mut backend), Err(SupervisorError::InvalidTaskId));
+        assert_eq!(
+            supervisor.dispatch("../escape", &mut backend),
+            Err(SupervisorError::InvalidTaskId)
+        );
     }
 }
