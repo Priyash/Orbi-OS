@@ -292,7 +292,7 @@ check((ROOT.parent / "docs/engineering/VALIDATION_REPORT_4.5.md").is_file(), "mi
 
 # Signed device discovery: hotplug events cannot inject unsigned drivers or capabilities.
 device_discovery = ROOT.parent / "fabric/hardware/device_discovery.py"
-device_discovery_tests = ROOT.parent / "fabric/hardware/test_device_discovery.py"
+device_discovery_tests = ROOT.parent / "fabric/hardware/undefined"
 for path in (device_discovery, device_discovery_tests):
     check(path.is_file(), f"missing signed device discovery component: {path}")
 if device_discovery.is_file():
@@ -302,7 +302,7 @@ if device_discovery.is_file():
                    "DeviceState.QUARANTINED"):
         check(phrase in discovery_text, f"device discovery invariant missing: {phrase}")
 if device_discovery_tests.is_file():
-    check(device_discovery_tests.read_text().count("def test_") >= 6,
+    check(device_discovery_tests.read_text().count("def test_") >= 9,
           "device discovery requires six adversarial regression tests")
 
 # Milestone 5.0: kernel image and firmware handoff reference contract.
