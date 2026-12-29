@@ -79,20 +79,32 @@ impl<const N: usize> PageAllocator<N> {
     }
 
     pub fn allocate_page(&mut self) -> Result<u64, RuntimeError> {
-        if self.len == 0 {
-            return Err(RuntimeError::CapacityExceeded);
+        self.allocate_pages(1)
+    }
+
+    /// Allocates a contiguous run of physical pages from the first fitting range.
+    pub fn allocate_pages(&mut self, pages: u64) -> Result<u64, RuntimeError> {
+        if pages == 0 {
+            return Err(RuntimeError::InvalidInput);
         }
-        let range = self.free[0].ok_or(RuntimeError::InvalidInput)?;
-        let allocated = range.base;
-        if range.pages == 1 {
-            self.remove_range(0);
-        } else {
-            self.free[0] = Some(PageRange {
-                base: range.base + PAGE_SIZE,
-                pages: range.pages - 1,
-            });
+        let bytes = pages.checked_mul(PAGE_SIZE).ok_or(RuntimeError::InvalidInput)?;
+        for index in 0..self.len {
+            let range = self.free[index].ok_or(RuntimeError::InvalidInput)?;
+            if range.pages < pages {
+                continue;
+            }
+            let allocated = range.base;
+            if range.pages == pages {
+                self.remove_range(index);
+            } else {
+                self.free[index] = Some(PageRange {
+                    base: range.base.checked_add(bytes).ok_or(RuntimeError::InvalidInput)?,
+                    pages: range.pages - pages,
+                });
+            }
+            return Ok(allocated);
         }
-        Ok(allocated)
+        Err(RuntimeError::CapacityExceeded)
     }
 
     /// Permanently excludes a page-aligned interval from the free set.
@@ -292,6 +304,20 @@ mod tests {
         assert_eq!(allocator.allocate_page().unwrap(), 0x2000);
         assert_eq!(allocator.allocate_page().unwrap(), 0x4000);
         assert_eq!(allocator.allocate_page().unwrap(), 0x5000);
+    }
+
+    #[test]
+    fn contiguous_allocation_returns_exact_page_run() {
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x8000,
+            kind: MemoryKind::Usable,
+        }];
+        let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
+        assert_eq!(allocator.allocate_pages(3), Ok(0x1000));
+        assert_eq!(allocator.free_pages(), 5);
+        assert_eq!(allocator.allocate_pages(6), Err(RuntimeError::CapacityExceeded));
+        assert_eq!(allocator.allocate_pages(0), Err(RuntimeError::InvalidInput));
     }
 
     #[test]
