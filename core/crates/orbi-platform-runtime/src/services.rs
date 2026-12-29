@@ -162,13 +162,13 @@ impl<const N: usize> NotificationCenter<N> {
         }
     }
 
-    pub fn set_quiet_mode(
+    pub fn set_quiet_mode<V: NotificationPolicyVerifier>(
         &mut self,
         owner: u64,
         enabled: bool,
-        authorized: bool,
+        verifier: &V,
     ) -> Result<(), RuntimeError> {
-        if owner == 0 || !authorized {
+        if owner == 0 || !verifier.verify_quiet_mode(owner, enabled)? {
             return Err(RuntimeError::IntegrityFailure);
         }
         if enabled {
@@ -198,6 +198,11 @@ impl<const N: usize> NotificationCenter<N> {
     pub fn interruption_allowed(&self, owner: u64, priority: NotificationPriority) -> bool {
         !self.quiet_mode_enabled(owner) || priority == NotificationPriority::Critical
     }
+}
+
+/// Trust Authority adapter for owner-bound quiet-mode changes.
+pub trait NotificationPolicyVerifier {
+    fn verify_quiet_mode(&self, owner: u64, enabled: bool) -> Result<bool, RuntimeError>;
 }
 
 impl<const N: usize> Default for NotificationCenter<N> {
@@ -249,6 +254,23 @@ impl PrivacyGrant {
     }
 }
 
+/// Trust Authority adapter for exact privacy grant, access and revocation requests.
+pub trait PrivacyAuthority {
+    fn verify_grant(&self, grant: &PrivacyGrant, now_ns: u64) -> Result<bool, RuntimeError>;
+    fn verify_access(
+        &self,
+        subject: u64,
+        capability: SensitiveCapability,
+        purpose_sha256: [u8; 32],
+        now_ns: u64,
+    ) -> Result<bool, RuntimeError>;
+    fn verify_revoke(
+        &self,
+        subject: u64,
+        capability: SensitiveCapability,
+    ) -> Result<bool, RuntimeError>;
+}
+
 /// Bounded, purpose-bound privacy grants. The supplied time must come from the
 /// trusted platform clock, never from an untrusted application request.
 pub struct PrivacyCenter<const N: usize> {
@@ -260,13 +282,13 @@ impl<const N: usize> PrivacyCenter<N> {
         Self { grants: [None; N] }
     }
 
-    pub fn grant(
+    pub fn grant<V: PrivacyAuthority>(
         &mut self,
         grant: PrivacyGrant,
         now_ns: u64,
-        authorized: bool,
+        authority: &V,
     ) -> Result<(), RuntimeError> {
-        if !authorized {
+        if !authority.verify_grant(&grant, now_ns)? {
             return Err(RuntimeError::IntegrityFailure);
         }
         if grant.subject == 0
@@ -295,15 +317,19 @@ impl<const N: usize> PrivacyCenter<N> {
         Ok(())
     }
 
-    pub fn authorize(
+    pub fn authorize<V: PrivacyAuthority>(
         &mut self,
         subject: u64,
         capability: SensitiveCapability,
         purpose_sha256: [u8; 32],
         now_ns: u64,
-    ) -> bool {
+        authority: &V,
+    ) -> Result<bool, RuntimeError> {
         if subject == 0 || purpose_sha256.iter().all(|byte| *byte == 0) {
-            return false;
+            return Ok(false);
+        }
+        if !authority.verify_access(subject, capability, purpose_sha256, now_ns)? {
+            return Ok(false);
         }
         let index = self.grants.iter().position(|entry| {
             entry.is_some_and(|grant| {
@@ -340,7 +366,7 @@ impl<const N: usize> PrivacyCenter<N> {
                 removed = true;
             }
         }
-        removed
+        Ok(removed)
     }
 
     pub fn active_grant_count(&self) -> usize {
@@ -641,6 +667,48 @@ pub fn authorize_file_operation<V: FileGrantVerifier>(
 mod tests {
     use super::*;
 
+    struct DenyNotificationPolicy;
+    impl NotificationPolicyVerifier for DenyNotificationPolicy {
+        fn verify_quiet_mode(&self, _owner: u64, _enabled: bool) -> Result<bool, RuntimeError> {
+            Ok(false)
+        }
+    }
+
+    struct AllowNotificationPolicy;
+    impl NotificationPolicyVerifier for AllowNotificationPolicy {
+        fn verify_quiet_mode(&self, owner: u64, _enabled: bool) -> Result<bool, RuntimeError> {
+            Ok(owner == 10)
+        }
+    }
+
+    struct TestPrivacyAuthority {
+        allowed: bool,
+    }
+
+    impl PrivacyAuthority for TestPrivacyAuthority {
+        fn verify_grant(&self, grant: &PrivacyGrant, _now_ns: u64) -> Result<bool, RuntimeError> {
+            Ok(self.allowed && grant.subject == 5)
+        }
+
+        fn verify_access(
+            &self,
+            subject: u64,
+            _capability: SensitiveCapability,
+            _purpose_sha256: [u8; 32],
+            _now_ns: u64,
+        ) -> Result<bool, RuntimeError> {
+            Ok(self.allowed && subject == 5)
+        }
+
+        fn verify_revoke(
+            &self,
+            subject: u64,
+            _capability: SensitiveCapability,
+        ) -> Result<bool, RuntimeError> {
+            Ok(self.allowed && subject == 5)
+        }
+    }
+
     #[test]
     fn notification_center_is_owner_scoped_and_quiet_mode_preserves_critical() {
         let mut center = NotificationCenter::<4>::new();
@@ -652,10 +720,10 @@ mod tests {
         assert!(center.get_for_owner(11, 0).is_none());
         assert!(center.get_for_owner(10, 0).is_some());
         assert_eq!(
-            center.set_quiet_mode(10, true, false),
+            center.set_quiet_mode(10, true, &DenyNotificationPolicy),
             Err(RuntimeError::IntegrityFailure)
         );
-        center.set_quiet_mode(10, true, true).unwrap();
+        center.set_quiet_mode(10, true, &AllowNotificationPolicy).unwrap();
         assert!(!center.interruption_allowed(10, NotificationPriority::High));
         assert!(center.interruption_allowed(10, NotificationPriority::Critical));
         assert!(center.dismiss(10, 1));
@@ -697,15 +765,15 @@ mod tests {
         let digest = sha256(purpose.as_bytes());
         let grant =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, true).unwrap();
-        privacy.grant(grant, 10, true).unwrap();
-        assert!(!privacy.authorize(5, SensitiveCapability::Camera, sha256(b"other"), 20));
-        assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 20));
+        privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: true }).unwrap();
+        assert!(!privacy.authorize(5, SensitiveCapability::Camera, sha256(b"other"), 20, &TestPrivacyAuthority { allowed: true }).unwrap());
+        assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 20, &TestPrivacyAuthority { allowed: true }).unwrap());
         assert!(!privacy.authorize(5, SensitiveCapability::Camera, digest, 20));
         let persistent =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, false).unwrap();
-        privacy.grant(persistent, 20, true).unwrap();
-        assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 30));
-        assert!(privacy.revoke(5, SensitiveCapability::Camera));
+        privacy.grant(persistent, 20, &TestPrivacyAuthority { allowed: true }).unwrap();
+        assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 30, &TestPrivacyAuthority { allowed: true }).unwrap());
+        assert!(privacy.revoke(5, SensitiveCapability::Camera, &TestPrivacyAuthority { allowed: true }).unwrap());
         assert_eq!(privacy.active_grant_count(), 0);
     }
 
@@ -716,7 +784,7 @@ mod tests {
             PrivacyGrant::for_purpose(5, SensitiveCapability::Location, "navigation", 100, false)
                 .unwrap();
         assert_eq!(
-            privacy.grant(grant, 10, false),
+            privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: false }),
             Err(RuntimeError::IntegrityFailure)
         );
         let too_long = PrivacyGrant::for_purpose(
@@ -728,7 +796,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            privacy.grant(too_long, 10, true),
+            privacy.grant(too_long, 10, &TestPrivacyAuthority { allowed: true }),
             Err(RuntimeError::InvalidInput)
         );
     }
@@ -739,8 +807,8 @@ mod tests {
         let grant =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Microphone, "dictation", 50, false)
                 .unwrap();
-        privacy.grant(grant, 10, true).unwrap();
-        assert!(!privacy.authorize(5, SensitiveCapability::Microphone, sha256(b"dictation"), 50));
+        privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: true }).unwrap();
+        assert!(!privacy.authorize(5, SensitiveCapability::Microphone, sha256(b"dictation"), 50, &TestPrivacyAuthority { allowed: true }).unwrap());
         assert_eq!(privacy.active_grant_count(), 0);
     }
 
