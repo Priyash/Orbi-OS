@@ -162,7 +162,7 @@ static UINT32 orbi_memory_kind(UINT32 uefi_type) {
         case 10: return 6; /* EfiACPIMemoryNVS -> AcpiNvs */
         case 11: case 12: return 4; /* MMIO */
         case 0: case 8: case 14: case 15: return 2; /* Reserved */
-        default: return 3; /* Loader, boot/runtime firmware and PAL */
+        default: return 3; /* Other firmware-owned memory classes */
     }
 }
 
