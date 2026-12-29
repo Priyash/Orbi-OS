@@ -21,7 +21,7 @@ if [[ ! -s "$IMAGE" ]]; then
 fi
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'if [[ -n "${ORBI_SERIAL_LOG:-}" ]]; then cp "$tmp/serial.log" "$ORBI_SERIAL_LOG"; fi; rm -rf "$tmp"' EXIT
 cp "$VARS" "$tmp/OVMF_VARS.fd"
 set +e
 timeout 20s qemu-system-x86_64 \
