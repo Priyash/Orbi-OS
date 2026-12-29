@@ -47,6 +47,12 @@ class KernelImageFormatTests(unittest.TestCase):
         with self.assertRaises(KernelImageError):
             parse_kernel_image(fixture(dynamic=True))
 
+    def test_rejects_non_identity_load_address(self):
+        blob = bytearray(fixture())
+        struct.pack_into('<Q', blob, EH.size + 16, 0x200000)
+        with self.assertRaises(KernelImageError):
+            parse_kernel_image(blob)
+
     def test_rejects_entry_outside_executable_segment(self):
         with self.assertRaises(KernelImageError):
             parse_kernel_image(fixture(entry=0x102000))
