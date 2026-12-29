@@ -292,7 +292,7 @@ pub fn sha256(input: &[u8]) -> [u8; 32] {
         0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19,
     ];
     let bit_len = (input.len() as u64).wrapping_mul(8);
-    let blocks = input.len() / 64 + 1 + usize::from(input.len() % 64 >= 56);
+    let blocks = input.len() / 64 + 1 + if input.len() % 64 >= 56 { 1 } else { 0 };
     for block_index in 0..blocks {
         let mut block = [0u8; 64];
         let start = block_index * 64;
@@ -309,17 +309,19 @@ pub fn sha256(input: &[u8]) -> [u8; 32] {
             let j = i * 4;
             *word = u32::from_be_bytes([block[j], block[j+1], block[j+2], block[j+3]]);
         }
-        for i in 16..64 {
+        let mut i = 16;
+        while i < 64 {
             let x=w[i-15]; let y=w[i-2];
             let s0=x.rotate_right(7)^x.rotate_right(18)^(x>>3);
             let s1=y.rotate_right(17)^y.rotate_right(19)^(y>>10);
             w[i]=w[i-16].wrapping_add(s0).wrapping_add(w[i-7]).wrapping_add(s1);
+            i += 1;
         }
         let [mut a,mut b,mut c,mut d,mut e,mut f,mut g,mut h]=state;
-        for i in 0..64 {
+        for (&round_constant, &word) in SHA256_K.iter().zip(w.iter()) {
             let s1=e.rotate_right(6)^e.rotate_right(11)^e.rotate_right(25);
             let ch=(e&f)^(!e&g);
-            let t1=h.wrapping_add(s1).wrapping_add(ch).wrapping_add(SHA256_K[i]).wrapping_add(w[i]);
+            let t1=h.wrapping_add(s1).wrapping_add(ch).wrapping_add(round_constant).wrapping_add(word);
             let s0=a.rotate_right(2)^a.rotate_right(13)^a.rotate_right(22);
             let maj=(a&b)^(a&c)^(b&c);
             let t2=s0.wrapping_add(maj);
