@@ -546,7 +546,7 @@ mod tests {
             descriptor_version: crate::UEFI_MEMORY_DESCRIPTOR_VERSION,
             descriptor_size: 48,
             kernel_base: 0x2000,
-            kernel_size: 0x2000,
+            kernel_size: 0x1000,
             kernel_entry: 0x2100,
             kernel_sha256: [0x5a; 32],
             framebuffer_base: 0xa000,
