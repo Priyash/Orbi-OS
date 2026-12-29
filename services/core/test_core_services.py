@@ -13,7 +13,7 @@ class CoreServiceTests(unittest.TestCase):
   with self.assertRaises(ServiceError): q.set_control('u','bluetooth',True,True)
   q.set_control('u','airplane_mode',False,True); q.set_control('u','bluetooth',True,True)
  def test_privacy_grants_expire_revoke_and_one_shot(self):
-  p=PrivacyCenter(); p.grant(PermissionGrant('app','camera','video call',20,True),now=10); self.assertTrue(p.authorize('app','camera','video call',now=11)); self.assertFalse(p.authorize('app','camera',now=11)); p.grant(PermissionGrant('app','location','navigation',20),now=10); self.assertTrue(p.revoke('app','location')); self.assertFalse(p.authorize('app','location','navigation',now=11))
+  p=PrivacyCenter(); p.grant(PermissionGrant('app','camera','video call',20,True),now=10); self.assertTrue(p.authorize('app','camera','video call',now=11)); self.assertFalse(p.authorize('app','camera','video call',now=11)); p.grant(PermissionGrant('app','location','navigation',20),now=10); self.assertTrue(p.revoke('app','location')); self.assertFalse(p.authorize('app','location','navigation',now=11))
  def test_permission_rejects_long_lived_or_unknown_capability(self):
   p=PrivacyCenter()
   with self.assertRaises(ServiceError): p.grant(PermissionGrant('a','root','x',20),now=1)
