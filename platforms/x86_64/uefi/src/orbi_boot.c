@@ -56,10 +56,11 @@ typedef struct {
     void *ConfigurationTable;
 } EFI_SYSTEM_TABLE;
 
-#define EFI_SUCCESS 0
-#define EFI_INVALID_PARAMETER 2
-#define EFI_BUFFER_TOO_SMALL 5
-#define EFI_OUT_OF_RESOURCES 9
+#define EFI_SUCCESS 0ULL
+#define EFIERR(code) (0x8000000000000000ULL | (code))
+#define EFI_INVALID_PARAMETER EFIERR(2)
+#define EFI_BUFFER_TOO_SMALL EFIERR(5)
+#define EFI_OUT_OF_RESOURCES EFIERR(9)
 #define EFI_ERROR(status) (((status) & (1ULL << 63)) != 0)
 #define EFI_LOADER_DATA 2
 #define EFI_PAGE_SIZE 4096ULL
