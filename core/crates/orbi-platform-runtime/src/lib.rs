@@ -563,6 +563,159 @@ pub mod memory;
 pub mod paging;
 pub use memory::{PageAllocator, PageRange, PAGE_SIZE};
 
+
+/// Device capabilities are explicit bits supplied by a verified platform adapter.
+pub mod capability {
+    pub const DISPLAY: u32 = 1 << 0;
+    pub const TOUCH: u32 = 1 << 1;
+    pub const KEYBOARD: u32 = 1 << 2;
+    pub const VOICE: u32 = 1 << 3;
+    pub const SECURE_STORAGE: u64 = 1 << 0;
+    pub const PROCESS_ISOLATION: u64 = 1 << 1;
+    pub const FABRIC_PEER: u64 = 1 << 2;
+    pub const VERIFIED_BOOT: u64 = 1 << 3;
+    pub const GUEST_RUNTIME: u64 = 1 << 4;
+    pub const SIGNED_DEVICE_MANIFESTS: u64 = 1 << 5;
+    pub const BACKGROUND_EXECUTION: u64 = 1 << 6;
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DeviceProfile {
+    pub surfaces: u32,
+    pub features: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum SystemService {
+    Notifications,
+    QuickControls,
+    PrivacyDashboard,
+    PermissionManager,
+    Accessibility,
+    Multitasking,
+    FilesAndSharing,
+    BackupRestore,
+    DeviceContinuity,
+    PowerManager,
+    UpdateRecovery,
+    AppCompatibility,
+    DeviceDiscovery,
+    InputAndPeripherals,
+    NetworkManager,
+    AccountAndIdentity,
+    SpatialAndWidgets,
+    VoiceAssistant,
+    Automation,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ServiceOperation {
+    Use,
+    Inspect,
+    GrantPermission,
+    RevokePermission,
+    ReadUserFile,
+    ShareFile,
+    EnrollDevice,
+    AdmitDevice,
+    InstallUpdate,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AuthorizationGrants {
+    pub operations: u16,
+}
+
+impl AuthorizationGrants {
+    pub const NONE: Self = Self { operations: 0 };
+
+    pub const fn with(mut self, operation: ServiceOperation) -> Self {
+        self.operations |= 1u16 << operation as u8;
+        self
+    }
+
+    const fn contains(self, operation: ServiceOperation) -> bool {
+        self.operations & (1u16 << operation as u8) != 0
+    }
+}
+
+pub struct SystemServiceRegistry {
+    profile: DeviceProfile,
+}
+
+impl SystemServiceRegistry {
+    pub const fn new(profile: DeviceProfile) -> Self {
+        Self { profile }
+    }
+
+    pub const fn available(&self, service: SystemService) -> bool {
+        let surfaces = self.profile.surfaces;
+        let features = self.profile.features;
+        match service {
+            SystemService::Notifications | SystemService::Accessibility
+            | SystemService::PowerManager | SystemService::InputAndPeripherals
+            | SystemService::NetworkManager => true,
+            SystemService::QuickControls | SystemService::SpatialAndWidgets => {
+                surfaces & capability::DISPLAY != 0
+            }
+            SystemService::PrivacyDashboard | SystemService::PermissionManager
+            | SystemService::BackupRestore | SystemService::AccountAndIdentity => {
+                features & capability::SECURE_STORAGE != 0
+            }
+            SystemService::Multitasking => features & capability::PROCESS_ISOLATION != 0,
+            SystemService::FilesAndSharing => true,
+            SystemService::DeviceContinuity => features & capability::FABRIC_PEER != 0,
+            SystemService::UpdateRecovery => {
+                features & (capability::VERIFIED_BOOT | capability::SECURE_STORAGE)
+                    == (capability::VERIFIED_BOOT | capability::SECURE_STORAGE)
+            }
+            SystemService::AppCompatibility => {
+                features & (capability::PROCESS_ISOLATION | capability::GUEST_RUNTIME)
+                    == (capability::PROCESS_ISOLATION | capability::GUEST_RUNTIME)
+            }
+            SystemService::DeviceDiscovery => {
+                features & capability::SIGNED_DEVICE_MANIFESTS != 0
+            }
+            SystemService::VoiceAssistant => surfaces & capability::VOICE != 0,
+            SystemService::Automation => features & capability::BACKGROUND_EXECUTION != 0,
+        }
+    }
+
+    pub const fn authorize(
+        &self,
+        service: SystemService,
+        operation: ServiceOperation,
+        grants: AuthorizationGrants,
+    ) -> Result<(), RuntimeError> {
+        if !self.available(service) {
+            return Err(RuntimeError::AdapterUnavailable);
+        }
+        match operation {
+            ServiceOperation::Use | ServiceOperation::Inspect => Ok(()),
+            ServiceOperation::GrantPermission | ServiceOperation::RevokePermission
+                if matches!(service, SystemService::PermissionManager | SystemService::PrivacyDashboard) =>
+            {
+                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+            }
+            ServiceOperation::ReadUserFile | ServiceOperation::ShareFile
+                if matches!(service, SystemService::FilesAndSharing) =>
+            {
+                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+            }
+            ServiceOperation::EnrollDevice | ServiceOperation::AdmitDevice
+                if matches!(service, SystemService::DeviceContinuity | SystemService::DeviceDiscovery) =>
+            {
+                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+            }
+            ServiceOperation::InstallUpdate if matches!(service, SystemService::UpdateRecovery) => {
+                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+            }
+            _ => Err(RuntimeError::InvalidInput),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -940,4 +1093,62 @@ mod tests {
             ]
         );
     }
+    #[test]
+    fn service_registry_degrades_headless_without_fabricating_features() {
+        let profile = DeviceProfile { surfaces: 0, features: 0 };
+        let registry = SystemServiceRegistry::new(profile);
+        assert!(registry.available(SystemService::Notifications));
+        assert!(registry.available(SystemService::Accessibility));
+        assert!(!registry.available(SystemService::QuickControls));
+        assert!(!registry.available(SystemService::BackupRestore));
+        assert!(!registry.available(SystemService::DeviceContinuity));
+        assert!(!registry.available(SystemService::UpdateRecovery));
+    }
+
+    #[test]
+    fn service_registry_requires_all_security_features() {
+        let profile = DeviceProfile {
+            surfaces: capability::DISPLAY,
+            features: capability::SECURE_STORAGE,
+        };
+        let registry = SystemServiceRegistry::new(profile);
+        assert!(registry.available(SystemService::BackupRestore));
+        assert!(!registry.available(SystemService::UpdateRecovery));
+    }
+
+    #[test]
+    fn sensitive_service_operations_fail_closed_without_exact_grant() {
+        let profile = DeviceProfile {
+            surfaces: capability::DISPLAY,
+            features: capability::SECURE_STORAGE | capability::VERIFIED_BOOT,
+        };
+        let registry = SystemServiceRegistry::new(profile);
+        assert_eq!(
+            registry.authorize(SystemService::PermissionManager,
+                ServiceOperation::GrantPermission, AuthorizationGrants::NONE),
+            Err(RuntimeError::IntegrityFailure)
+        );
+        let grants = AuthorizationGrants::NONE.with(ServiceOperation::GrantPermission);
+        assert_eq!(
+            registry.authorize(SystemService::PermissionManager,
+                ServiceOperation::GrantPermission, grants), Ok(())
+        );
+        assert_eq!(
+            registry.authorize(SystemService::PermissionManager,
+                ServiceOperation::InstallUpdate, grants),
+            Err(RuntimeError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn service_registry_rejects_unavailable_service_even_with_grant() {
+        let registry = SystemServiceRegistry::new(DeviceProfile { surfaces: 0, features: 0 });
+        let grants = AuthorizationGrants::NONE.with(ServiceOperation::EnrollDevice);
+        assert_eq!(
+            registry.authorize(SystemService::DeviceContinuity,
+                ServiceOperation::EnrollDevice, grants),
+            Err(RuntimeError::AdapterUnavailable)
+        );
+    }
+
 }
