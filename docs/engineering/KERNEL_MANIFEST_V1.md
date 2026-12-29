@@ -1,6 +1,6 @@
 # Kernel manifest v1
 
-**Status: parser, canonical serializer, development-loader digest/entry verification and digest-tamper boot rejection are implemented. Signature authentication and rollback protection remain unimplemented.**
+**Status: parser, canonical serializer, development-loader digest/entry verification, strict Ed25519 verification with a test key, and digest/signature tamper boot rejection are implemented. Production trust and rollback protection remain unimplemented.**
 
 The manifest is a fixed-length, little-endian record. Its purpose is to bind an x86_64 kernel image's exact bytes, entry offset, signing-key identity and rollback index to a signature. The v1 signature field is reserved for Ed25519 (64 bytes). A parsed manifest is untrusted input until a production verifier has validated the signature against a trusted, non-revoked key and the image digest has been recomputed.
 
@@ -48,6 +48,6 @@ The signature field itself is excluded from the signed message. The domain separ
 
 ## Security boundary and remaining integration
 
-The parser and serializer do **not** authenticate anything. They do not prove key trust, signature validity, digest correctness, revocation state or rollback freshness. The active UEFI loader reads the fixed-size manifest, checks exact image size and ELF entry offset, and recomputes SHA-256 over the exact kernel file before allocating/loading any PT_LOAD segment. The QEMU development image carries a conspicuously fake `0xA5` signature and development key ID; the loader does not treat these as authentication. Production configuration still deliberately returns `EFI_SECURITY_VIOLATION` before opening or loading a kernel.
+The parser and serializer do **not** authenticate anything by themselves. The active development UEFI loader reads the fixed-size manifest, checks exact image size and ELF entry offset, recomputes SHA-256 over the exact kernel file, and verifies the canonical signature with a pinned `ed25519-dalek` 2.2.0 no_std verifier before allocating/loading any PT_LOAD segment. The development image is signed by a separate tool using a fixed public test-vector seed; the loader accepts only its corresponding development key ID and public key. This is a test trust policy, not a release trust anchor. Production configuration still deliberately returns `EFI_SECURITY_VIOLATION` before opening or loading a kernel.
 
-Before enabling production loading, integrate audited Ed25519 verification, a hardware-rooted trusted key resolver, key rotation/revocation, and persistent hardware-backed anti-rollback. The current QEMU negative test corrupts the manifest digest and proves that the native-kernel marker is absent; production bad-signature, revoked-key and rollback cases remain mandatory.
+Before enabling production loading, integrate a reviewed/audited cryptographic implementation and hardware-rooted trusted key resolver, key rotation/revocation, and persistent hardware-backed anti-rollback. QEMU negative boots corrupt both the digest and signature and prove that the native-kernel marker is absent. Production unknown/bad-key, revoked-key and rollback cases remain mandatory.

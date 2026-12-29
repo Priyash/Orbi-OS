@@ -2,7 +2,7 @@
 
 **Development boot path: verified. Production trusted boot: blocked by explicit security gates.**
 
-Verified CI run: [Orbi OS CI #324](https://github.com/Priyash/Orbi-OS/actions/runs/52584192675), branch `milestone/5.1-native-uefi-kernel-loader`, revision `bbf693c2624562418cf85cef82fa9946b200a17c`. Both jobs passed, including Rust formatting/tests/Clippy, consolidated host validation, kernel build, SHA-256 and manifest host tests, UEFI image validation, QEMU/OVMF valid boot and corrupted-digest rejection.
+Verified CI run: [Orbi OS CI #340](https://github.com/Priyash/Orbi-OS/actions/runs/52588425607), branch `milestone/5.1-native-uefi-kernel-loader`, revision `3fcae9c2c079974a12eb1aeca1649aa0090f3860`. Both jobs passed, including Rust formatting/tests/Clippy, consolidated host validation, UEFI cross-compilation/linking, manifest and SHA-256 tests, and QEMU/OVMF valid boot plus digest- and Ed25519-tamper rejection.
 
 ## Delivered
 
@@ -15,17 +15,17 @@ Verified CI run: [Orbi OS CI #324](https://github.com/Priyash/Orbi-OS/actions/ru
 - The loader validates every loaded segment and verifies that the memory-map buffer, handoff, kernel segments and stack are owned by the expected loader memory types before leaving firmware.
 - The freestanding kernel validates descriptor stride/count/size, physical bounds, sorted non-overlapping descriptors, map/handoff/stack ownership, kernel-entry executable provenance and disjoint ranges before emitting its marker.
 - Adversarial C and Rust tests cover malformed map metadata, range overflow, bad descriptor ordering, invalid stack ownership, overlap and invalid entry provenance.
-- Freestanding SHA-256 implementation with empty-string and `abc` known-answer tests; the loader checks manifest image size, ELF entry offset and exact-file digest before loading any kernel segment.
-- QEMU/OVMF positive boot requires both loader and kernel markers; a second boot with a corrupted manifest digest must emit the loader marker but never the native-kernel marker.
+- Freestanding SHA-256 implementation with known-answer tests; a pinned `ed25519-dalek` 2.2.0 no_std verifier is cross-compiled and linked into the UEFI application. The development loader checks manifest image size, ELF entry offset, exact-file digest and Ed25519 signature before loading any kernel segment.
+- QEMU/OVMF positive boot requires both loader and kernel markers. Separate negative boots with a corrupted digest and corrupted Ed25519 signature must emit the loader marker but never the native-kernel marker.
 
 ## Security boundary — do not weaken
 
 - The production EFI target defaults to `ORBI_DEV_UNSIGNED_BOOT=0` and returns `EFI_SECURITY_VIOLATION` before opening or loading a kernel.
 - QEMU uses an explicit development-only build with `ORBI_DEV_UNSIGNED_BOOT=1`. This is not Secure Boot and is not a production trust configuration.
-- The development handoff carries the recomputed kernel-file digest, but the development manifest signature is a dummy value and is not authenticated.
+- The development handoff carries the recomputed kernel-file digest. The development manifest signature is verified against a fixed test key; that key is not trusted for production.
 - ELF structural validation and memory ownership checks do not authenticate an image.
-- The fixed 168-byte manifest is read by the development loader; parser and canonical serializer are compiled into EFI images. SHA-256 and digest-tamper rejection are tested. See `docs/engineering/KERNEL_MANIFEST_V1.md`.
-- The development loader verifies integrity only. Ed25519 signature verification, trusted key resolution, revocation/rotation and persistent hardware-backed rollback are not yet integrated; the Rust verifier and rollback interfaces remain contracts.
+- The fixed 168-byte manifest is read by the development loader; parser, canonical serializer, SHA-256 and strict Ed25519 verification are integrated. QEMU proves digest and signature tampering cannot reach kernel entry. See `docs/engineering/KERNEL_MANIFEST_V1.md`.
+- The development loader verifies integrity and a test-key signature. Production trusted-key resolution, revocation/rotation and persistent hardware-backed rollback are not yet integrated; the development key is not a production trust anchor.
 
 ## Remaining production P0 gates
 
