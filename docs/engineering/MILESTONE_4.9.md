@@ -15,3 +15,7 @@ Ten new core-service tests plus existing system-service tests cover ownership, c
 
 ## Remaining
 The service catalog and lifecycle registry are contracts, not complete device daemons. Native notification/privacy daemons, compositor, VFS, package manager, hardware input stack, accessibility speech/caption implementations, persistent grants and device validation remain outstanding.
+
+## Branch continuation
+- Privacy grant use now requires the exact purpose string originally granted; mismatched purposes fail closed without consuming a valid grant.
+- Device discovery admission/quarantine is exposed as a sensitive system-service operation requiring explicit operation grants.
