@@ -82,7 +82,8 @@ class PrivacyCenter:
     def __init__(self): self._grants={}; self._lock=threading.RLock()
     def grant(self, grant: PermissionGrant, now: float | None=None) -> None:
         now=time.time() if now is None else now
-        if (not isinstance(grant.subject,str) or not grant.subject or len(grant.subject)>128
+        if (not isinstance(grant, PermissionGrant)
+                or not isinstance(grant.subject,str) or not grant.subject or len(grant.subject)>128
                 or not isinstance(grant.capability,str) or grant.capability not in self.SENSITIVE
                 or not isinstance(grant.purpose,str) or not grant.purpose or len(grant.purpose)>240
                 or not isinstance(grant.expires_at,(int,float)) or isinstance(grant.expires_at,bool)
