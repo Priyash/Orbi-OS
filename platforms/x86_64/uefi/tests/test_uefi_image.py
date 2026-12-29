@@ -1,5 +1,6 @@
 import pathlib
 import struct
+import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -31,6 +32,10 @@ def read_fat_file(image, cluster, size):
 class UefiImageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # This test is also discovered by the broad repository validator.
+        # Build its explicitly development-only image rather than relying on
+        # an earlier CI step having left generated files in the workspace.
+        subprocess.run(["make", "qemu-image"], cwd=ROOT, check=True)
         cls.efi = (ROOT / "build/BOOTX64-DEV.EFI").read_bytes()
         cls.kernel = (ROOT.parent / "kernel/build/orbi-kernel.elf").read_bytes()
         cls.img = (ROOT / "build/orbi-uefi-x86_64.img").read_bytes()
@@ -38,14 +43,14 @@ class UefiImageTests(unittest.TestCase):
     def test_efi_is_pe32_plus_x64_application(self):
         self.assertEqual(self.efi[:2], b"MZ")
         off = struct.unpack_from("<I", self.efi, 0x3C)[0]
-        self.assertEqual(self.efi[off:off + 4], b"PE\\0\\0")
+        self.assertEqual(self.efi[off:off + 4], b"PE\0\0")
         self.assertEqual(struct.unpack_from("<H", self.efi, off + 4)[0], 0x8664)
         self.assertEqual(struct.unpack_from("<H", self.efi, off + 24)[0], 0x20B)
         self.assertEqual(struct.unpack_from("<H", self.efi, off + 24 + 68)[0], 10)
 
     def test_image_is_fat12_removable_media(self):
         self.assertEqual(len(self.img), 1474560)
-        self.assertEqual(self.img[510:512], b"\\x55\\xaa")
+        self.assertEqual(self.img[510:512], b"\x55\xaa")
         self.assertEqual(self.img[54:62], b"FAT12   ")
         self.assertEqual(struct.unpack_from("<H", self.img, 11)[0], 512)
 
