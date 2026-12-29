@@ -477,7 +477,10 @@ impl<const N: usize> ServiceRegistry<N> {
         next: ServiceState,
         generation: u64,
     ) -> Result<(), RuntimeError> {
-        let record = self.records.get(index).and_then(Option::as_ref)
+        let record = self
+            .records
+            .get(index)
+            .and_then(Option::as_ref)
             .ok_or(RuntimeError::InvalidInput)?;
         if record.owner_id != owner_id {
             return Err(RuntimeError::InvalidInput);
@@ -520,10 +523,11 @@ impl<const N: usize> ServiceRegistry<N> {
     }
 
     pub fn required_services_ready(&self) -> bool {
-        self.len != 0 && self.records[..self.len]
-            .iter()
-            .flatten()
-            .all(|record| !record.descriptor.required || record.state == ServiceState::Ready)
+        self.len != 0
+            && self.records[..self.len]
+                .iter()
+                .flatten()
+                .all(|record| !record.descriptor.required || record.state == ServiceState::Ready)
     }
 
     pub fn required_service_failed(&self) -> bool {
