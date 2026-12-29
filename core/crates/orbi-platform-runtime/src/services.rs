@@ -856,7 +856,9 @@ mod tests {
         let grant =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Microphone, "dictation", 50, false)
                 .unwrap();
-        privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: true }).unwrap();
+        privacy
+            .grant(grant, 10, &TestPrivacyAuthority { allowed: true })
+            .unwrap();
         assert!(!privacy
             .authorize(
                 5,
