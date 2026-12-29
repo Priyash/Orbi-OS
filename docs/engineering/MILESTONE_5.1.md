@@ -1,44 +1,43 @@
 # Milestone 5.1 — Native UEFI kernel loader and first kernel entry
 
-**Status:** In progress — UEFI file loading, strict ELF validation, loader-owned segment allocation, stack allocation, final memory-map ownership checks and bounded firmware-exit handoff are implemented. A development-only unsigned build is wired for QEMU evidence. Production trusted boot is deliberately fail-closed and remains blocked pending signature verification and persistent rollback protection. QEMU execution has not yet been verified by the current CI run.
+**Development boot path: verified. Production trusted boot: blocked by explicit security gates.**
 
-## Implemented in this sequence
+Verified CI run: [Orbi OS CI #298](https://github.com/Priyash/Orbi-OS/actions/runs/52580333763), branch `milestone/5.1-native-uefi-kernel-loader`, revision `b1b4d828231edb6106914b1f3c90bfe311ac822c`. Both CI jobs passed, including Rust formatting/tests/Clippy, consolidated host validation, kernel build, UEFI image tests, and QEMU/OVMF.
 
-- ELF64 x86_64 static image v1 contract and explicit no-relocation policy.
-- Host-side Python parser and freestanding C parser; both reject malformed tables, out-of-bounds ranges, overlaps, dynamic/interpreter images, invalid entry provenance and W+X segments.
-- UEFI loaded-image and Simple File System protocol use to open and read bounded root-volume `KERNEL.ELF`.
-- Segment allocation at declared physical addresses using `EfiLoaderCode`, bounded file reads, zero-fill of BSS and a dedicated 16-page `EfiLoaderData` stack.
-- Final memory-map capture with bounded four-attempt stale-key retry; kernel and stack allocations are checked against loader-owned memory descriptors before firmware exit.
-- Immediate assembly transfer after successful `ExitBootServices`; no UEFI boot-service call follows success.
-- QEMU development image packages both `BOOTX64.EFI` and `KERNEL.ELF`; the smoke test requires the native kernel serial marker, not merely a firmware-entry marker.
-- CI retains the QEMU serial log, ELF, EFI binary and FAT image as an evidence artifact.
+## Delivered
+
+- Versioned x86_64 static ELF64 kernel image contract with explicit no-relocation policy.
+- Python and freestanding C ELF validators reject malformed headers/tables, out-of-bounds ranges, overlaps, dynamic/interpreter images, invalid entry provenance, and W+X segments.
+- UEFI Loaded Image and Simple File System protocol integration to open bounded root-volume `KERNEL.ELF`.
+- PT_LOAD allocation into `EfiLoaderCode`, bounded image reads, BSS zero-fill, and a dedicated 16-page `EfiLoaderData` kernel stack.
+- Bounded memory-map capture and four-attempt stale-key `ExitBootServices` retry in the active UEFI path. Only `EFI_INVALID_PARAMETER` triggers a map refresh; after successful exit, the loader makes no further boot-service calls.
+- **Handoff ABI v2 (152 bytes)** carries the map key, descriptor metadata, kernel range/entry, memory-map physical address and byte length, plus stack base and size.
+- The loader validates every loaded segment and verifies that the memory-map buffer, handoff, kernel segments and stack are owned by the expected loader memory types before leaving firmware.
+- The freestanding kernel validates descriptor stride/count/size, physical bounds, sorted non-overlapping descriptors, map/handoff/stack ownership, kernel-entry executable provenance and disjoint ranges before emitting its marker.
+- Adversarial C and Rust tests cover malformed map metadata, range overflow, bad descriptor ordering, invalid stack ownership, overlap and invalid entry provenance.
+- QEMU/OVMF smoke test requires **both** `ORBI_UEFI_LOADER_ENTRY_V1` and `ORBI_NATIVE_KERNEL_ENTRY_V1`. CI retains serial output and boot artifacts.
 
 ## Security boundary — do not weaken
 
-- The default production EFI target compiles with unsigned boot disabled and returns a security violation before loading an image.
-- The QEMU target explicitly defines `ORBI_DEV_UNSIGNED_BOOT=1`. This is a development-only bypass, not Secure Boot and not a production boot configuration.
-- The development handoff digest remains zero; it is not presented as authenticated.
-- A production signature verifier, trusted key resolver, key revocation/rotation policy and persistent hardware-backed anti-rollback are still required.
-- ELF structural validation is not image authenticity.
-- The loader currently supports only static ELF64 ET_EXEC images with no relocations, interpreter or dynamic section.
-- Physical-device boot and platform firmware qualification remain separate gates.
+- The production EFI target defaults to `ORBI_DEV_UNSIGNED_BOOT=0` and returns `EFI_SECURITY_VIOLATION` before opening or loading a kernel.
+- QEMU uses an explicit development-only build with `ORBI_DEV_UNSIGNED_BOOT=1`. This is not Secure Boot and is not a production trust configuration.
+- The development handoff digest is zero and is not represented as authenticated.
+- ELF structural validation and memory ownership checks do not authenticate an image.
+- The Rust signed-manifest verifier and two-phase rollback interfaces are contracts only; the test verifier is not a production cryptographic implementation.
 
-## Verification criteria
+## Remaining production P0 gates
 
-CI must pass Rust and host regression suites, both kernel parsers, UEFI PE/FAT image inspection and QEMU/OVMF execution with `ORBI_NATIVE_KERNEL_ENTRY_V1` observed. A QEMU pass demonstrates this development boot path only; it does not satisfy production trusted-boot requirements.
+1. Integrate an audited signature implementation in the UEFI loader and a hardware-rooted trust anchor/key resolver.
+2. Implement key rotation and revocation semantics with signed trust metadata.
+3. Integrate persistent hardware-backed anti-rollback state, including power-loss and failed-boot recovery behavior.
+4. Add production-path negative boot tests for bad signature, digest mismatch, revoked key, rollback, malformed manifest and resource exhaustion; each must prove the kernel marker is never reached.
+5. Add reproducible production signing, artifact provenance and SBOM verification.
+6. Qualify the loader on named physical x86_64 UEFI hardware.
 
-## Remaining P0 gates
+## Scope controls
 
-1. Integrate a reviewed production-grade signature implementation and immutable/secure trust anchor.
-2. Integrate persistent monotonic rollback state with defined recovery and update semantics.
-3. Validate full handoff memory-map metadata and pointer provenance inside the kernel before use.
-4. Prove negative boot cases (bad signature, digest mismatch, rollback, malformed ELF, allocation failure and stale map key) never reach kernel entry.
-5. Add production signing, SBOM/provenance and reproducible artifact validation.
+A passing QEMU run proves the development UEFI-to-kernel entry path under OVMF. It does not prove Secure Boot, hardware-backed anti-rollback, physical-device compatibility, page-table activation, interrupt/timer bring-up, scheduler readiness or production OS readiness. Keep those gates open until independently verified.
 
-## Definition of done
+## Continuation rules
 
-The development boot path is considered proven only after QEMU/OVMF reaches the native kernel marker and all negative structural/loader tests pass. Production trusted boot is not complete until signature authentication and persistent anti-rollback are implemented and verified. Do not label Orbi OS production-ready from this milestone.
-
-## Execution rule
-
-Continue on `milestone/5.1-native-uefi-kernel-loader`, based on canonical `main`. Do not open or merge a PR without explicit authorization.
+Continue on `milestone/5.1-native-uefi-kernel-loader` from canonical `main`. Do not open or merge a pull request without explicit authorization.
