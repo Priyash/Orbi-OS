@@ -163,12 +163,22 @@ mod tests {
     #[test]
     fn rejects_noncanonical_handlers_bad_selectors_and_invalid_gate_fields() {
         let mut idt = InterruptDescriptorTable::new();
-        assert!(idt.set_handler(256, 0xffff_8000_0000_1000, 0x08, 0, 0).is_err());
-        assert!(idt.set_handler(14, 0x0001_0000_0000_0000, 0x08, 0, 0).is_err());
+        assert!(idt
+            .set_handler(256, 0xffff_8000_0000_1000, 0x08, 0, 0)
+            .is_err());
+        assert!(idt
+            .set_handler(14, 0x0001_0000_0000_0000, 0x08, 0, 0)
+            .is_err());
         assert!(idt.set_handler(14, 0xffff_8000_0000_1000, 0, 0, 0).is_err());
-        assert!(idt.set_handler(14, 0xffff_8000_0000_1000, 0x0b, 0, 0).is_err());
-        assert!(idt.set_handler(14, 0xffff_8000_0000_1000, 0x08, 4, 0).is_err());
-        assert!(idt.set_handler(14, 0xffff_8000_0000_1000, 0x08, 0, 8).is_err());
+        assert!(idt
+            .set_handler(14, 0xffff_8000_0000_1000, 0x0b, 0, 0)
+            .is_err());
+        assert!(idt
+            .set_handler(14, 0xffff_8000_0000_1000, 0x08, 4, 0)
+            .is_err());
+        assert!(idt
+            .set_handler(14, 0xffff_8000_0000_1000, 0x08, 0, 8)
+            .is_err());
     }
 
     #[test]
@@ -185,11 +195,18 @@ mod tests {
                 18 => 3,
                 _ => 0,
             };
-            idt.set_handler(vector, 0xffff_8000_0000_1000 + (vector as u64 * 16), 0x08, 0, ist)
-                .unwrap();
+            idt.set_handler(
+                vector,
+                0xffff_8000_0000_1000 + (vector as u64 * 16),
+                0x08,
+                0,
+                ist,
+            )
+            .unwrap();
         }
         assert_eq!(idt.validate_exception_table(), Ok(()));
-        idt.set_handler(8, 0xffff_8000_0000_2000, 0x08, 0, 0).unwrap();
+        idt.set_handler(8, 0xffff_8000_0000_2000, 0x08, 0, 0)
+            .unwrap();
         assert_eq!(
             idt.validate_exception_table(),
             Err("critical exception IST assignment invalid")
@@ -201,7 +218,10 @@ mod tests {
         let idt = InterruptDescriptorTable::new();
         let encoded = idt.encode_idtr(0xffff_8000_0000_4000).unwrap();
         assert_eq!(u16::from_le_bytes([encoded[0], encoded[1]]), 4095);
-        assert_eq!(u64::from_le_bytes(encoded[2..10].try_into().unwrap()), 0xffff_8000_0000_4000);
+        assert_eq!(
+            u64::from_le_bytes(encoded[2..10].try_into().unwrap()),
+            0xffff_8000_0000_4000
+        );
         assert!(idt.encode_idtr(0).is_err());
     }
 }
