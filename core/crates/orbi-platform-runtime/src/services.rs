@@ -70,13 +70,11 @@ impl Notification {
     }
 
     pub fn title(&self) -> &str {
-        core::str::from_utf8(&self.title[..self.title_len as usize])
-            .unwrap_or("")
+        core::str::from_utf8(&self.title[..self.title_len as usize]).unwrap_or("")
     }
 
     pub fn body(&self) -> &str {
-        core::str::from_utf8(&self.body[..self.body_len as usize])
-            .unwrap_or("")
+        core::str::from_utf8(&self.body[..self.body_len as usize]).unwrap_or("")
     }
 }
 
@@ -112,8 +110,8 @@ impl<const N: usize> NotificationCenter<N> {
                     let replace = match victim {
                         None => true,
                         Some(current) => {
-                            let candidate = self.items[current]
-                                .ok_or(RuntimeError::InvalidTransition)?;
+                            let candidate =
+                                self.items[current].ok_or(RuntimeError::InvalidTransition)?;
                             (existing.priority, existing.created_at_ns)
                                 < (candidate.priority, candidate.created_at_ns)
                         }
@@ -183,7 +181,11 @@ impl<const N: usize> NotificationCenter<N> {
                 .find(|entry| entry.is_none())
                 .ok_or(RuntimeError::CapacityExceeded)?;
             *slot = Some(owner);
-        } else if let Some(slot) = self.quiet_owners.iter_mut().find(|entry| **entry == Some(owner)) {
+        } else if let Some(slot) = self
+            .quiet_owners
+            .iter_mut()
+            .find(|entry| **entry == Some(owner))
+        {
             *slot = None;
         }
         Ok(())
@@ -332,9 +334,8 @@ impl<const N: usize> PrivacyCenter<N> {
         }
         let mut removed = false;
         for entry in &mut self.grants {
-            if entry.is_some_and(|grant| {
-                grant.subject == subject && grant.capability == capability
-            }) {
+            if entry.is_some_and(|grant| grant.subject == subject && grant.capability == capability)
+            {
                 *entry = None;
                 removed = true;
             }
@@ -379,7 +380,10 @@ impl<const N: usize> SurfaceManager<N> {
         if owner == 0 || id == 0 || self.surfaces.iter().flatten().any(|s| s.id == id) {
             return Err(RuntimeError::InvalidInput);
         }
-        let next_z = self.next_z.checked_add(1).ok_or(RuntimeError::CapacityExceeded)?;
+        let next_z = self
+            .next_z
+            .checked_add(1)
+            .ok_or(RuntimeError::CapacityExceeded)?;
         let slot = self
             .surfaces
             .iter_mut()
@@ -408,7 +412,9 @@ impl<const N: usize> SurfaceManager<N> {
                 surface.focused = false;
             }
         }
-        let surface = self.surfaces[target].as_mut().ok_or(RuntimeError::InvalidTransition)?;
+        let surface = self.surfaces[target]
+            .as_mut()
+            .ok_or(RuntimeError::InvalidTransition)?;
         surface.focused = true;
         surface.visible = true;
         surface.z_order = self.next_z;
@@ -529,10 +535,26 @@ impl WorkloadBudget {
             return Err(RuntimeError::InvalidInput);
         }
         let mut budget = match thermal {
-            ThermalLevel::Cool => Self { cpu_percent: 100, memory_mib: 2048, background_slots: 8 },
-            ThermalLevel::Warm => Self { cpu_percent: 70, memory_mib: 1024, background_slots: 4 },
-            ThermalLevel::Hot => Self { cpu_percent: 35, memory_mib: 512, background_slots: 1 },
-            ThermalLevel::Critical => Self { cpu_percent: 10, memory_mib: 256, background_slots: 0 },
+            ThermalLevel::Cool => Self {
+                cpu_percent: 100,
+                memory_mib: 2048,
+                background_slots: 8,
+            },
+            ThermalLevel::Warm => Self {
+                cpu_percent: 70,
+                memory_mib: 1024,
+                background_slots: 4,
+            },
+            ThermalLevel::Hot => Self {
+                cpu_percent: 35,
+                memory_mib: 512,
+                background_slots: 1,
+            },
+            ThermalLevel::Critical => Self {
+                cpu_percent: 10,
+                memory_mib: 256,
+                background_slots: 0,
+            },
         };
         if !on_external_power && battery_percent <= 15 {
             budget.cpu_percent = budget.cpu_percent.min(40);
@@ -647,12 +669,14 @@ mod tests {
         let mut privacy = PrivacyCenter::<4>::new();
         let purpose = "video-call";
         let digest = sha256(purpose.as_bytes());
-        let grant = PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, true).unwrap();
+        let grant =
+            PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, true).unwrap();
         privacy.grant(grant, 10, true).unwrap();
         assert!(!privacy.authorize(5, SensitiveCapability::Camera, sha256(b"other"), 20));
         assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 20));
         assert!(!privacy.authorize(5, SensitiveCapability::Camera, digest, 20));
-        let persistent = PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, false).unwrap();
+        let persistent =
+            PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, false).unwrap();
         privacy.grant(persistent, 20, true).unwrap();
         assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 30));
         assert!(privacy.revoke(5, SensitiveCapability::Camera));
@@ -662,16 +686,33 @@ mod tests {
     #[test]
     fn privacy_grants_reject_unauthorized_and_overlong_expiration() {
         let mut privacy = PrivacyCenter::<1>::new();
-        let grant = PrivacyGrant::for_purpose(5, SensitiveCapability::Location, "navigation", 100, false).unwrap();
-        assert_eq!(privacy.grant(grant, 10, false), Err(RuntimeError::IntegrityFailure));
-        let too_long = PrivacyGrant::for_purpose(5, SensitiveCapability::Location, "navigation", MAX_PRIVACY_GRANT_LIFETIME_NS + 11, false).unwrap();
-        assert_eq!(privacy.grant(too_long, 10, true), Err(RuntimeError::InvalidInput));
+        let grant =
+            PrivacyGrant::for_purpose(5, SensitiveCapability::Location, "navigation", 100, false)
+                .unwrap();
+        assert_eq!(
+            privacy.grant(grant, 10, false),
+            Err(RuntimeError::IntegrityFailure)
+        );
+        let too_long = PrivacyGrant::for_purpose(
+            5,
+            SensitiveCapability::Location,
+            "navigation",
+            MAX_PRIVACY_GRANT_LIFETIME_NS + 11,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            privacy.grant(too_long, 10, true),
+            Err(RuntimeError::InvalidInput)
+        );
     }
 
     #[test]
     fn privacy_grants_expire_at_the_boundary() {
         let mut privacy = PrivacyCenter::<1>::new();
-        let grant = PrivacyGrant::for_purpose(5, SensitiveCapability::Microphone, "dictation", 50, false).unwrap();
+        let grant =
+            PrivacyGrant::for_purpose(5, SensitiveCapability::Microphone, "dictation", 50, false)
+                .unwrap();
         privacy.grant(grant, 10, true).unwrap();
         assert!(!privacy.authorize(5, SensitiveCapability::Microphone, sha256(b"dictation"), 50));
         assert_eq!(privacy.active_grant_count(), 0);
@@ -696,13 +737,49 @@ mod tests {
     #[test]
     fn accessibility_input_is_bounded_and_replay_protected_per_owner() {
         let mut validator = AccessibilityInputValidator::<2>::new();
-        let event = AccessibilityEvent { owner: 1, sequence: 1, source: AccessibilitySource::Switch, payload_bytes: 64 };
+        let event = AccessibilityEvent {
+            owner: 1,
+            sequence: 1,
+            source: AccessibilitySource::Switch,
+            payload_bytes: 64,
+        };
         assert_eq!(validator.validate(event), Ok(()));
-        assert_eq!(validator.validate(event), Err(RuntimeError::IntegrityFailure));
-        assert_eq!(validator.validate(AccessibilityEvent { sequence: 2, payload_bytes: MAX_ACCESSIBILITY_PAYLOAD + 1, ..event }), Err(RuntimeError::InvalidInput));
-        assert_eq!(validator.validate(AccessibilityEvent { owner: 0, sequence: 2, ..event }), Err(RuntimeError::InvalidInput));
-        assert_eq!(validator.validate(AccessibilityEvent { owner: 2, sequence: 1, ..event }), Ok(()));
-        assert_eq!(validator.validate(AccessibilityEvent { owner: 3, sequence: 1, ..event }), Err(RuntimeError::CapacityExceeded));
+        assert_eq!(
+            validator.validate(event),
+            Err(RuntimeError::IntegrityFailure)
+        );
+        assert_eq!(
+            validator.validate(AccessibilityEvent {
+                sequence: 2,
+                payload_bytes: MAX_ACCESSIBILITY_PAYLOAD + 1,
+                ..event
+            }),
+            Err(RuntimeError::InvalidInput)
+        );
+        assert_eq!(
+            validator.validate(AccessibilityEvent {
+                owner: 0,
+                sequence: 2,
+                ..event
+            }),
+            Err(RuntimeError::InvalidInput)
+        );
+        assert_eq!(
+            validator.validate(AccessibilityEvent {
+                owner: 2,
+                sequence: 1,
+                ..event
+            }),
+            Ok(())
+        );
+        assert_eq!(
+            validator.validate(AccessibilityEvent {
+                owner: 3,
+                sequence: 1,
+                ..event
+            }),
+            Err(RuntimeError::CapacityExceeded)
+        );
     }
 
     #[test]
@@ -715,12 +792,20 @@ mod tests {
         let low_battery = WorkloadBudget::derive(10, ThermalLevel::Cool, false).unwrap();
         assert_eq!(low_battery.cpu_percent, 40);
         assert_eq!(low_battery.memory_mib, 512);
-        assert_eq!(WorkloadBudget::derive(101, ThermalLevel::Cool, false), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            WorkloadBudget::derive(101, ThermalLevel::Cool, false),
+            Err(RuntimeError::InvalidInput)
+        );
     }
 
     struct AllowFileGrant;
     impl FileGrantVerifier for AllowFileGrant {
-        fn verify(&self, owner: u64, path_sha256: [u8; 32], _operation: FileOperation) -> Result<bool, RuntimeError> {
+        fn verify(
+            &self,
+            owner: u64,
+            path_sha256: [u8; 32],
+            _operation: FileOperation,
+        ) -> Result<bool, RuntimeError> {
             Ok(owner == 7 && path_sha256 == sha256(b"Documents/report.txt"))
         }
     }
@@ -728,10 +813,37 @@ mod tests {
     #[test]
     fn scoped_file_access_rejects_traversal_and_requires_exact_grant() {
         assert_eq!(validate_relative_path(b"Documents/report.txt"), Ok(()));
-        for invalid in [b"../secret".as_slice(), b"/etc/passwd", b"a//b", b"a/./b", b"a/../b", b"C:/secret", b"a\\b"] {
-            assert_eq!(validate_relative_path(invalid), Err(RuntimeError::InvalidInput));
+        for invalid in [
+            b"../secret".as_slice(),
+            b"/etc/passwd",
+            b"a//b",
+            b"a/./b",
+            b"a/../b",
+            b"C:/secret",
+            b"a\\b",
+        ] {
+            assert_eq!(
+                validate_relative_path(invalid),
+                Err(RuntimeError::InvalidInput)
+            );
         }
-        assert_eq!(authorize_file_operation(&AllowFileGrant, 7, b"Documents/report.txt", FileOperation::Read), Ok(()));
-        assert_eq!(authorize_file_operation(&AllowFileGrant, 8, b"Documents/report.txt", FileOperation::Read), Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            authorize_file_operation(
+                &AllowFileGrant,
+                7,
+                b"Documents/report.txt",
+                FileOperation::Read
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            authorize_file_operation(
+                &AllowFileGrant,
+                8,
+                b"Documents/report.txt",
+                FileOperation::Read
+            ),
+            Err(RuntimeError::IntegrityFailure)
+        );
     }
 }
