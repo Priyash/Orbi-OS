@@ -93,6 +93,11 @@ jobs:
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
+      - name: Build and validate freestanding x86_64 kernel artifact
+        working-directory: platforms/x86_64/kernel
+        run: |
+          make clean all
+          python3 tests/test_kernel_elf.py build/orbi-kernel.elf
       - name: Validate Intent Horizon source and manifests
         working-directory: apps/intent-horizon
         run: |
