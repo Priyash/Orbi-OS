@@ -89,7 +89,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev
+        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev qemu-system-x86 ovmf
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
