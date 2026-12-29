@@ -94,6 +94,19 @@ static CHAR16 banner[]={'O','r','b','i',' ','U','E','F','I',' ','l','o','a','d',
 #if !ORBI_DEV_UNSIGNED_BOOT
 static CHAR16 blocked[]={'P','r','o','d','u','c','t','i','o','n',' ','b','o','o','t',' ','b','l','o','c','k','e','d',':',' ','t','r','u','s','t',' ','r','o','o','t',' ','u','n','a','v','a','i','l','a','b','l','e','\r','\n',0};
 #endif
+static void serial_out(uint16_t port,uint8_t value){__asm__ volatile("outb %0,%1"::"a"(value),"Nd"(port));}
+static uint8_t serial_in(uint16_t port){uint8_t value;__asm__ volatile("inb %1,%0":"=a"(value):"Nd"(port));return value;}
+static void serial_marker(void){
+ static const char marker[]="ORBI_UEFI_LOADER_ENTRY_V1\\r\\n";
+ uint32_t i,j;
+ serial_out(0x3f9,0);serial_out(0x3fb,0x80);serial_out(0x3f8,1);serial_out(0x3f9,0);
+ serial_out(0x3fb,3);serial_out(0x3fa,0xc7);serial_out(0x3fc,0x0b);
+ for(i=0;i<sizeof(marker)-1;i++){
+  for(j=0;j<100000;j++)if(serial_in(0x3fd)&0x20)break;
+  if(j==100000)break;
+  serial_out(0x3f8,(uint8_t)marker[i]);
+ }
+}
 static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(n==0||EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p))||!p)return 0; __builtin_memset(p,0,(size_t)n); return p; }
 static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
  EFI_LOADED_IMAGE *loaded=0; EFI_SIMPLE_FS *fs=0; EFI_FILE *root=0,*file=0; void *info=0; UINTN info_size=0,read_size; EFI_STATUS st;
@@ -186,6 +199,7 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i; int exited=0;
  if(!system||!system->BootServices)return EFI_INVALID_PARAMETER;bs=system->BootServices;
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,banner);
+ serial_marker();
 #if !ORBI_DEV_UNSIGNED_BOOT
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
  return EFI_SECURITY_VIOLATION;
