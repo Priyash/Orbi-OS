@@ -531,11 +531,16 @@ mod tests {
         let regions = [
             MemoryRegion {
                 base: 0x1000,
-                length: 0x8000,
+                length: 0x3000,
+                kind: MemoryKind::Loader,
+            },
+            MemoryRegion {
+                base: 0x4000,
+                length: 0x6000,
                 kind: MemoryKind::Usable,
             },
             MemoryRegion {
-                base: 0x9000,
+                base: 0xa000,
                 length: 0x1000,
                 kind: MemoryKind::Mmio,
             },
@@ -552,16 +557,16 @@ mod tests {
             kernel_size: 0x2000,
             kernel_entry: 0x2100,
             kernel_sha256: [0x5a; 32],
-            framebuffer_base: 0x9000,
+            framebuffer_base: 0xa000,
             framebuffer_size: 0x1000,
             acpi_rsdp: 0,
-            memory_region_count: 2,
+            memory_region_count: 3,
         };
         let mut allocator = PageAllocator::<8>::from_kernel_handoff(&regions, &handoff).unwrap();
         assert_eq!(allocator.free_pages(), 6);
-        assert_eq!(allocator.allocate_page(), Ok(0x1000));
         assert_eq!(allocator.allocate_page(), Ok(0x4000));
         assert_eq!(allocator.allocate_page(), Ok(0x5000));
+        assert_eq!(allocator.allocate_page(), Ok(0x6000));
     }
 
     #[test]
