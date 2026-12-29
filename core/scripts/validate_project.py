@@ -309,10 +309,13 @@ if platform_runtime_rust.is_file():
     native_boot_text = platform_runtime_rust.read_text()
     for phrase in ("pub struct KernelHandoff", "pub enum MemoryKind", "MAX_BOOT_MEMORY_REGIONS",
                    "pub fn sha256", "verify_kernel_image", "kernel_handoff_rejects_overlapping_and_unsorted_regions",
-                   "sha256_matches_standard_vectors"):
+                   "sha256_matches_standard_vectors", "pub struct ServiceRegistry",
+                   "pub enum ServiceState", "required_services_ready",
+                   "service_registry_enforces_capacity_identity_and_unique_names"):
+
         check(phrase in native_boot_text, f"native kernel handoff invariant missing: {phrase}")
-    check(native_boot_text.count("#[test]") >= 14,
-          "native platform runtime requires at least fourteen regression tests")
+    check(native_boot_text.count("#[test]") >= 18,
+          "native platform runtime requires at least eighteen regression tests")
 check((ROOT.parent / "docs/engineering/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
 
 # Milestone 4.6/4.7 host-reference invariants.
