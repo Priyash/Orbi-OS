@@ -36,7 +36,7 @@ int orbi_elf64_validate(const void *image,uint64_t image_size,ORBI_ELF64_INFO *i
   if(ph.type==ELF_PT_DYNAMIC||ph.type==ELF_PT_INTERP)return 0;
   if(ph.type!=ELF_PT_LOAD)continue;
   if(count==ORBI_ELF64_MAX_SEGMENTS||ph.memsz==0||ph.filesz>ph.memsz||
-  ph.offset>image_size||ph.filesz>image_size-ph.offset||ph.paddr==0||ph.vaddr!=ph.paddr||
+  ph.offset>image_size||ph.filesz>image_size-ph.offset||ph.paddr==0||(ph.paddr%4096)!=0||ph.vaddr!=ph.paddr||
   ph.paddr>=ORBI_PHYS_LIMIT||ph.memsz>ORBI_PHYS_LIMIT-ph.paddr||
   ph.vaddr>=ORBI_PHYS_LIMIT||ph.memsz>ORBI_PHYS_LIMIT-ph.vaddr||
   (ph.flags&(ELF_PF_W|ELF_PF_X))==(ELF_PF_W|ELF_PF_X)||(ph.flags&ELF_PF_R)==0)return 0;
