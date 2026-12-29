@@ -18,6 +18,8 @@ typedef struct {
     unsigned increments;
     int malformed_public;
     int fail;
+    int retry_once;
+    unsigned retries;
 } FAKE_TPM;
 static uint16_t get16(const uint8_t *p){return (uint16_t)(((uint16_t)p[0]<<8)|p[1]);}
 static uint32_t get32(const uint8_t *p){return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];}
@@ -31,6 +33,7 @@ static int auth_ok(const uint8_t *c,size_t n,const FAKE_TPM *t){
 static int submit(void *context,const uint8_t *c,size_t n,uint8_t *r,size_t cap,size_t *rn){
     FAKE_TPM *t=(FAKE_TPM *)context;uint32_t cc=get32(c+6);memset(r,0,cap);
     if(t->fail)return 0;
+    if(t->retry_once&&t->retries==0){++t->retries;*rn=10;put16(r,ST_NO_SESSIONS);put32(r+2,10);put32(r+6,0x00000922U);return 1;}
     if(cc==CC_NV_READ_PUBLIC){
         if(n!=14||get16(c)!=ST_NO_SESSIONS||get32(c+2)!=14||get32(c+10)!=t->index)return 0;
         *rn=t->malformed_public?61:62;put16(r,ST_NO_SESSIONS);put32(r+2,(uint32_t)*rn);put32(r+6,0);
@@ -52,9 +55,9 @@ static int submit(void *context,const uint8_t *c,size_t n,uint8_t *r,size_t cap,
 }
 int main(void){
     FAKE_TPM t={0};uint8_t auth[32];uint64_t result=0;
-    t.index=ORBI_TPM2_NV_INDEX;t.attributes=NV_ATTRS;
+    t.index=ORBI_TPM2_NV_INDEX;t.attributes=NV_ATTRS;t.retry_once=1;
     for(size_t i=0;i<32;i++)auth[i]=t.auth[i]=(uint8_t)(i+1);
-    if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,1,&result)||result!=1||t.increments!=1)return 1;
+    if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,1,&result)||result!=1||t.increments!=1||t.retries!=1)return 1;
     if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,1,&result)||result!=1||t.increments!=1)return 2;
     if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,2,&result)||result!=2||t.increments!=2)return 3;
     if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,1,&result))return 4;
@@ -66,6 +69,9 @@ int main(void){
     if(orbi_tpm2_nv_counter_advance(submit,&t,t.index+1,auth,3,&result))return 9;
     memset(auth,0,sizeof(auth));if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 10;
     for(size_t i=0;i<32;i++)auth[i]=t.auth[i]=(uint8_t)(i+1);
+    t.counter=0x0102030405060708ULL;
+    if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,t.counter,&result)||result!=t.counter)return 13;
+    if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,t.counter+1,&result)||result!=t.counter+1)return 14;
     t.fail=1;if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 11;
     puts("TPM2 NV counter command and rollback-policy tests: PASS");return 0;
 }

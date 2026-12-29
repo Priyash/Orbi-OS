@@ -7,6 +7,7 @@
 #define TPM_CC_NV_INCREMENT 0x00000134U
 #define TPM_CC_NV_READ 0x0000014eU
 #define TPM_CC_NV_READ_PUBLIC 0x00000169U
+#define TPM_RC_RETRY 0x00000922U
 #define TPM_NV_TYPE_MASK 0x000000f0U
 #define TPM_NV_COUNTER 0x00000010U
 #define TPM_NV_AUTHWRITE 0x00000004U
@@ -37,13 +38,17 @@ static int submit_checked(ORBI_TPM2_SUBMIT submit, void *context, const uint8_t 
                           size_t command_bytes, uint8_t response[TPM_RESPONSE_BYTES],
                           size_t *response_bytes, uint16_t expected_tag) {
     if (!submit || !response_bytes) return 0;
-    for (size_t i = 0; i < TPM_RESPONSE_BYTES; ++i) response[i] = 0;
-    *response_bytes = 0;
-    if (!submit(context, command, command_bytes, response, TPM_RESPONSE_BYTES, response_bytes)) return 0;
-    if (*response_bytes < 10 || *response_bytes > TPM_RESPONSE_BYTES ||
-        be16(response) != expected_tag || be32(response + 2) != *response_bytes ||
-        be32(response + 6) != 0) return 0;
-    return 1;
+    for (unsigned attempt = 0; attempt < 3; ++attempt) {
+        for (size_t i = 0; i < TPM_RESPONSE_BYTES; ++i) response[i] = 0;
+        *response_bytes = 0;
+        if (!submit(context, command, command_bytes, response, TPM_RESPONSE_BYTES, response_bytes)) return 0;
+        if (*response_bytes < 10 || *response_bytes > TPM_RESPONSE_BYTES ||
+            be32(response + 2) != *response_bytes) return 0;
+        if (be32(response + 6) == TPM_RC_RETRY) continue;
+        if (be32(response + 6) != 0 || be16(response) != expected_tag) return 0;
+        return 1;
+    }
+    return 0;
 }
 static int read_public(ORBI_TPM2_SUBMIT submit, void *context, uint32_t index) {
     uint8_t command[14] = {0}, response[TPM_RESPONSE_BYTES];
