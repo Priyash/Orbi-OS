@@ -11,11 +11,11 @@ Date: 2026-12-29
 - seL4 structural preflight: PASS (12 protection domains, 21 notifications, 38 directional mailboxes / 76 mappings, 4 worker slots).
 
 ## Not run / not demonstrated
-- Rust format, build, workspace tests or Clippy: `cargo` and `rustc` are unavailable in this environment.
-- QEMU/OVMF boot: QEMU is unavailable; no kernel ELF or native handoff implementation exists yet.
+- Rust format, workspace tests and Clippy: PASS in GitHub Actions run #44 on branch `milestone/4.7-5.0-native-os` (commit `760ffec58d40d9a9aa977eed4678ef7193c36892`).
+- QEMU/OVMF boot and physical x86_64 hardware boot: not demonstrated; the native UEFI loader, kernel ELF, page tables and `ExitBootServices` path are still outstanding.
 - Successful cgroup-v2 isolated launch: host has no writable delegated cgroup-v2 subtree.
 - Bubblewrap worker end-to-end: bubblewrap is unavailable.
 - Official Microkit validation, physical hardware boot, secure/measured boot, hardware-backed keys, production mTLS/QUIC and penetration testing: not performed.
 
 ## Interpretation
-Milestone 5.0 adds a host-verifiable kernel handoff contract only. It does not upgrade the existing UEFI bootstrap into a bootable general-purpose operating system. The native loader, kernel, hardware validation and Rust CI remain open.
+Milestone 5.0 now has both the Python reference contract and a native no_std Rust handoff ABI with an allocation-free SHA-256 implementation. CI validates formatting, workspace tests and Clippy. It still does not upgrade the existing UEFI bootstrap into a bootable general-purpose operating system: signed native loading, `ExitBootServices`, page tables, allocator, interrupts, scheduler, QEMU/OVMF and physical hardware validation remain open.
