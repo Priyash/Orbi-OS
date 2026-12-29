@@ -22,4 +22,15 @@ class SystemServiceTests(unittest.TestCase):
         p=DeviceProfile("edge","full",frozenset(),frozenset(),False,False)
         self.assertNotIn("update_recovery",SystemServiceRegistry(p).available())
 
+
+    def test_signed_device_discovery_requires_platform_feature_and_grant(self):
+        profile = DeviceProfile(
+            "node", "full", frozenset(), frozenset({"signed_device_manifests"}),
+            True, True,
+        )
+        registry = SystemServiceRegistry(profile)
+        self.assertIn("device_discovery", registry.available())
+        self.assertFalse(registry.authorize("device_discovery", "admit_device", frozenset()))
+        self.assertTrue(registry.authorize("device_discovery", "admit_device", frozenset({"admit_device"})))
+
 if __name__ == "__main__": unittest.main()
