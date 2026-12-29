@@ -9,7 +9,7 @@ Move beyond the UEFI entry-path proof by specifying and testing the boundary bet
 - Validation that the kernel image is contained in usable RAM, and that framebuffer and ACPI pointers are within the supported physical-address width.
 - Negative tests for digest mismatch, invalid entry point, overlapping/reserved memory, malformed map metadata, range-count exhaustion, architecture mismatch and address overflow.
 - Native no_std Rust handoff ABI with fixed-width x86_64 metadata, ordered memory-region validation, usable-RAM containment, framebuffer bounds and fail-closed malformed-map handling.
-- Fixed-capacity no_std physical page allocator primitive that admits only aligned usable RAM, supports explicit reservations, allocates one page at a time and coalesces released adjacent pages; it is not yet wired into a running kernel.
+- Fixed-capacity no_std physical page allocator primitive that admits only aligned usable RAM, supports explicit reservations, single-page and contiguous allocation, and coalesces released adjacent pages; it is not yet wired into a running kernel.
 - Allocation-free SHA-256 implementation in the trusted Rust platform runtime, with standard empty-input and abc test vectors plus image-length/digest mismatch tests.
 
 ## Required native implementation before a boot claim
