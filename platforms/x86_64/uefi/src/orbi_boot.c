@@ -182,7 +182,7 @@ int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
         handoff->AcpiRsdp > ORBI_MAX_PHYSICAL_ADDRESS ||
         bytes_are_zero(handoff->KernelSha256, 32)) return 0;
     {
-        static const UINT8 expected_magic[8] = ORBI_HANDOFF_MAGIC;
+        static const UINT8 expected_magic[8] = {'O', 'R', 'B', 'I', 'H', 'O', 'F', '1'};
         for (i = 0; i < 8; ++i) if (handoff->Magic[i] != expected_magic[i]) return 0;
     }
     if (handoff->KernelBase > ORBI_MAX_PHYSICAL_ADDRESS ||
