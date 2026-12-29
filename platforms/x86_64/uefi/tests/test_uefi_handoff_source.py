@@ -35,5 +35,21 @@ class UefiHandoffSourceTests(unittest.TestCase):
         self.assertIn("map->DescriptorVersion = descriptor_version", SOURCE)
 
 
+
+    def test_c_handoff_layout_matches_rust_abi(self):
+        self.assertIn("sizeof(ORBI_KERNEL_HANDOFF) == 120", SOURCE)
+        self.assertIn("KernelBase) == 32", SOURCE)
+        self.assertIn("ORBI_HANDOFF_VERSION 1U", SOURCE)
+
+    def test_native_handoff_rejects_bad_ranges_and_untrusted_memory(self):
+        validator = SOURCE.split("int orbi_validate_kernel_handoff", 1)[1].split(
+            "/* UEFI requires a fresh memory-map key", 1
+        )[0]
+        self.assertIn("ORBI_MAX_MEMORY_REGIONS", validator)
+        self.assertIn("kernel_usable", validator)
+        self.assertIn("framebuffer_reserved", validator)
+        self.assertIn("NumberOfPages", validator)
+        self.assertIn("ORBI_MAX_PHYSICAL_ADDRESS", validator)
+
 if __name__ == "__main__":
     unittest.main()
