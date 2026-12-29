@@ -103,6 +103,8 @@ static void test_memory_map_capture_and_exit_retry(void) {
 
     get_map_calls = 0;
     exit_calls = 0;
+    assert(orbi_exit_boot_services_retry((EFI_HANDLE)0x1, &services, &map) == EFI_INVALID_PARAMETER);
+    assert(exit_calls == 0);
     assert(orbi_capture_memory_map(&services, &map) == EFI_SUCCESS);
     assert(map.MapKey == 7);
     assert(map.DescriptorVersion == 1);
