@@ -32,6 +32,50 @@ Orbi remains a complete OS with its own boot, process, storage, UI, application,
 | Input and device policy | libinput, evdev, Android input stack | Unified Orbi Input Service; focus, gestures, remapping, accessibility and secure attention | P1 |
 | Desktop/session facilities | logind concepts, portals, XDG desktop portals | Orbi Session Service and app portals; broker access to files, screen capture, camera, audio | P1 |
 
+
+## Concrete salvage decisions and integration contracts
+
+The portfolio above is now an implementation backlog with explicit Orbi owners. The following extraction decisions are the reference direction:
+
+| Source pattern | What Orbi extracts | Orbi-owned integration | Security/portability constraint |
+|---|---|---|---|
+| Linux driver model + udev/netlink | Stable device identity, discovery events, hotplug lifecycle | Hardware Fabric Device Discovery and Driver Admission | A bus event never authorizes a driver; signed manifest, signer trust, driver allowlist and capability allowlist required |
+| Linux cgroup v2 + namespaces + seccomp + Landlock | Hierarchical resource budgets and process isolation primitives | Orbi Worker Supervisor and Resource Fabric adapters | Backend-specific; fail closed when required control is unavailable; no Linux primitive becomes universal ABI |
+| Linux VFS + ext4/Btrfs/F2FS | Filesystem abstraction, snapshots, journaling and integrity options | Orbi VFS and Storage Service | User-space path checks are not a substitute for kernel-enforced mount/descriptor isolation |
+| systemd service lifecycle | Dependency ordering, restart policy, watchdogs, activation and scoped resource controls | Orbi Service Manager | Do not import PID 1 or unit-file semantics as Orbi's public API; use native policy and adapters |
+| Android HAL and modular services | Stable hardware/service boundary and replaceable vendor implementation | Platform Runtime + Hardware Fabric | Vendor HALs run behind authenticated IPC; never trust a HAL response as authorization |
+| Android Keystore / KeyMint | Non-exportable key handles and policy-constrained cryptographic operations | Orbi Keystore provider ABI | Key bytes never cross the provider boundary; hardware-backed status is reported, not inferred |
+| Android runtime permission model | Runtime prompts and operation-level authorization | Orbi Trust Center | Grants bind principal, capability, purpose, resource, expiry and revocation epoch |
+| iOS privacy indicators and Data Protection | Visible sensor use, data-class protection and keys isolated from general OS memory | Orbi Trust Center + encrypted Storage | Platform-specific secure hardware is optional; no false claim of equivalent protection on unsupported nodes |
+| Wayland + DRM/KMS + Mesa | Compositor protocol, display modesetting and graphics provider separation | Orbi Surface Manager / Graphics Fabric | Compositor owns policy; clients never submit privileged display or input operations directly |
+| PipeWire + ALSA | Audio graph, per-stream routing, device hotplug and latency management | Orbi Audio Fabric | Mic/camera/screen capture are purpose-bound, visible and revocable |
+| portals / Android intents / macOS sandbox extensions | User-mediated file, screen, camera, clipboard and share access | Orbi Capability Portals | Transfer a scoped handle, not ambient path access or a permanent global permission |
+| A/B update systems + dm-verity / OSTree patterns | Immutable system image, staged deployment, health confirmation and rollback | Orbi Update & Recovery Manager | Signed metadata, monotonic anti-rollback state and recovery key lifecycle required |
+| eBPF / perf / journald / auditd | Low-overhead telemetry and event correlation | Orbi Diagnostics and Audit Fabric | eBPF only on Linux backend with verifier, bounded maps, signed policy and privacy filtering |
+| Android Doze + Linux power profiles | Background scheduling, thermal budgets and wakeup accounting | Orbi Power Fabric | Per-device telemetry and policy; never infer battery or thermal sensors from device role |
+| CUPS / SANE / BlueZ / NetworkManager | Protocol and peripheral adapters | Orbi Peripheral and Connectivity Services | Sandboxed protocol handlers; pairing/discovery does not grant data access |
+
+### Implemented on this branch
+
+- fabric/hardware/device_discovery.py adds a host-reference hotplug admission boundary. It verifies signed device manifests through an injected trust provider, binds the signature to canonical device metadata, rejects unlisted driver packages and capabilities, enforces monotonically increasing event sequences, and preserves explicit removed/quarantined states.
+- services/core/system_services.py exposes device_discovery only when a device profile explicitly advertises signed-manifest support; sensitive admission and quarantine operations require explicit grants.
+- services/core/core_services.py now checks the exact purpose string at permission-use time. A grant for a camera video call cannot be reused for background recording.
+
+These are reference contracts and tests, not a production USB/PCIe enumerator, driver loader, persistent permission ledger, hardware-backed signature verifier or native OS daemon.
+
+### Additional high-value capabilities to adopt next
+
+1. Crash-safe service manager: dependency graph, restart budgets, watchdog heartbeats, socket activation, health gates and crash-loop quarantine.
+2. VFS and mount broker: file descriptor-based access, mount namespaces, immutable system mounts, quotas, snapshots and atomic replacement.
+3. Device I/O broker: per-device leases, exclusive/shared modes, hot-unplug cancellation, DMA/IOMMU policy and driver restart.
+4. Network policy engine: per-workload egress rules, DNS policy, captive portal state, metered-network awareness, peer discovery and reconnect-safe sessions.
+5. Graphics and media graph: compositor isolation, frame pacing, color management, per-app audio graphs, camera pipelines and hardware codec providers.
+6. OS portals: explicit user-mediated screen capture, clipboard, file picker, print, camera and audio access using short-lived handles.
+7. Observability plane: privacy-filtered structured events, boot timeline, crash reports, trace IDs, resource attribution and exportable support bundles.
+8. Compatibility guests: optional Linux/Android guest environments with one-way brokered access to Orbi services, never direct Trust Authority access.
+
+Every implementation must preserve the device participation tiers: Full System, Node Runtime, Device Bridge or Unsupported. A locked television or appliance must not be described as running Orbi merely because a bridge can communicate with it.
+
 ## What not to inherit wholesale
 
 - Do not make systemd, D-Bus, Linux namespaces, eBPF or any one Linux interface the cross-platform Orbi ABI. They are Linux backend options, not universal contracts.
