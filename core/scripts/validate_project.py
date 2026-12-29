@@ -289,6 +289,22 @@ if durable_fabric_tests.is_file():
 check((ROOT.parent / "docs/engineering/MILESTONE_4.5.md").is_file(), "missing Milestone 4.5 documentation")
 check((ROOT.parent / "docs/engineering/VALIDATION_REPORT_4.5.md").is_file(), "missing Milestone 4.5 validation report")
 
+
+# Signed device discovery: hotplug events cannot inject unsigned drivers or capabilities.
+device_discovery = ROOT.parent / "fabric/hardware/device_discovery.py"
+device_discovery_tests = ROOT.parent / "fabric/hardware/test_device_discovery.py"
+for path in (device_discovery, device_discovery_tests):
+    check(path.is_file(), f"missing signed device discovery component: {path}")
+if device_discovery.is_file():
+    discovery_text = device_discovery.read_text()
+    for phrase in ("class DeviceDiscovery", "class ManifestVerifier", "canonical_manifest",
+                   "replayed or out-of-order", "allowed_driver_packages", "allowed_capabilities",
+                   "DeviceState.QUARANTINED"):
+        check(phrase in discovery_text, f"device discovery invariant missing: {phrase}")
+if device_discovery_tests.is_file():
+    check(device_discovery_tests.read_text().count("def test_") >= 6,
+          "device discovery requires six adversarial regression tests")
+
 # Milestone 5.0: kernel image and firmware handoff reference contract.
 boot_contract = ROOT.parent / "platforms/common/kernel-boot/boot_contract.py"
 boot_contract_tests = ROOT.parent / "platforms/common/kernel-boot/test_boot_contract.py"
