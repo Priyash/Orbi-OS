@@ -30,7 +30,7 @@ typedef struct {
     EFI_TABLE_HEADER Hdr;
     void *RaiseTPL; void *RestoreTPL; void *AllocatePages; void *FreePages;
     EFI_STATUS (*GetMemoryMap)(UINTN *, EFI_MEMORY_DESCRIPTOR *, UINTN *, UINTN *, UINT32 *);
-    void *AllocatePool; void *FreePool; void *CreateEvent; void *SetTimer;
+    EFI_STATUS (*AllocatePool)(UINT32, UINTN, void **);\n    EFI_STATUS (*FreePool)(void *); void *CreateEvent; void *SetTimer;
     void *WaitForEvent; void *SignalEvent; void *CloseEvent; void *CheckEvent;
     void *InstallProtocolInterface; void *ReinstallProtocolInterface;
     void *UninstallProtocolInterface; void *HandleProtocol; void *Reserved;
@@ -82,7 +82,7 @@ typedef struct {
  * between this capture and ExitBootServices because those operations can
  * invalidate the firmware map key.
  */
-static EFI_STATUS capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) {
+EFI_STATUS orbi_capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) {
     UINTN bytes = 0, key = 0, descriptor_size = 0;
     UINT32 descriptor_version = 0;
     EFI_STATUS status;
@@ -117,7 +117,7 @@ static EFI_STATUS capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map
  * firmware boot-service call may occur after successful ExitBootServices.
  * This primitive is deliberately not invoked until a verified kernel exists.
  */
-static EFI_STATUS exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs,
+EFI_STATUS orbi_exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs,
                                            ORBI_MEMORY_MAP *map) {
     UINTN attempt;
     EFI_STATUS status;
