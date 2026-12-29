@@ -79,7 +79,6 @@ typedef char ORBI_HANDOFF_BASE_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,ke
 #define MAX_MAP_BYTES (1024ULL*1024ULL)
 #define EFI_ERROR(s) (((s)&(1ULL<<63))!=0)
 #define PT_LOAD 1U
-#define PF_X 1U
 #ifndef ORBI_DEV_UNSIGNED_BOOT
 #define ORBI_DEV_UNSIGNED_BOOT 0
 #endif
@@ -131,16 +130,13 @@ static EFI_STATUS capture_map(EFI_BOOT_SERVICES *bs,EFI_MEMORY_DESCRIPTOR **desc
  st=bs->GetMemoryMap(bytes,*descs,key,ds,dv); if(EFI_ERROR(st)||*ds<sizeof(EFI_MEMORY_DESCRIPTOR)||*bytes==0||*bytes%*ds||*bytes/ *ds>256)return EFI_SECURITY_VIOLATION;
  return EFI_SUCCESS;
 }
-
 static int map_owns_range(EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stride,
                           uint64_t start,uint64_t length,uint32_t expected_type){
  UINTN n,j; uint64_t end;
- if(!map||stride<sizeof(EFI_MEMORY_DESCRIPTOR)||bytes%stride||length==0||
-    start>UINT64_MAX-length)return 0;
+ if(!map||stride<sizeof(EFI_MEMORY_DESCRIPTOR)||bytes%stride||length==0||start>UINT64_MAX-length)return 0;
  end=start+length;n=bytes/stride;
  for(j=0;j<n;j++){
-  EFI_MEMORY_DESCRIPTOR d;
-  __builtin_memcpy(&d,(uint8_t *)map+j*stride,sizeof(d));
+  EFI_MEMORY_DESCRIPTOR d; __builtin_memcpy(&d,(uint8_t *)map+j*stride,sizeof(d));
   if(d.NumberOfPages==0||d.NumberOfPages>UINT64_MAX/PAGE_SIZE)continue;
   uint64_t span=d.NumberOfPages*PAGE_SIZE;
   if(d.PhysicalStart>UINT64_MAX-span)continue;
@@ -158,9 +154,7 @@ static int validate_memory_map(EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stri
   if(d.NumberOfPages==0||d.NumberOfPages>UINT64_MAX/PAGE_SIZE)return 0;
   span=d.NumberOfPages*PAGE_SIZE;
   if(d.PhysicalStart>=(1ULL<<52)||span>(1ULL<<52)-d.PhysicalStart)return 0;
-  end=d.PhysicalStart+span;
-  if(j&&d.PhysicalStart<previous_end)return 0;
-  previous_end=end;
+  end=d.PhysicalStart+span;if(j&&d.PhysicalStart<previous_end)return 0;previous_end=end;
  }
  return 1;
 }
@@ -169,61 +163,49 @@ static int validate_loader_allocations(const uint8_t *blob,UINTN blob_size,ORBI_
  const ELF_HDR *h=(const ELF_HDR *)blob; uint16_t i;
  for(i=0;i<h->phnum;i++){
   ELF_PH ph; uint64_t pages,span;
-  __builtin_memcpy(&ph,blob+h->phoff+(uint64_t)i*sizeof(ph),sizeof(ph));
-  if(ph.type!=PT_LOAD)continue;
-  pages=(ph.memsz+PAGE_SIZE-1)/PAGE_SIZE;
-  if(pages==0||pages>UINT64_MAX/PAGE_SIZE)return 0;
-  span=pages*PAGE_SIZE;
+  __builtin_memcpy(&ph,blob+h->phoff+(uint64_t)i*sizeof(ph),sizeof(ph));if(ph.type!=PT_LOAD)continue;
+  pages=(ph.memsz+PAGE_SIZE-1)/PAGE_SIZE;if(pages==0||pages>UINT64_MAX/PAGE_SIZE)return 0;span=pages*PAGE_SIZE;
   if(!map_owns_range(map,bytes,stride,ph.paddr,span,EFI_LOADER_CODE))return 0;
  }
  if(!validate_memory_map(map,bytes,stride)||
-    !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)map,MAX_MAP_BYTES,EFI_LOADER_DATA)||
+    !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)map,bytes,EFI_LOADER_DATA)||
     !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)blob,blob_size,EFI_LOADER_DATA)||
     !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)handoff,sizeof(*handoff),EFI_LOADER_DATA)||
     !map_owns_range(map,bytes,stride,stack_base,16*PAGE_SIZE,EFI_LOADER_DATA))return 0;
  if(stack_base<elf->maximum_address&&elf->minimum_address<stack_base+16*PAGE_SIZE)return 0;
  return 1;
 }
-
 EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  EFI_BOOT_SERVICES *bs; uint8_t *blob=0; UINTN blob_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st;
  EFI_PHYSICAL_ADDRESS stack=0; uint64_t stack_top; ORBI_HANDOFF *handoff;
  EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i; int exited=0;
- if(!system||!system->BootServices)return EFI_INVALID_PARAMETER;
- bs=system->BootServices;
+ if(!system||!system->BootServices)return EFI_INVALID_PARAMETER;bs=system->BootServices;
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,banner);
 #if !ORBI_DEV_UNSIGNED_BOOT
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
  return EFI_SECURITY_VIOLATION;
 #endif
- st=read_kernel(bs,image,&blob,&blob_size); if(EFI_ERROR(st))return st;
- st=load_segments(bs,blob,blob_size,&elf); if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
- st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack); if(EFI_ERROR(st))return st;
- stack_top=(stack+16*PAGE_SIZE)&~15ULL;
- handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff)); if(!handoff)return EFI_OUT_OF_RESOURCES;
+ st=read_kernel(bs,image,&blob,&blob_size);if(EFI_ERROR(st))return st;
+ st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
+ st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
+ stack_top=(stack+16*PAGE_SIZE)&~15ULL;handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff));if(!handoff)return EFI_OUT_OF_RESOURCES;
  __builtin_memcpy(handoff->magic,"ORBIHOF1",8);handoff->version=1;handoff->size=sizeof(*handoff);handoff->arch=0x8664;
  handoff->kernel_base=elf.minimum_address;handoff->kernel_size=elf.maximum_address-elf.minimum_address;handoff->kernel_entry=elf.entry;
- /* Digest intentionally remains zero in development-only unsigned mode. */
- st=capture_map(bs,&map,&map_bytes,&map_key,&ds,&dv); if(EFI_ERROR(st))return st;
+ st=capture_map(bs,&map,&map_bytes,&map_key,&ds,&dv);if(EFI_ERROR(st))return st;
  handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
  if(dv!=1||ds>UINT32_MAX||handoff->region_count==0||handoff->region_count>256||
     !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
- /* No allocations, logging, or protocol calls between the final map and ExitBootServices. */
  for(i=0;i<4;i++){
-  st=bs->ExitBootServices(image,map_key);
-  if(!EFI_ERROR(st)){exited=1;break;}
-  if(st!=EFI_INVALID_PARAMETER)return st;
+  st=bs->ExitBootServices(image,map_key);if(!EFI_ERROR(st)){exited=1;break;}if(st!=EFI_INVALID_PARAMETER)return st;
   map_bytes=MAX_MAP_BYTES;st=bs->GetMemoryMap(&map_bytes,map,&map_key,&ds,&dv);
-  if(EFI_ERROR(st)||ds<sizeof(EFI_MEMORY_DESCRIPTOR)||map_bytes==0||map_bytes%ds||map_bytes/ds>256)return EFI_SECURITY_VIOLATION;
+  if(EFI_ERROR(st)||ds<sizeof(EFI_MEMORY_DESCRIPTOR)||map_bytes==0||map_bytes%ds||map_bytes/ds>256||ds>UINT32_MAX)return EFI_SECURITY_VIOLATION;
   handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
-  if(dv!=1||ds>UINT32_MAX||handoff->region_count==0||handoff->region_count>256||
-     !validate_loader_allocations(blob,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
+  if(dv!=1||handoff->region_count==0||handoff->region_count>256||
+     !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
  }
  if(!exited)return EFI_INVALID_PARAMETER;
  __asm__ volatile("cli; cld; mov %0, %%rsp; mov %1, %%rdi; mov $120, %%rsi; jmp *%2"::"r"(stack_top),"r"(handoff),"r"(elf.entry):"memory","rdi","rsi");
  __builtin_unreachable();
 }
-
-/* Freestanding byte routines required by the ELF validator in the UEFI link. */
 void *memcpy(void *dst,const void *src,size_t n){uint8_t *d=(uint8_t *)dst;const uint8_t *s=(const uint8_t *)src;size_t i;for(i=0;i<n;i++)d[i]=s[i];return dst;}
 void *memset(void *dst,int value,size_t n){uint8_t *d=(uint8_t *)dst;size_t i;for(i=0;i<n;i++)d[i]=(uint8_t)value;return dst;}
