@@ -48,13 +48,13 @@ except Exception as exc:  # noqa: BLE001 - validator reports parse failures
 
 for name in ("package.json", "app.json"):
     try:
-        json.loads((ROOT / name).read_text())
+        json.loads((ROOT.parent / "apps/intent-horizon" / name).read_text())
         checks += 1
     except Exception as exc:  # noqa: BLE001
-        errors.append(f"JSON parse failure ({name}): {exc}")
+        errors.append(f"JSON parse failure (apps/intent-horizon/{name}): {exc}")
 
 try:
-    ET.parse(ROOT / "platform/sel4/orbi-reference.sdf.xml")
+    ET.parse(ROOT.parent / "platforms/sel4/orbi-reference.sdf.xml")
     checks += 1
 except Exception as exc:  # noqa: BLE001
     errors.append(f"seL4 SDF XML parse failure: {exc}")
@@ -75,10 +75,10 @@ keystore = (ROOT / "crates/orbi-keystore/src/lib.rs").read_text()
 for phrase in ("OpaqueKeyHandle", "PlatformKeyStore", "domain_message", "KeyPurpose", "revoke"):
     check(phrase in keystore, f"platform key contract missing: {phrase}")
 
-linux_sandbox = ROOT / "platform/linux-sandbox/orbi_sandbox_runner.py"
-helper = ROOT / "platform/linux-sandbox/worker_helper.py"
-tests = ROOT / "platform/linux-sandbox/test_sandbox.py"
-bootstrap = ROOT / "platform/linux-sandbox/worker_init.py"
+linux_sandbox = ROOT.parent / "platforms/linux/sandbox/orbi_sandbox_runner.py"
+helper = ROOT.parent / "platforms/linux/sandbox/worker_helper.py"
+tests = ROOT.parent / "platforms/linux/sandbox/test_sandbox.py"
+bootstrap = ROOT.parent / "platforms/linux/sandbox/worker_init.py"
 for path in (linux_sandbox, helper, tests, bootstrap):
     check(path.is_file(), f"missing Linux sandbox component: {path.relative_to(ROOT)}")
 if linux_sandbox.is_file():
@@ -104,9 +104,9 @@ toolchain = ROOT / "rust-toolchain.toml"
 if toolchain.is_file():
     check('channel = "stable"' in toolchain.read_text(), "Rust toolchain must track stable")
 
-seccomp = ROOT / "platform/linux-sandbox/seccomp_policy.py"
-cgroup = ROOT / "platform/linux-sandbox/cgroup_v2.py"
-sandbox_tests = ROOT / "platform/linux-sandbox/test_sandbox.py"
+seccomp = ROOT.parent / "platforms/linux/sandbox/seccomp_policy.py"
+cgroup = ROOT.parent / "platforms/linux/sandbox/cgroup_v2.py"
+sandbox_tests = ROOT.parent / "platforms/linux/sandbox/test_sandbox.py"
 for path in (seccomp, cgroup, sandbox_tests):
     check(path.is_file(), f"missing sandbox security component: {path.relative_to(ROOT)}")
 if bootstrap.is_file():
@@ -154,9 +154,9 @@ if agent_runtime.is_file():
           "agent runtime must enforce aggregate plan runtime budget")
 
 # Linux native supervisor host-adapter invariants (not target-kernel validation).
-native_supervisor = ROOT / "platform/linux-supervisor/native_supervisor.py"
-native_tests = ROOT / "platform/linux-supervisor/test_native_supervisor.py"
-native_readme = ROOT / "platform/linux-supervisor/README.md"
+native_supervisor = ROOT.parent / "platforms/linux/supervisor/native_supervisor.py"
+native_tests = ROOT.parent / "platforms/linux/supervisor/test_native_supervisor.py"
+native_readme = ROOT.parent / "platforms/linux/supervisor/README.md"
 for path in (native_supervisor, native_tests, native_readme):
     check(path.is_file(), f"missing Linux native supervisor component: {path.relative_to(ROOT)}")
 if native_supervisor.is_file():
@@ -168,8 +168,8 @@ if native_supervisor.is_file():
 
 
 # AgentOS host reference: durable orchestration, bounded tool registry and recovery.
-agent_host = ROOT / "platform/agent-runtime/orbi_agent_runtime.py"
-agent_host_tests = ROOT / "platform/agent-runtime/test_agent_runtime.py"
+agent_host = ROOT.parent / "services/agent-os/reference/orbi_agent_runtime.py"
+agent_host_tests = ROOT.parent / "services/agent-os/reference/test_agent_runtime.py"
 for path in (agent_host, agent_host_tests):
     check(path.is_file(), f"missing AgentOS runtime component: {path.relative_to(ROOT)}")
 if agent_host.is_file():
@@ -183,8 +183,8 @@ if agent_host_tests.is_file():
 
 
 # Native clone3 launcher source and opt-in supervisor integration.
-clone3_source = ROOT / "platform/linux-supervisor/native/orbi-clone3-launcher.c"
-clone3_makefile = ROOT / "platform/linux-supervisor/native/Makefile"
+clone3_source = ROOT.parent / "platforms/linux/supervisor/native/orbi-clone3-launcher.c"
+clone3_makefile = ROOT.parent / "platforms/linux/supervisor/native/Makefile"
 check(clone3_source.is_file(), "missing clone3 native launcher source")
 check(clone3_makefile.is_file(), "missing clone3 native launcher build file")
 if clone3_source.is_file():
@@ -196,10 +196,10 @@ if native_supervisor.is_file():
 
 
 # Milestone 4.2 service boundary and cross-device Hardware Fabric.
-agent_service = ROOT / "platform/agent-runtime/orbi_agent_service.py"
-agent_service_tests = ROOT / "platform/agent-runtime/test_agent_service.py"
-hardware_fabric = ROOT / "platform/hardware-fabric/hardware_fabric.py"
-hardware_tests = ROOT / "platform/hardware-fabric/test_hardware_fabric.py"
+agent_service = ROOT.parent / "services/agent-os/reference/orbi_agent_service.py"
+agent_service_tests = ROOT.parent / "services/agent-os/reference/test_agent_service.py"
+hardware_fabric = ROOT.parent / "fabric/hardware/hardware_fabric.py"
+hardware_tests = ROOT.parent / "fabric/hardware/test_hardware_fabric.py"
 for path in (agent_service, agent_service_tests, hardware_fabric, hardware_tests):
     check(path.is_file(), f"missing Milestone 4.2 component: {path.relative_to(ROOT)}")
 if agent_service.is_file():
@@ -214,9 +214,9 @@ if hardware_fabric.is_file():
                    "X86_64", "AARCH64", "RISCV64", "secure_boot", "kernel_abi",
                    "trust_enrolled", "device-service:"):
         check(phrase in fabric_text, f"Hardware Fabric invariant missing: {phrase}")
-check((ROOT / "docs/HARDWARE_PORTABILITY_STRATEGY.md").is_file(), "missing hardware portability strategy")
-check((ROOT / "docs/MILESTONE_4.2.md").is_file(), "missing Milestone 4.2 documentation")
-profile_template = ROOT / "platform/hardware-fabric/profiles/hardware-profile.template.toml"
+check((ROOT.parent / "docs/engineering/HARDWARE_PORTABILITY_STRATEGY.md").is_file(), "missing hardware portability strategy")
+check((ROOT.parent / "docs/engineering/MILESTONE_4.2.md").is_file(), "missing Milestone 4.2 documentation")
+profile_template = ROOT.parent / "fabric/hardware/profiles/hardware-profile.template.toml"
 check(profile_template.is_file(), "missing hardware profile template")
 if profile_template.is_file():
     try:
@@ -226,8 +226,8 @@ if profile_template.is_file():
         check(False, "hardware profile template TOML parses")
 
 # Milestone 4.3: Orbi Fabric and board-neutral Platform/Node Runtime contracts.
-platform_runtime = ROOT / "platform/platform-runtime/orbi_platform_runtime.py"
-platform_runtime_tests = ROOT / "platform/platform-runtime/test_platform_runtime.py"
+platform_runtime = ROOT.parent / "platforms/common/runtime/orbi_platform_runtime.py"
+platform_runtime_tests = ROOT.parent / "platforms/common/runtime/test_platform_runtime.py"
 for path in (platform_runtime, platform_runtime_tests):
     check(path.is_file(), f"missing Platform Runtime component: {path.relative_to(ROOT)}")
 if platform_runtime.is_file():
@@ -240,19 +240,19 @@ if platform_runtime.is_file():
 if platform_runtime_tests.is_file():
     check(platform_runtime_tests.read_text().count("def test_") >= 10,
           "Platform Runtime must include at least ten host tests")
-specification = ROOT / "SPECIFICATION.md"
+specification = ROOT.parent / "docs/product/SPECIFICATION.md"
 if specification.is_file():
     spec_text = specification.read_text()
     for phrase in ("Orbi Fabric — the universal device layer", "Universal Platform Runtime",
                    "Orbi Node Runtime", "Orbi Device Bridge", "consumer electronics"):
         check(phrase in spec_text, f"Orbi Fabric specification missing: {phrase}")
-check((ROOT / "docs/MILESTONE_4.3.md").is_file(), "missing Milestone 4.3 documentation")
+check((ROOT.parent / "docs/engineering/MILESTONE_4.3.md").is_file(), "missing Milestone 4.3 documentation")
 check((ROOT / "scripts/validate_milestone_4_3.sh").is_file(), "missing Milestone 4.3 validation script")
 
 
 # Milestone 4.4: cross-electronics placement and authority-safe Space handoff.
-fabric_runtime = ROOT / "platform/orbi-fabric/orbi_fabric.py"
-fabric_tests = ROOT / "platform/orbi-fabric/test_orbi_fabric.py"
+fabric_runtime = ROOT.parent / "fabric/runtime/orbi_fabric.py"
+fabric_tests = ROOT.parent / "fabric/runtime/test_orbi_fabric.py"
 for path in (fabric_runtime, fabric_tests):
     check(path.is_file(), f"missing Orbi Fabric distributed runtime component: {path.relative_to(ROOT)}")
 if fabric_runtime.is_file():
@@ -265,14 +265,14 @@ if fabric_tests.is_file():
     check(fabric_tests.read_text().count("def test_") >= 10,
           "Orbi Fabric requires at least ten placement/handoff regression tests")
 for phrase in ("consumer electronics", "Orbi Fabric", "Intelligent distribution and Space mobility", "authority is never transferred"):
-    check(phrase.lower() in (ROOT / "SPECIFICATION.md").read_text().lower(),
+    check(phrase.lower() in (ROOT.parent / "docs/product/SPECIFICATION.md").read_text().lower(),
           f"specification missing core Fabric requirement: {phrase}")
-check((ROOT / "docs/MILESTONE_4.4.md").is_file(), "missing Milestone 4.4 documentation")
+check((ROOT.parent / "docs/engineering/MILESTONE_4.4.md").is_file(), "missing Milestone 4.4 documentation")
 
 
 # Milestone 4.5 durable distributed Fabric contracts.
-durable_fabric = ROOT / "platform/orbi-fabric/durable_fabric.py"
-durable_fabric_tests = ROOT / "platform/orbi-fabric/test_durable_fabric.py"
+durable_fabric = ROOT.parent / "fabric/runtime/durable_fabric.py"
+durable_fabric_tests = ROOT.parent / "fabric/runtime/test_durable_fabric.py"
 for path in (durable_fabric, durable_fabric_tests):
     check(path.is_file(), f"missing durable Fabric component: {path.relative_to(ROOT)}")
 if durable_fabric.is_file():
@@ -286,12 +286,12 @@ if durable_fabric.is_file():
 if durable_fabric_tests.is_file():
     check(durable_fabric_tests.read_text().count("def test_") >= 10,
           "durable Fabric must include at least ten authored tests")
-check((ROOT / "docs/MILESTONE_4.5.md").is_file(), "missing Milestone 4.5 documentation")
-check((ROOT / "docs/VALIDATION_REPORT_4.5.md").is_file(), "missing Milestone 4.5 validation report")
+check((ROOT.parent / "docs/engineering/MILESTONE_4.5.md").is_file(), "missing Milestone 4.5 documentation")
+check((ROOT.parent / "docs/engineering/VALIDATION_REPORT_4.5.md").is_file(), "missing Milestone 4.5 validation report")
 
 # Milestone 5.0: kernel image and firmware handoff reference contract.
-boot_contract = ROOT / "platform/kernel-boot/boot_contract.py"
-boot_contract_tests = ROOT / "platform/kernel-boot/test_boot_contract.py"
+boot_contract = ROOT.parent / "platforms/common/kernel-boot/boot_contract.py"
+boot_contract_tests = ROOT.parent / "platforms/common/kernel-boot/test_boot_contract.py"
 for path in (boot_contract, boot_contract_tests):
     check(path.is_file(), f"missing kernel boot contract component: {path.relative_to(ROOT)}")
 if boot_contract.is_file():
@@ -303,7 +303,7 @@ if boot_contract.is_file():
 if boot_contract_tests.is_file():
     check(boot_contract_tests.read_text().count("def test_") >= 10,
           "kernel boot contract requires at least ten regression tests")
-check((ROOT / "docs/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
+check((ROOT.parent / "docs/engineering/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
 
 if errors:
     print(f"Orbi structural validation: FAIL ({checks} checks)")
@@ -313,8 +313,8 @@ if errors:
 
 
 # Milestone 4.6/4.7 host-reference invariants.
-node_protocol = ROOT / "platform/orbi-fabric/node_protocol.py"
-os_services = ROOT / "platform/os-services/system_services.py"
+node_protocol = ROOT.parent / "fabric/runtime/node_protocol.py"
+os_services = ROOT.parent / "services/core/system_services.py"
 for path in (node_protocol, os_services):
     check(path.is_file(), f"missing OS/Fabric reference component: {path.relative_to(ROOT)}")
 if node_protocol.is_file():
