@@ -61,4 +61,17 @@ class CoreServiceTests(unittest.TestCase):
    with self.assertRaises(ServiceError):
     PowerManager(threshold)
 
+
+ def test_notification_quiet_mode_is_owner_scoped_and_preserves_critical(self):
+  center=NotificationCenter()
+  with self.assertRaises(ServiceError):
+   center.set_quiet_mode('u',True,False)
+  center.set_quiet_mode('u',True,True)
+  self.assertTrue(center.quiet_mode_enabled('u'))
+  self.assertFalse(center.interruption_allowed('u',Priority.NORMAL))
+  self.assertTrue(center.interruption_allowed('u',Priority.CRITICAL))
+  self.assertTrue(center.interruption_allowed('other',Priority.NORMAL))
+  center.set_quiet_mode('u',False,True)
+  self.assertTrue(center.interruption_allowed('u',Priority.NORMAL))
+
 if __name__=='__main__': unittest.main()
