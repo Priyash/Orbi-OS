@@ -258,7 +258,8 @@ impl KernelHandoff {
             || self.memory_map_bytes == 0
             || self.memory_map_bytes > 1024 * 1024
             || self.memory_map_bytes % self.descriptor_size as u64 != 0
-            || self.memory_map_bytes / self.descriptor_size as u64 != self.memory_region_count as u64
+            || self.memory_map_bytes / self.descriptor_size as u64
+                != self.memory_region_count as u64
             || self.stack_base == 0
             || self.stack_base % 4096 != 0
             || self.stack_bytes < 4096
@@ -920,7 +921,10 @@ mod tests {
 
         let (mut handoff, regions) = valid_handoff();
         handoff.stack_base = 0x50_0000;
-        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            handoff.validate(&regions),
+            Err(RuntimeError::IntegrityFailure)
+        );
     }
 
     #[test]
