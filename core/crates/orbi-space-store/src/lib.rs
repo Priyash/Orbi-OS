@@ -180,6 +180,19 @@ impl From<rusqlite::Error> for SpaceStoreError {
     }
 }
 
+/// Optimistic state transition and its audit-event metadata.
+#[derive(Debug, Clone, Copy)]
+pub struct SpaceTransition<'a> {
+    pub owner_id: &'a str,
+    pub space_id: &'a str,
+    pub expected_revision: u64,
+    pub next: SpaceState,
+    pub event_key: &'a str,
+    pub detail_code: &'a str,
+    pub now_unix: u64,
+}
+type SpaceDbRow = (String, String, String, String, String, String, String, String, i64, i64, i64);
+
 pub struct SpaceStore {
     connection: Connection,
 }
@@ -304,7 +317,7 @@ impl SpaceStore {
         owner_id: &str,
         space_id: &str,
     ) -> Result<Option<SpaceSnapshot>, SpaceStoreError> {
-        let row: Option<(String,String,String,String,String,String,String,String,i64,i64,i64)> = self.connection.query_row(
+        let row: Option<SpaceDbRow> = self.connection.query_row(
             "SELECT space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at
              FROM spaces WHERE owner_id=?1 AND space_id=?2",
             params![owner_id, space_id],
@@ -346,14 +359,11 @@ impl SpaceStore {
     /// key. Replaying the same event key is idempotent, even with an old revision.
     pub fn transition(
         &mut self,
-        owner_id: &str,
-        space_id: &str,
-        expected_revision: u64,
-        next: SpaceState,
-        event_key: &str,
-        detail_code: &str,
-        now: u64,
+        transition: SpaceTransition<'_>,
     ) -> Result<SpaceSnapshot, SpaceStoreError> {
+        let SpaceTransition {
+            owner_id, space_id, expected_revision, next, event_key, detail_code, now_unix: now,
+        } = transition;
         validate_event_key(event_key)?;
         let tx = self
             .connection
@@ -826,15 +836,7 @@ mod tests {
     fn activate(store: &mut SpaceStore) -> SpaceSnapshot {
         store.create_space(&space()).unwrap();
         store
-            .transition(
-                "owner-a",
-                "space-launch",
-                0,
-                SpaceState::Active,
-                "activate-1",
-                "user_started",
-                101,
-            )
+            .transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 0, next: SpaceState::Active, event_key: "activate-1", detail_code: "user_started", now_unix: 101 })
             .unwrap()
     }
 
@@ -845,15 +847,7 @@ mod tests {
         assert_eq!(created.state, SpaceState::Proposed);
         assert_eq!(created.revision, 0);
         let active = store
-            .transition(
-                "owner-a",
-                "space-launch",
-                0,
-                SpaceState::Active,
-                "activate-1",
-                "user_started",
-                101,
-            )
+            .transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 0, next: SpaceState::Active, event_key: "activate-1", detail_code: "user_started", now_unix: 101 })
             .unwrap();
         assert_eq!(active.revision, 1);
         assert_eq!(active.state, SpaceState::Active);
@@ -874,39 +868,15 @@ mod tests {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
         let updated = store
-            .transition(
-                "owner-a",
-                "space-launch",
-                1,
-                SpaceState::Paused,
-                "pause-1",
-                "user_paused",
-                102,
-            )
+            .transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 1, next: SpaceState::Paused, event_key: "pause-1", detail_code: "user_paused", now_unix: 102 })
             .unwrap();
         assert_eq!(updated.revision, 2);
         assert_eq!(
-            store.transition(
-                "owner-a",
-                "space-launch",
-                1,
-                SpaceState::Paused,
-                "pause-1",
-                "user_paused",
-                103
-            ),
+            store.transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 1, next: SpaceState::Paused, event_key: "pause-1", detail_code: "user_paused", now_unix: 103 }),
             Err(SpaceStoreError::AlreadyApplied)
         );
         assert!(matches!(
-            store.transition(
-                "owner-a",
-                "space-launch",
-                1,
-                SpaceState::Active,
-                "resume-1",
-                "user_resumed",
-                104
-            ),
+            store.transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 1, next: SpaceState::Active, event_key: "resume-1", detail_code: "user_resumed", now_unix: 104 }),
             Err(SpaceStoreError::Conflict { .. })
         ));
     }
@@ -916,26 +886,10 @@ mod tests {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
         store
-            .transition(
-                "owner-a",
-                "space-launch",
-                1,
-                SpaceState::Completed,
-                "complete-1",
-                "outcome_verified",
-                102,
-            )
+            .transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 1, next: SpaceState::Completed, event_key: "complete-1", detail_code: "outcome_verified", now_unix: 102 })
             .unwrap();
         assert_eq!(
-            store.transition(
-                "owner-a",
-                "space-launch",
-                2,
-                SpaceState::Active,
-                "resume-1",
-                "bad_transition",
-                103
-            ),
+            store.transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 2, next: SpaceState::Active, event_key: "resume-1", detail_code: "bad_transition", now_unix: 103 }),
             Err(SpaceStoreError::InvalidTransition)
         );
     }
@@ -1045,15 +999,7 @@ mod tests {
         let mut store = SpaceStore::in_memory().unwrap();
         activate(&mut store);
         store
-            .transition(
-                "owner-a",
-                "space-launch",
-                1,
-                SpaceState::AwaitingApproval,
-                "approval-1",
-                "external_send_pending",
-                102,
-            )
+            .transition(SpaceTransition { owner_id: "owner-a", space_id: "space-launch", expected_revision: 1, next: SpaceState::AwaitingApproval, event_key: "approval-1", detail_code: "external_send_pending", now_unix: 102 })
             .unwrap();
         let events = store.list_events("owner-a", "space-launch").unwrap();
         assert_eq!(events.len(), 3);
