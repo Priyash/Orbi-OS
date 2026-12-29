@@ -7,6 +7,7 @@ pub mod boot_security;
 pub mod interrupts;
 pub mod memory;
 pub mod paging;
+pub mod services;
 
 pub const ABI_VERSION: u16 = 1;
 pub const MAX_SERVICE_NAME: usize = 48;
