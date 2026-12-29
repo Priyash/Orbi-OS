@@ -311,3 +311,17 @@ See `docs/PLATFORM_CAPABILITY_SALVAGE.md` for the adoption portfolio drawn from 
 - [ ] Boot under QEMU/OVMF and validate on physical reference hardware.
 
 This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.md`.
+
+
+## Milestone 4.7 — Native OS capability foundation
+- [x] Add fixed-capacity, device-aware Rust service availability and operation authorization contracts.
+- [x] Require injected Trust Authority grant verification for sensitive operations.
+- [x] Add owner-scoped service lifecycle state and readiness gates with monotonic generations.
+- [x] Validate feature negotiation, headless degradation, service ownership and fail-closed authorization in Rust CI.
+- [ ] Implement the actual native notification, compositor, VFS, accessibility, update and device daemons and bind them to production Trust Authority IPC.
+
+## Milestone 4.8 — x86_64 UEFI bootstrap
+- [x] Build PE32+ UEFI application and FAT12 removable-media image.
+- [x] Exercise native memory-map validation and stale-key `ExitBootServices` retry through a host-compiled C harness.
+- [x] Boot the image under QEMU/OVMF and observe the firmware-entry marker in CI.
+- [ ] Integrate signed kernel loading, call `ExitBootServices` with a final validated handoff, and boot a real kernel on physical hardware.
