@@ -89,4 +89,15 @@ class CoreServiceTests(unittest.TestCase):
   center.set_quiet_mode('u1',False,True)
   center.set_quiet_mode('u2',True,True)
 
+
+ def test_core_services_reject_untrusted_owner_and_workload_shapes(self):
+  center=NotificationCenter()
+  self.assertFalse(center.dismiss('u',[]))
+  privacy=PrivacyCenter()
+  self.assertFalse(privacy.authorize([], 'camera', 'capture', now=1))
+  self.assertFalse(privacy.revoke('app','root'))
+  power=PowerManager()
+  with self.assertRaises(ServiceError):
+   power.budget('foreground')
+
 if __name__=='__main__': unittest.main()
