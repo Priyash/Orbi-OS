@@ -4,6 +4,7 @@
 //! Small no_std Ed25519 verification boundary for the x86_64 UEFI loader.
 //! Public-key selection and trust policy are deliberately outside this crate.
 
+#[cfg(not(test))]
 use core::panic::PanicInfo;
 use ed25519_dalek::{Signature, VerifyingKey};
 
@@ -42,11 +43,11 @@ pub extern "C" fn orbi_ed25519_verify(
     message: OrbiEd25519Message,
     signature: OrbiEd25519Signature,
 ) -> u32 {
-    u32::from(verify_ed25519(
-        &public_key.bytes,
-        &message.bytes,
-        &signature.bytes,
-    ))
+    if verify_ed25519(&public_key.bytes, &message.bytes, &signature.bytes) {
+        1
+    } else {
+        0
+    }
 }
 
 #[cfg(not(test))]
