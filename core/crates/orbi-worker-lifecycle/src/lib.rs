@@ -102,7 +102,9 @@ pub struct WorkerSlot {
 
 impl WorkerSlot {
     pub fn new(slot_id: u8, initial_epoch: [u8; 16]) -> Result<Self, LifecycleError> {
-        if slot_id >= 4 { return Err(LifecycleError::InvalidSlotId); }
+        if slot_id >= 4 {
+            return Err(LifecycleError::InvalidSlotId);
+        }
         if initial_epoch.iter().all(|byte| *byte == 0) {
             return Err(LifecycleError::InvalidInitialEpoch);
         }
@@ -115,11 +117,21 @@ impl WorkerSlot {
         })
     }
 
-    pub fn slot_id(&self) -> u8 { self.slot_id }
-    pub fn generation(&self) -> u64 { self.generation }
-    pub fn state(&self) -> WorkerState { self.state }
-    pub fn task_id(&self) -> Option<&str> { self.task_id.as_deref() }
-    pub fn sender_epoch(&self) -> [u8; 16] { self.sender_epoch }
+    pub fn slot_id(&self) -> u8 {
+        self.slot_id
+    }
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+    pub fn state(&self) -> WorkerState {
+        self.state
+    }
+    pub fn task_id(&self) -> Option<&str> {
+        self.task_id.as_deref()
+    }
+    pub fn sender_epoch(&self) -> [u8; 16] {
+        self.sender_epoch
+    }
 
     /// Permanently remove this slot from service after an uncertain startup or
     /// supervisor-side failure. Quarantined slots cannot be assigned or reclaimed.
@@ -178,7 +190,8 @@ impl WorkerSlot {
                 return Err(LifecycleError::GenerationExhausted);
             }
         };
-        let fresh_epoch = match backend.provision_fresh_sender_epoch(self.slot_id, next_generation) {
+        let fresh_epoch = match backend.provision_fresh_sender_epoch(self.slot_id, next_generation)
+        {
             Ok(epoch) if epoch.iter().all(|byte| *byte == 0) => {
                 self.state = WorkerState::Quarantined;
                 return Err(LifecycleError::ZeroEpoch);
@@ -221,7 +234,9 @@ impl WorkerSlot {
 fn valid_task_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
-        && value.chars().all(|ch| ch.is_ascii_alphanumeric() || "_-.:".contains(ch))
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "_-.:".contains(ch))
 }
 
 #[cfg(test)]
@@ -238,16 +253,36 @@ mod tests {
     impl FakeBackend {
         fn stage(&mut self, stage: ResetStage) -> Result<(), ResetBackendError> {
             self.calls.push(stage);
-            if self.fail_at == Some(stage) { Err(ResetBackendError::StateUnknown) } else { Ok(()) }
+            if self.fail_at == Some(stage) {
+                Err(ResetBackendError::StateUnknown)
+            } else {
+                Ok(())
+            }
         }
     }
 
     impl WorkerResetBackend for FakeBackend {
-        fn stop_child(&mut self, _: u8, _: u64) -> Result<(), ResetBackendError> { self.stage(ResetStage::StopChild) }
-        fn revoke_task_authority(&mut self, _: &str) -> Result<(), ResetBackendError> { self.stage(ResetStage::RevokeAuthority) }
-        fn clear_task_mailboxes(&mut self, _: u8, _: &str) -> Result<(), ResetBackendError> { self.stage(ResetStage::ClearMailboxes) }
-        fn rebuild_private_address_space_from_clean_image(&mut self, _: u8, _: u64) -> Result<(), ResetBackendError> { self.stage(ResetStage::RebuildPrivateAddressSpace) }
-        fn provision_fresh_sender_epoch(&mut self, _: u8, _: u64) -> Result<[u8; 16], ResetBackendError> {
+        fn stop_child(&mut self, _: u8, _: u64) -> Result<(), ResetBackendError> {
+            self.stage(ResetStage::StopChild)
+        }
+        fn revoke_task_authority(&mut self, _: &str) -> Result<(), ResetBackendError> {
+            self.stage(ResetStage::RevokeAuthority)
+        }
+        fn clear_task_mailboxes(&mut self, _: u8, _: &str) -> Result<(), ResetBackendError> {
+            self.stage(ResetStage::ClearMailboxes)
+        }
+        fn rebuild_private_address_space_from_clean_image(
+            &mut self,
+            _: u8,
+            _: u64,
+        ) -> Result<(), ResetBackendError> {
+            self.stage(ResetStage::RebuildPrivateAddressSpace)
+        }
+        fn provision_fresh_sender_epoch(
+            &mut self,
+            _: u8,
+            _: u64,
+        ) -> Result<[u8; 16], ResetBackendError> {
             self.stage(ResetStage::ProvisionEpoch)?;
             Ok(self.epoch)
         }
@@ -261,7 +296,9 @@ mod tests {
         }
     }
 
-    fn slot() -> WorkerSlot { WorkerSlot::new(0, [1; 16]).unwrap() }
+    fn slot() -> WorkerSlot {
+        WorkerSlot::new(0, [1; 16]).unwrap()
+    }
 
     #[test]
     fn slot_returns_to_available_only_after_full_reset_sequence() {
@@ -361,7 +398,10 @@ mod tests {
         let mut slot = slot();
         slot.generation = u64::MAX;
         slot.assign("task-1").unwrap();
-        let mut backend = FakeBackend { epoch: [2; 16], ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [2; 16],
+            ..FakeBackend::default()
+        };
         assert_eq!(
             slot.reclaim("task-1", &mut backend),
             Err(LifecycleError::GenerationExhausted)
