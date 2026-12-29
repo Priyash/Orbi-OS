@@ -164,7 +164,7 @@ static int validate_memory_map(EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stri
  }
  return 1;
 }
-static int validate_loader_allocations(const uint8_t *blob,ORBI_ELF64_INFO *elf,
+static int validate_loader_allocations(const uint8_t *blob,UINTN blob_size,ORBI_HANDOFF *handoff,ORBI_ELF64_INFO *elf,
  EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stride,uint64_t stack_base){
  const ELF_HDR *h=(const ELF_HDR *)blob; uint16_t i;
  for(i=0;i<h->phnum;i++){
@@ -177,6 +177,9 @@ static int validate_loader_allocations(const uint8_t *blob,ORBI_ELF64_INFO *elf,
   if(!map_owns_range(map,bytes,stride,ph.paddr,span,EFI_LOADER_CODE))return 0;
  }
  if(!validate_memory_map(map,bytes,stride)||
+    !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)map,MAX_MAP_BYTES,EFI_LOADER_DATA)||
+    !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)blob,blob_size,EFI_LOADER_DATA)||
+    !map_owns_range(map,bytes,stride,(uint64_t)(uintptr_t)handoff,sizeof(*handoff),EFI_LOADER_DATA)||
     !map_owns_range(map,bytes,stride,stack_base,16*PAGE_SIZE,EFI_LOADER_DATA))return 0;
  if(stack_base<elf->maximum_address&&elf->minimum_address<stack_base+16*PAGE_SIZE)return 0;
  return 1;
@@ -204,7 +207,7 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  st=capture_map(bs,&map,&map_bytes,&map_key,&ds,&dv); if(EFI_ERROR(st))return st;
  handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
  if(dv!=1||ds>UINT32_MAX||handoff->region_count==0||handoff->region_count>256||
-    !validate_loader_allocations(blob,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
+    !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
  /* No allocations, logging, or protocol calls between the final map and ExitBootServices. */
  for(i=0;i<4;i++){
   st=bs->ExitBootServices(image,map_key);
