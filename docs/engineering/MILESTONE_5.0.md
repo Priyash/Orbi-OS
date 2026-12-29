@@ -9,13 +9,15 @@ Move beyond the UEFI entry-path proof by specifying and testing the boundary bet
 - Validation that the kernel image is contained in usable RAM, and that framebuffer and ACPI pointers are within the supported physical-address width.
 - Negative tests for digest mismatch, invalid entry point, overlapping/reserved memory, malformed map metadata, range-count exhaustion, architecture mismatch and address overflow.
 - Native no_std Rust handoff ABI with fixed-width x86_64 metadata, ordered memory-region validation, usable-RAM containment, framebuffer bounds and fail-closed malformed-map handling.
-- Fixed-capacity no_std physical page allocator primitive that admits only aligned usable RAM, supports explicit reservations, single-page and contiguous allocation, and coalesces released adjacent pages; it is not yet wired into a running kernel.
-- Allocation-free SHA-256 implementation in the trusted Rust platform runtime, with standard empty-input and abc test vectors plus image-length/digest mismatch tests.
+- Fixed-capacity no_std physical page allocator that admits only aligned usable RAM, supports explicit reservations and contiguous allocation, tracks live allocations, rejects releases of unallocated/reserved/out-of-map pages, and coalesces returned adjacent pages; it is not yet wired into a running kernel.
+- Allocation-free SHA-256 implementation in the trusted Rust platform runtime, with standard empty-input, abc, padding-boundary and multi-block test vectors plus image-length/digest mismatch tests.
+- Native UEFI C implementation of bounded memory-map capture, map-key/descriptor validation, C/Rust handoff layout checks, and bounded `ExitBootServices` stale-key retry. The retry is host-tested but is not called by the firmware entry point until a verified kernel is available.
+- Executable host C tests exercise valid/invalid handoff ranges, framebuffer containment, memory-map buffer failures and the stale-key retry sequence.
 
 ## Required native implementation before a boot claim
 1. A real UEFI loader that opens the signed system manifest and kernel image, verifies signature and digest against a hardware-rooted trust policy, and rejects rollback.
 2. Correct PE/ELF or a deliberately selected kernel image ABI, relocation policy, page-table construction, W^X permissions and stack/guard-page setup.
-3. UEFI memory-map acquisition with the final `ExitBootServices` retry protocol; no firmware boot-service calls after successful exit.
+3. Integrate the host-tested UEFI memory-map capture and final `ExitBootServices` retry primitive into a signed kernel loader; no firmware boot-service calls after successful exit.
 4. A documented register/stack handoff ABI and a kernel entry that validates the handoff block before using any pointer.
 5. Kernel-owned physical page allocator, interrupt controller and timer setup, exception handling, scheduler, and serial/console diagnostics.
 6. QEMU/OVMF boot tests plus physical x86_64 UEFI hardware evidence.
