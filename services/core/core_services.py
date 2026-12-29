@@ -20,9 +20,18 @@ class Notification:
     created_at: float = field(default_factory=time.time)
 
 class NotificationCenter:
-    def __init__(self, per_owner_limit: int = 100):
-        if not 1 <= per_owner_limit <= 10000: raise ServiceError("invalid notification limit")
-        self._limit=per_owner_limit; self._items={}; self._quiet_owners=set(); self._lock=threading.RLock()
+    def __init__(self, per_owner_limit: int = 100, max_total: int = 10000,
+                 max_quiet_owners: int = 1024):
+        if (not isinstance(per_owner_limit, int) or isinstance(per_owner_limit, bool)
+                or not 1 <= per_owner_limit <= 10000
+                or not isinstance(max_total, int) or isinstance(max_total, bool)
+                or not per_owner_limit <= max_total <= 100000
+                or not isinstance(max_quiet_owners, int) or isinstance(max_quiet_owners, bool)
+                or not 1 <= max_quiet_owners <= 10000):
+            raise ServiceError("invalid notification capacity")
+        self._limit=per_owner_limit; self._max_total=max_total
+        self._max_quiet_owners=max_quiet_owners
+        self._items={}; self._quiet_owners=set(); self._lock=threading.RLock()
     def publish(self, item: Notification) -> None:
         if (not isinstance(item.notification_id,str) or not item.notification_id or len(item.notification_id)>128
                 or not isinstance(item.owner,str) or not item.owner or len(item.owner)>128
@@ -33,6 +42,8 @@ class NotificationCenter:
         with self._lock:
             owner_items=[x for x in self._items.values() if x.owner==item.owner]
             if item.notification_id in self._items: raise ServiceError("duplicate notification")
+            if len(self._items) >= self._max_total:
+                raise ServiceError("global notification capacity reached")
             if len(owner_items)>=self._limit:
                 victim=min(owner_items,key=lambda x:(int(x.priority),x.created_at))
                 if int(item.priority) < int(victim.priority):
@@ -46,6 +57,8 @@ class NotificationCenter:
             raise ServiceError("invalid quiet-mode request")
         with self._lock:
             if enabled:
+                if owner not in self._quiet_owners and len(self._quiet_owners) >= self._max_quiet_owners:
+                    raise ServiceError("quiet-mode owner capacity reached")
                 self._quiet_owners.add(owner)
             else:
                 self._quiet_owners.discard(owner)
