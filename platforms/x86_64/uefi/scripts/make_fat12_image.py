@@ -37,7 +37,7 @@ def make_dev_manifest(kernel):
     struct.pack_into('<HHIQQQ',record,8,1,MANIFEST_BYTES,0x8664,len(kernel),entry_point-base,0)
     record[40:72]=DEV_KEY_ID
     record[72:104]=hashlib.sha256(kernel).digest()
-    canonical = (b"ORBI-KERNEL-V1\\0\\0" +
+    canonical = (b"ORBI-KERNEL-V1\0\0" +
                  struct.pack('<HIQQQ', 1, 0x8664, len(kernel), entry_point-base, 0) +
                  DEV_KEY_ID + hashlib.sha256(kernel).digest())
     repo_root = pathlib.Path(__file__).resolve().parents[4]
