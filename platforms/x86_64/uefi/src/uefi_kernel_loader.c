@@ -93,7 +93,7 @@ static CHAR16 blocked[]={'P','r','o','d','u','c','t','i','o','n',' ','b','o','o'
 static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(n==0||EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p))||!p)return 0; __builtin_memset(p,0,(size_t)n); return p; }
 static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
  EFI_LOADED_IMAGE *loaded=0; EFI_SIMPLE_FS *fs=0; EFI_FILE *root=0,*file=0; void *info=0; UINTN info_size=0,read_size; EFI_STATUS st;
- typedef struct { uint64_t size,file_size,physical_size; uint8_t rest[80]; } FILE_INFO_MIN;
+ typedef struct { uint64_t size,file_size,physical_size; uint8_t rest[56]; } FILE_INFO_MIN;
  st=bs->HandleProtocol(image,&loaded_image_guid,(void **)&loaded); if(EFI_ERROR(st)||!loaded)return EFI_SECURITY_VIOLATION;
  st=bs->HandleProtocol(loaded->DeviceHandle,&simple_fs_guid,(void **)&fs); if(EFI_ERROR(st)||!fs||!fs->OpenVolume)return EFI_SECURITY_VIOLATION;
  st=fs->OpenVolume(fs,&root); if(EFI_ERROR(st)||!root)return st;
