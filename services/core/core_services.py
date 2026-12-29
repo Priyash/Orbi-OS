@@ -75,6 +75,10 @@ class NotificationCenter:
     def list_for(self, owner: str) -> tuple[Notification,...]:
         with self._lock: return tuple(sorted((x for x in self._items.values() if x.owner==owner),key=lambda x:(-int(x.priority),-x.created_at)))
     def dismiss(self, owner: str, notification_id: str) -> bool:
+        if (not isinstance(owner, str) or not owner or len(owner) > 128
+                or not isinstance(notification_id, str) or not notification_id
+                or len(notification_id) > 128):
+            return False
         with self._lock:
             item=self._items.get(notification_id)
             if item is None or item.owner!=owner: return False
@@ -106,7 +110,8 @@ class QuickControlService:
             revision=self._revision.get(owner,0)+1; self._revision[owner]=revision
             return revision
     def snapshot(self, owner: str) -> tuple[int,dict[str,bool]]:
-        if not isinstance(owner,str): raise ServiceError("invalid owner")
+        if not isinstance(owner, str) or not owner or len(owner) > 128:
+            raise ServiceError("invalid owner")
         with self._lock:
             return self._revision.get(owner,0),dict(self._states.get(owner,{name:False for name in self.ALLOWED}))
 
@@ -129,7 +134,10 @@ class PrivacyCenter:
         now=time.time() if now is None else now
         if (not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now)):
             return False
-        if not isinstance(subject,str) or not isinstance(capability,str) or not isinstance(purpose,str) or not purpose: return False
+        if (not isinstance(subject, str) or not subject or len(subject) > 128
+                or not isinstance(capability, str) or capability not in self.SENSITIVE
+                or not isinstance(purpose, str) or not purpose or len(purpose) > 240):
+            return False
         with self._lock:
             key=(subject,capability); grant=self._grants.get(key)
             if grant is None: return False
@@ -138,7 +146,9 @@ class PrivacyCenter:
             if grant.one_shot: del self._grants[key]
             return True
     def revoke(self, subject: str, capability: str) -> bool:
-        if not isinstance(subject,str) or not isinstance(capability,str): return False
+        if (not isinstance(subject, str) or not subject or len(subject) > 128
+                or not isinstance(capability, str) or capability not in self.SENSITIVE):
+            return False
         with self._lock: return self._grants.pop((subject,capability),None) is not None
     def audit(self, now: float | None=None) -> tuple[PermissionGrant,...]:
         now=time.time() if now is None else now
@@ -250,6 +260,8 @@ class PowerManager:
                 or not -20<=thermal_c<=150 or not 0<=battery_percent<=100): raise ServiceError("invalid power telemetry")
         self._thermal=thermal_c; self._battery=battery_percent
     def budget(self, foreground: bool) -> PowerBudget:
+        if not isinstance(foreground, bool):
+            raise ServiceError("invalid workload priority")
         if self._thermal>=self._limit: return PowerBudget(100,64*1024*1024,False)
         if self._battery<=10: return PowerBudget(250 if foreground else 0,128*1024*1024,False)
         return PowerBudget(2000 if foreground else 250,1024*1024*1024,foreground or self._battery>25)
