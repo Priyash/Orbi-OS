@@ -1,6 +1,6 @@
 # Milestone 5.1 — Native UEFI kernel loader and first kernel entry
 
-**Status:** Started — specification and acceptance gates established. No native kernel loader or kernel boot is claimed yet.
+**Status:** In progress — specification, first freestanding x86_64 kernel ELF artifact, entry stub and CI structural validation are in place. No UEFI kernel loading, successful firmware exit or kernel boot is claimed yet.
 
 ## Objective
 
@@ -19,6 +19,16 @@ The preceding milestone supplies:
 - Passing Rust and host-platform CI in Orbi OS CI run #215.
 
 None of those contracts currently loads or starts a kernel from `efi_main`.
+
+## Initial implementation completed
+
+- Added `platforms/x86_64/kernel/src/entry.S`, a freestanding 64-bit entry stub. It validates the fixed `ORBIHOF1` v1 handoff header (magic, 120-byte size, version, x86_64 architecture and 16-byte stack alignment) before touching serial output.
+- The loader-facing ABI is documented in the assembly source: RDI points to the handoff block, RSI carries its byte length, and RSP is a dedicated 16-byte-aligned kernel stack.
+- The stub initializes COM1 and emits `ORBI_NATIVE_KERNEL_ENTRY_V1` only after the header checks pass; invalid input halts.
+- Added an ELF64 linker layout at 1 MiB with separate RX and RW load segments and no writable-executable segment.
+- Added a Python ELF structural verifier for ELF class/endianness/machine, entry point, program-header bounds, segment bounds, W^X and the native marker.
+- CI now builds the freestanding artifact with Clang/LLD and runs the structural verifier. Orbi OS CI run #223 passed on commit `c85484bcdfb94fb42d560086cb9bcc269311635c`.
+- This is a separately built kernel artifact and entry contract only. It is not yet loaded by UEFI, and its marker has not been observed from QEMU kernel execution.
 
 ## Workstreams
 
