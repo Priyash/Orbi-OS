@@ -74,6 +74,7 @@ static CHAR16 banner[] = L"Orbi OS UEFI Bootstrap\r\n"
 typedef struct {
     EFI_MEMORY_DESCRIPTOR *Descriptors;
     UINTN MapBytes;
+    UINTN BufferCapacity;
     UINTN MapKey;
     UINTN DescriptorSize;
     UINT32 DescriptorVersion;
@@ -84,7 +85,7 @@ typedef struct {
  * invalidate the firmware map key.
  */
 EFI_STATUS orbi_capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) {
-    UINTN bytes = 0, key = 0, descriptor_size = 0;
+    UINTN bytes = EFI_MAX_MEMORY_MAP_BYTES, key = 0, descriptor_size = 0;
     UINT32 descriptor_version = 0;
     EFI_STATUS status;
     EFI_MEMORY_DESCRIPTOR *buffer = (EFI_MEMORY_DESCRIPTOR *)0;
@@ -92,22 +93,17 @@ EFI_STATUS orbi_capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) 
         bs->GetMemoryMap == (void *)0 || bs->AllocatePool == (void *)0) {
         return EFI_INVALID_PARAMETER;
     }
-    status = bs->GetMemoryMap(&bytes, buffer, &key, &descriptor_size, &descriptor_version);
-    if (status != EFI_BUFFER_TOO_SMALL || descriptor_size < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-        bytes == 0 || bytes > EFI_MAX_MEMORY_MAP_BYTES) {
-        return EFI_INVALID_PARAMETER;
-    }
-    bytes += descriptor_size * EFI_MEMORY_MAP_SLACK_DESCRIPTORS;
-    status = bs->AllocatePool(EFI_LOADER_DATA, bytes, (void **)&buffer);
+    status = bs->AllocatePool(EFI_LOADER_DATA, EFI_MAX_MEMORY_MAP_BYTES, (void **)&buffer);
     if (EFI_ERROR(status)) return status;
     status = bs->GetMemoryMap(&bytes, buffer, &key, &descriptor_size, &descriptor_version);
     if (EFI_ERROR(status) || descriptor_size < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-        descriptor_size == 0 || bytes > EFI_MAX_MEMORY_MAP_BYTES) {
+        descriptor_size == 0 || bytes == 0 || bytes > EFI_MAX_MEMORY_MAP_BYTES) {
         if (bs->FreePool != (void *)0) bs->FreePool(buffer);
         return EFI_INVALID_PARAMETER;
     }
     map->Descriptors = buffer;
     map->MapBytes = bytes;
+    map->BufferCapacity = EFI_MAX_MEMORY_MAP_BYTES;
     map->MapKey = key;
     map->DescriptorSize = descriptor_size;
     map->DescriptorVersion = descriptor_version;
@@ -130,7 +126,7 @@ EFI_STATUS orbi_exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs
         status = bs->ExitBootServices(image, map->MapKey);
         if (!EFI_ERROR(status)) return EFI_SUCCESS;
         if (status != EFI_INVALID_PARAMETER) return status;
-        map->MapBytes = EFI_MAX_MEMORY_MAP_BYTES;
+        map->MapBytes = map->BufferCapacity;
         status = bs->GetMemoryMap(&map->MapBytes, map->Descriptors, &map->MapKey,
                                   &map->DescriptorSize, &map->DescriptorVersion);
         if (EFI_ERROR(status) || map->DescriptorSize < sizeof(EFI_MEMORY_DESCRIPTOR) ||
