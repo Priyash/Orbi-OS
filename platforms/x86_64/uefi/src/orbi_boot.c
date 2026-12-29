@@ -90,7 +90,7 @@ EFI_STATUS orbi_capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) 
     EFI_STATUS status;
     EFI_MEMORY_DESCRIPTOR *buffer = (EFI_MEMORY_DESCRIPTOR *)0;
     if (bs == (EFI_BOOT_SERVICES *)0 || map == (ORBI_MEMORY_MAP *)0 ||
-        bs->GetMemoryMap == (void *)0 || bs->AllocatePool == (void *)0) {
+        bs->GetMemoryMap == 0 || bs->AllocatePool == 0) {
         return EFI_INVALID_PARAMETER;
     }
     status = bs->AllocatePool(EFI_LOADER_DATA, EFI_MAX_MEMORY_MAP_BYTES, (void **)&buffer);
@@ -119,7 +119,7 @@ EFI_STATUS orbi_exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs
     UINTN attempt;
     EFI_STATUS status;
     if (bs == (EFI_BOOT_SERVICES *)0 || map == (ORBI_MEMORY_MAP *)0 ||
-        bs->ExitBootServices == (void *)0 || bs->GetMemoryMap == (void *)0) {
+        bs->ExitBootServices == 0 || bs->GetMemoryMap == 0) {
         return EFI_INVALID_PARAMETER;
     }
     for (attempt = 0; attempt < 4; ++attempt) {
