@@ -827,7 +827,10 @@ mod tests {
     fn kernel_handoff_requires_framebuffer_in_reserved_or_mmio_region() {
         let (mut handoff, regions) = valid_handoff();
         handoff.framebuffer_base = 0x70_0000;
-        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            handoff.validate(&regions),
+            Err(RuntimeError::IntegrityFailure)
+        );
     }
 
     #[test]
@@ -843,5 +846,4 @@ mod tests {
         handoff.kernel_size = MAX_KERNEL_IMAGE_BYTES + 1;
         assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
     }
-
 }
