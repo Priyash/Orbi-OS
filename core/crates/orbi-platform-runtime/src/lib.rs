@@ -4,7 +4,9 @@
 //! Platform implementations provide boot, process, storage and IPC adapters.
 
 pub mod boot_security;
+pub mod gdt;
 pub mod interrupts;
+pub mod kernel;
 pub mod memory;
 pub mod paging;
 pub mod services;
