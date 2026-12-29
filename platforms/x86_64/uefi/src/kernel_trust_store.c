@@ -12,6 +12,15 @@ static int is_zero(const uint8_t *p, size_t n) {
     for (size_t i = 0; i < n; ++i) v |= p[i];
     return v == 0;
 }
+int orbi_trust_store_policy_valid(uint8_t secure_boot, uint8_t setup_mode, uint8_t audit_mode, uint32_t attributes) {
+    const uint32_t required = ORBI_EFI_VARIABLE_NON_VOLATILE |
+        ORBI_EFI_VARIABLE_BOOTSERVICE_ACCESS | ORBI_EFI_VARIABLE_RUNTIME_ACCESS |
+        ORBI_EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS;
+    const uint32_t forbidden = ORBI_EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS |
+        ORBI_EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS;
+    return secure_boot == 1 && setup_mode == 0 && audit_mode == 0 &&
+        (attributes & required) == required && (attributes & forbidden) == 0;
+}
 static int equal32(const uint8_t a[32], const uint8_t b[32]) {
     uint8_t diff = 0;
     for (size_t i = 0; i < 32; ++i) diff |= (uint8_t)(a[i] ^ b[i]);

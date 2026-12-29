@@ -82,12 +82,7 @@ typedef char ORBI_HANDOFF_STACK_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,s
 #define EFI_OUT_OF_RESOURCES EFIERR(9)
 #define EFI_SECURITY_VIOLATION EFIERR(26)
 #define EFI_BUFFER_TOO_SMALL EFIERR(5)
-#define EFI_VARIABLE_NON_VOLATILE 0x00000001U
-#define EFI_VARIABLE_BOOTSERVICE_ACCESS 0x00000002U
-#define EFI_VARIABLE_RUNTIME_ACCESS 0x00000004U
-#define EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS 0x00000010U
-#define EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS 0x00000020U
-#define EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS 0x00000080U
+
 #define EFI_LOADER_CODE 1U
 #define EFI_LOADER_DATA 2U
 #define ALLOCATE_ANY_PAGES 0U
@@ -133,26 +128,24 @@ static void serial_marker(void){
 }
 static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(n==0||EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p))||!p)return 0; __builtin_memset(p,0,(size_t)n); return p; }
 #if !ORBI_DEV_UNSIGNED_BOOT
-static int read_global_flag(EFI_RUNTIME_SERVICES *runtime,CHAR16 *name,uint8_t expected){
- uint8_t value=0;UINTN size=1;uint32_t attributes=0;
- EFI_STATUS st=runtime->GetVariable(name,&global_variable_guid,&attributes,&size,&value);
- return !EFI_ERROR(st)&&size==1&&value==expected;
+static int read_global_flag(EFI_RUNTIME_SERVICES *runtime,CHAR16 *name,uint8_t *value){
+ UINTN size=1;uint32_t attributes=0;
+ EFI_STATUS st=runtime->GetVariable(name,&global_variable_guid,&attributes,&size,value);
+ return !EFI_ERROR(st)&&size==1;
 }
 static int load_authenticated_trust_store(EFI_SYSTEM_TABLE *system,EFI_BOOT_SERVICES *bs,ORBI_TRUST_STORE *store){
  EFI_RUNTIME_SERVICES *runtime;uint32_t attributes=0;UINTN size=0;EFI_STATUS st;uint8_t *bytes;
- const uint32_t required=EFI_VARIABLE_NON_VOLATILE|EFI_VARIABLE_BOOTSERVICE_ACCESS|
-     EFI_VARIABLE_RUNTIME_ACCESS|EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS;
+ uint8_t secure_boot=0,setup_mode=1,audit_mode=1;
  if(!system||!bs||!store||!system->RuntimeServices)return 0;
  runtime=(EFI_RUNTIME_SERVICES *)system->RuntimeServices;
  if(!runtime->GetVariable)return 0;
- if(!read_global_flag(runtime,secure_boot_name,1)||!read_global_flag(runtime,setup_mode_name,0)||
-    !read_global_flag(runtime,audit_mode_name,0))return 0;
+ if(!read_global_flag(runtime,secure_boot_name,&secure_boot)||!read_global_flag(runtime,setup_mode_name,&setup_mode)||
+    !read_global_flag(runtime,audit_mode_name,&audit_mode))return 0;
  st=runtime->GetVariable(trust_store_name,&orbi_trust_variable_guid,&attributes,&size,0);
  if(st!=EFI_BUFFER_TOO_SMALL||size<ORBI_TRUST_STORE_HEADER_BYTES||size>ORBI_TRUST_STORE_MAX_BYTES)return 0;
  bytes=(uint8_t *)zero_alloc(bs,size);if(!bytes)return 0;
  st=runtime->GetVariable(trust_store_name,&orbi_trust_variable_guid,&attributes,&size,bytes);
- if(EFI_ERROR(st)||(attributes&required)!=required||
-    (attributes&(EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS|EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS))!=0||
+ if(EFI_ERROR(st)||!orbi_trust_store_policy_valid(secure_boot,setup_mode,audit_mode,attributes)||
     !orbi_trust_store_parse(bytes,(size_t)size,store)){
   bs->FreePool(bytes);return 0;
  }

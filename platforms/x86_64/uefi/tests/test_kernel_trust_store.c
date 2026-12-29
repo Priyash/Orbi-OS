@@ -13,7 +13,21 @@ static size_t make_store(uint8_t *b, const uint8_t public_key[32], const uint8_t
     if(revoked)memcpy(b+96,revoked,32);
     return size;
 }
+static int test_variable_policy(void) {
+    const uint32_t valid = ORBI_EFI_VARIABLE_NON_VOLATILE |
+        ORBI_EFI_VARIABLE_BOOTSERVICE_ACCESS | ORBI_EFI_VARIABLE_RUNTIME_ACCESS |
+        ORBI_EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS;
+    if (!orbi_trust_store_policy_valid(1, 0, 0, valid)) return 1;
+    if (orbi_trust_store_policy_valid(0, 0, 0, valid)) return 2;
+    if (orbi_trust_store_policy_valid(1, 1, 0, valid)) return 3;
+    if (orbi_trust_store_policy_valid(1, 0, 1, valid)) return 4;
+    if (orbi_trust_store_policy_valid(1, 0, 0, valid & ~ORBI_EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS)) return 5;
+    if (orbi_trust_store_policy_valid(1, 0, 0, valid | ORBI_EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS)) return 6;
+    if (orbi_trust_store_policy_valid(1, 0, 0, valid | ORBI_EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS)) return 7;
+    return 0;
+}
 int main(void) {
+    if (test_variable_policy() != 0) return 20;
     uint8_t public_key[32], key_id[32], revoked_id[32], bytes[ORBI_TRUST_STORE_MAX_BYTES], output[32];
     ORBI_TRUST_STORE store;size_t n;
     for(size_t i=0;i<32;i++)public_key[i]=(uint8_t)(i+1);
