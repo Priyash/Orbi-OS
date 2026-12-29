@@ -48,7 +48,9 @@ impl TaskStateSegment {
             return None;
         }
         let offset = 4 + ring * 8;
-        Some(u64::from_le_bytes(self.bytes[offset..offset + 8].try_into().ok()?))
+        Some(u64::from_le_bytes(
+            self.bytes[offset..offset + 8].try_into().ok()?,
+        ))
     }
 
     pub fn ist(&self, index: usize) -> Option<u64> {
