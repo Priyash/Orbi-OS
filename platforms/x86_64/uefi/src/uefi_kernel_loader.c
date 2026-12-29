@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include "kernel_image.h"
 #include "kernel_manifest.h"
+#include "kernel_trust_store.h"
 #include "sha256.h"
 #include "orbi_ed25519.h"
 
@@ -53,6 +54,11 @@ typedef struct {
  void *InstallMultipleProtocolInterfaces,*UninstallMultipleProtocolInterfaces,*CalculateCrc32,*CopyMem,*SetMem,*CreateEventEx;
 } EFI_BOOT_SERVICES;
 typedef struct {
+ EFI_TABLE_HEADER Hdr;
+ void *GetTime,*SetTime,*GetWakeupTime,*SetWakeupTime,*SetVirtualAddressMap,*ConvertPointer;
+ EFI_STATUS (*GetVariable)(CHAR16 *,EFI_GUID *,uint32_t *,UINTN *,void *);
+} EFI_RUNTIME_SERVICES;
+typedef struct {
  EFI_TABLE_HEADER Hdr; CHAR16 *FirmwareVendor; uint32_t FirmwareRevision;
  EFI_HANDLE ConsoleInHandle; void *ConIn; EFI_HANDLE ConsoleOutHandle; EFI_TEXT_OUT *ConOut;
  EFI_HANDLE StandardErrorHandle; void *StdErr; void *RuntimeServices; EFI_BOOT_SERVICES *BootServices;
@@ -76,6 +82,12 @@ typedef char ORBI_HANDOFF_STACK_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,s
 #define EFI_OUT_OF_RESOURCES EFIERR(9)
 #define EFI_SECURITY_VIOLATION EFIERR(26)
 #define EFI_BUFFER_TOO_SMALL EFIERR(5)
+#define EFI_VARIABLE_NON_VOLATILE 0x00000001U
+#define EFI_VARIABLE_BOOTSERVICE_ACCESS 0x00000002U
+#define EFI_VARIABLE_RUNTIME_ACCESS 0x00000004U
+#define EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS 0x00000010U
+#define EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS 0x00000020U
+#define EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS 0x00000080U
 #define EFI_LOADER_CODE 1U
 #define EFI_LOADER_DATA 2U
 #define ALLOCATE_ANY_PAGES 0U
@@ -92,6 +104,14 @@ typedef char ORBI_HANDOFF_STACK_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,s
 static EFI_GUID loaded_image_guid={0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID simple_fs_guid={0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID file_info_guid={0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
+#if !ORBI_DEV_UNSIGNED_BOOT
+static EFI_GUID global_variable_guid={0x8be4df61,0x93ca,0x11d2,{0xaa,0x0d,0x00,0xe0,0x98,0x03,0x2b,0x8c}};
+static EFI_GUID orbi_trust_variable_guid={0x4f524249,0x4b59,0x5354,{0x9a,0xc1,0x2e,0x3d,0x4f,0x52,0x42,0x49}};
+static CHAR16 secure_boot_name[]={'S','e','c','u','r','e','B','o','o','t',0};
+static CHAR16 setup_mode_name[]={'S','e','t','u','p','M','o','d','e',0};
+static CHAR16 audit_mode_name[]={'A','u','d','i','t','M','o','d','e',0};
+static CHAR16 trust_store_name[]={'O','r','b','i','T','r','u','s','t','K','e','y','s',0};
+#endif
 static CHAR16 kernel_name[]={'K','E','R','N','E','L','.','E','L','F',0};
 static CHAR16 manifest_name[]={'K','E','R','N','E','L','.','M','A','N',0};
 static CHAR16 banner[]={'O','r','b','i',' ','U','E','F','I',' ','l','o','a','d','e','r',' ','v','1','\r','\n',0};
@@ -112,6 +132,33 @@ static void serial_marker(void){
  }
 }
 static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(n==0||EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p))||!p)return 0; __builtin_memset(p,0,(size_t)n); return p; }
+#if !ORBI_DEV_UNSIGNED_BOOT
+static int read_global_flag(EFI_RUNTIME_SERVICES *runtime,CHAR16 *name,uint8_t expected){
+ uint8_t value=0;UINTN size=1;uint32_t attributes=0;
+ EFI_STATUS st=runtime->GetVariable(name,&global_variable_guid,&attributes,&size,&value);
+ return !EFI_ERROR(st)&&size==1&&value==expected;
+}
+static int load_authenticated_trust_store(EFI_SYSTEM_TABLE *system,EFI_BOOT_SERVICES *bs,ORBI_TRUST_STORE *store){
+ EFI_RUNTIME_SERVICES *runtime;uint32_t attributes=0;UINTN size=0;EFI_STATUS st;uint8_t *bytes;
+ const uint32_t required=EFI_VARIABLE_NON_VOLATILE|EFI_VARIABLE_BOOTSERVICE_ACCESS|
+     EFI_VARIABLE_RUNTIME_ACCESS|EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS;
+ if(!system||!bs||!store||!system->RuntimeServices)return 0;
+ runtime=(EFI_RUNTIME_SERVICES *)system->RuntimeServices;
+ if(!runtime->GetVariable)return 0;
+ if(!read_global_flag(runtime,secure_boot_name,1)||!read_global_flag(runtime,setup_mode_name,0)||
+    !read_global_flag(runtime,audit_mode_name,0))return 0;
+ st=runtime->GetVariable(trust_store_name,&orbi_trust_variable_guid,&attributes,&size,0);
+ if(st!=EFI_BUFFER_TOO_SMALL||size<ORBI_TRUST_STORE_HEADER_BYTES||size>ORBI_TRUST_STORE_MAX_BYTES)return 0;
+ bytes=(uint8_t *)zero_alloc(bs,size);if(!bytes)return 0;
+ st=runtime->GetVariable(trust_store_name,&orbi_trust_variable_guid,&attributes,&size,bytes);
+ if(EFI_ERROR(st)||(attributes&required)!=required||
+    (attributes&(EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS|EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS))!=0||
+    !orbi_trust_store_parse(bytes,(size_t)size,store)){
+  bs->FreePool(bytes);return 0;
+ }
+ bs->FreePool(bytes);return 1;
+}
+#endif
 static EFI_STATUS read_file(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,CHAR16 *name,uint8_t **bytes,UINTN *length,UINTN maximum){
  EFI_LOADED_IMAGE *loaded=0; EFI_SIMPLE_FS *fs=0; EFI_FILE *root=0,*file=0; void *info=0; UINTN info_size=0,read_size; EFI_STATUS st;
  typedef struct { uint64_t size,file_size,physical_size; uint8_t rest[56]; } FILE_INFO_MIN;
@@ -149,8 +196,17 @@ static int verify_development_signature(const ORBI_KERNEL_MANIFEST *manifest){
  for(size_t i=0;i<64;i++)signature.bytes[i]=manifest->signature[i];
  return orbi_ed25519_verify(key,message,signature)==1;
 }
+#else
+static int verify_platform_signature(const ORBI_KERNEL_MANIFEST *manifest,const ORBI_TRUST_STORE *trust_store){
+ uint8_t public_key[32];ORBI_ED25519_PUBLIC_KEY key;ORBI_ED25519_MESSAGE message;ORBI_ED25519_SIGNATURE signature;
+ if(!trust_store||!orbi_trust_store_lookup(trust_store,manifest->key_id,public_key))return 0;
+ if(!orbi_kernel_manifest_canonical_message(manifest,message.bytes))return 0;
+ for(size_t i=0;i<32;i++)key.bytes[i]=public_key[i];
+ for(size_t i=0;i<64;i++)signature.bytes[i]=manifest->signature[i];
+ return orbi_ed25519_verify(key,message,signature)==1;
+}
 #endif
-static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,const uint8_t *kernel,UINTN kernel_size,const ORBI_ELF64_INFO *elf){
+static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,const uint8_t *kernel,UINTN kernel_size,const ORBI_ELF64_INFO *elf,const ORBI_TRUST_STORE *trust_store){
  ORBI_KERNEL_MANIFEST m;uint8_t digest[32];uint64_t entry_offset;
  if(!orbi_kernel_manifest_parse(manifest_bytes,(size_t)manifest_size,&m))return 0;
  if(m.image_size!=(uint64_t)kernel_size||elf->entry<elf->minimum_address)return 0;
@@ -159,9 +215,10 @@ static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,c
  orbi_sha256(kernel,(size_t)kernel_size,digest);
  for(size_t i=0;i<sizeof(digest);i++)if(digest[i]!=m.image_sha256[i])return 0;
 #if ORBI_DEV_UNSIGNED_BOOT
+ (void)trust_store;
  if(!verify_development_signature(&m))return 0;
 #else
- return 0;
+ if(!verify_platform_signature(&m,trust_store))return 0;
 #endif
  return 1;
 }
@@ -231,21 +288,30 @@ static int validate_loader_allocations(const uint8_t *blob,UINTN blob_size,ORBI_
  return 1;
 }
 EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
- EFI_BOOT_SERVICES *bs; uint8_t *blob=0,*manifest_bytes=0; UINTN blob_size=0,manifest_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st;
+ EFI_BOOT_SERVICES *bs; uint8_t *blob=0,*manifest_bytes=0; UINTN blob_size=0,manifest_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st; const ORBI_TRUST_STORE *trust_ptr=0;
+#if !ORBI_DEV_UNSIGNED_BOOT
+ ORBI_TRUST_STORE trust_store;
+#endif
  EFI_PHYSICAL_ADDRESS stack=0; uint64_t stack_top; ORBI_HANDOFF *handoff;
  EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i; int exited=0;
  if(!system||!system->BootServices)return EFI_INVALID_PARAMETER;bs=system->BootServices;
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,banner);
  serial_marker();
 #if !ORBI_DEV_UNSIGNED_BOOT
- if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
- return EFI_SECURITY_VIOLATION;
+ if(!load_authenticated_trust_store(system,bs,&trust_store))return EFI_SECURITY_VIOLATION;
+ trust_ptr=&trust_store;
 #endif
  st=read_kernel(bs,image,&blob,&blob_size);if(EFI_ERROR(st))return st;
  st=read_manifest(bs,image,&manifest_bytes,&manifest_size);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
  if(!orbi_elf64_validate(blob,blob_size,&elf)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
- if(!validate_manifest(manifest_bytes,manifest_size,blob,blob_size,&elf)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
+ if(!validate_manifest(manifest_bytes,manifest_size,blob,blob_size,&elf,trust_ptr)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
  bs->FreePool(manifest_bytes);
+#if !ORBI_DEV_UNSIGNED_BOOT
+ /* TPM-backed monotonic rollback storage is not yet integrated. Never transfer
+  * control to a production kernel until that final policy gate is present. */
+ if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
+ return EFI_SECURITY_VIOLATION;
+#endif
  st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
  st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
  stack_top=(stack+16*PAGE_SIZE)&~15ULL;handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff));if(!handoff)return EFI_OUT_OF_RESOURCES;
