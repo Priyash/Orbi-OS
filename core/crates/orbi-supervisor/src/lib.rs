@@ -9,9 +9,7 @@
 use std::fmt;
 use std::sync::{Mutex, MutexGuard};
 
-use orbi_worker_lifecycle::{
-    LifecycleError, WorkerResetBackend, WorkerSlot, WorkerState,
-};
+use orbi_worker_lifecycle::{LifecycleError, WorkerResetBackend, WorkerSlot, WorkerState};
 
 pub const WORKER_SLOT_COUNT: usize = 4;
 
