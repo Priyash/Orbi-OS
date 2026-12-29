@@ -98,7 +98,7 @@ EFI_STATUS orbi_capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) 
     status = bs->GetMemoryMap(&bytes, buffer, &key, &descriptor_size, &descriptor_version);
     if (EFI_ERROR(status) || descriptor_size < sizeof(EFI_MEMORY_DESCRIPTOR) ||
         descriptor_size == 0 || bytes == 0 || bytes > EFI_MAX_MEMORY_MAP_BYTES) {
-        if (bs->FreePool != (void *)0) bs->FreePool(buffer);
+        if (bs->FreePool != 0) bs->FreePool(buffer);
         return EFI_INVALID_PARAMETER;
     }
     map->Descriptors = buffer;
