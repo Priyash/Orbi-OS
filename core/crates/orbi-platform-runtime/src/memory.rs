@@ -482,12 +482,15 @@ mod tests {
         allocator.release_page(base + PAGE_SIZE * 2).unwrap();
         assert_eq!(allocator.allocated_range_count(), 2);
         assert_eq!(allocator.free_pages(), 5);
-        assert_eq!(allocator.release_page(base + PAGE_SIZE * 2), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            allocator.release_page(base + PAGE_SIZE * 2),
+            Err(RuntimeError::InvalidInput)
+        );
         allocator.release_page(base).unwrap();
         allocator.release_page(base + PAGE_SIZE).unwrap();
         allocator.release_page(base + PAGE_SIZE * 3).unwrap();
         assert_eq!(allocator.allocated_range_count(), 0);
-        assert_eq!(allocator.free_pages(), 9);
+        assert_eq!(allocator.free_pages(), 8);
         assert_eq!(allocator.free_range_count(), 1);
     }
 
