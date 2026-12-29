@@ -59,11 +59,13 @@ typedef struct {
  uint8_t magic[8]; uint16_t version,size; uint32_t arch; uint64_t map_key;
  uint32_t descriptor_version,descriptor_size; uint64_t kernel_base,kernel_size,kernel_entry;
  uint8_t digest[32]; uint64_t framebuffer_base,framebuffer_size,acpi_rsdp; uint32_t region_count;
+ uint64_t memory_map_address,memory_map_bytes;
 } ORBI_HANDOFF;
 typedef struct { uint8_t ident[16]; uint16_t type,machine; uint32_t version; uint64_t entry,phoff,shoff; uint32_t flags; uint16_t ehsize,phentsize,phnum,shentsize,shnum,shstrndx; } ELF_HDR;
 typedef struct { uint32_t type,flags; uint64_t offset,vaddr,paddr,filesz,memsz,align; } ELF_PH;
-typedef char ORBI_HANDOFF_SIZE_ASSERT[(sizeof(ORBI_HANDOFF)==120)?1:-1];
+typedef char ORBI_HANDOFF_SIZE_ASSERT[(sizeof(ORBI_HANDOFF)==136)?1:-1];
 typedef char ORBI_HANDOFF_BASE_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,kernel_base)==32)?1:-1];
+typedef char ORBI_HANDOFF_MAP_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,memory_map_address)==120)?1:-1];
 #define EFI_SUCCESS 0ULL
 #define EFIERR(x) (0x8000000000000000ULL|(x))
 #define EFI_INVALID_PARAMETER EFIERR(2)
@@ -195,6 +197,7 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  handoff->kernel_base=elf.minimum_address;handoff->kernel_size=elf.maximum_address-elf.minimum_address;handoff->kernel_entry=elf.entry;
  st=capture_map(bs,&map,&map_bytes,&map_key,&ds,&dv);if(EFI_ERROR(st))return st;
  handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
+ handoff->memory_map_address=(uint64_t)(uintptr_t)map;handoff->memory_map_bytes=map_bytes;
  if(dv!=1||ds>UINT32_MAX||handoff->region_count==0||handoff->region_count>256||
     !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
  for(i=0;i<4;i++){
@@ -202,11 +205,12 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
   map_bytes=MAX_MAP_BYTES;st=bs->GetMemoryMap(&map_bytes,map,&map_key,&ds,&dv);
   if(EFI_ERROR(st)||ds<sizeof(EFI_MEMORY_DESCRIPTOR)||map_bytes==0||map_bytes%ds||map_bytes/ds>256||ds>UINT32_MAX)return EFI_SECURITY_VIOLATION;
   handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
+  handoff->memory_map_address=(uint64_t)(uintptr_t)map;handoff->memory_map_bytes=map_bytes;
   if(dv!=1||handoff->region_count==0||handoff->region_count>256||
      !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
  }
  if(!exited)return EFI_INVALID_PARAMETER;
- __asm__ volatile("cli; cld; mov %0, %%rsp; mov %1, %%rdi; mov $120, %%rsi; jmp *%2"::"r"(stack_top),"r"(handoff),"r"(elf.entry):"memory","rdi","rsi");
+ __asm__ volatile("cli; cld; mov %0, %%rsp; mov %1, %%rdi; mov $136, %%rsi; jmp *%2"::"r"(stack_top),"r"(handoff),"r"(elf.entry):"memory","rdi","rsi");
  __builtin_unreachable();
 }
 void *memcpy(void *dst,const void *src,size_t n){uint8_t *d=(uint8_t *)dst;const uint8_t *s=(const uint8_t *)src;size_t i;for(i=0;i<n;i++)d[i]=s[i];return dst;}
