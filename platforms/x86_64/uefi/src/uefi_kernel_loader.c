@@ -62,6 +62,8 @@ typedef struct {
 } ORBI_HANDOFF;
 typedef struct { uint8_t ident[16]; uint16_t type,machine; uint32_t version; uint64_t entry,phoff,shoff; uint32_t flags; uint16_t ehsize,phentsize,phnum,shentsize,shnum,shstrndx; } ELF_HDR;
 typedef struct { uint32_t type,flags; uint64_t offset,vaddr,paddr,filesz,memsz,align; } ELF_PH;
+typedef char ORBI_HANDOFF_SIZE_ASSERT[(sizeof(ORBI_HANDOFF)==120)?1:-1];
+typedef char ORBI_HANDOFF_BASE_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,kernel_base)==32)?1:-1];
 #define EFI_SUCCESS 0ULL
 #define EFIERR(x) (0x8000000000000000ULL|(x))
 #define EFI_INVALID_PARAMETER EFIERR(2)
@@ -88,7 +90,7 @@ static EFI_GUID file_info_guid={0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0x
 static CHAR16 kernel_name[]={'K','E','R','N','E','L','.','E','L','F',0};
 static CHAR16 banner[]={'O','r','b','i',' ','U','E','F','I',' ','l','o','a','d','e','r',' ','v','1','\r','\n',0};
 static CHAR16 blocked[]={'P','r','o','d','u','c','t','i','o','n',' ','b','o','o','t',' ','b','l','o','c','k','e','d',':',' ','t','r','u','s','t',' ','r','o','o','t',' ','u','n','a','v','a','i','l','a','b','l','e','\r','\n',0};
-static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p)))return 0; return p; }
+static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(n==0||EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p))||!p)return 0; __builtin_memset(p,0,(size_t)n); return p; }
 static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
  EFI_LOADED_IMAGE *loaded=0; EFI_SIMPLE_FS *fs=0; EFI_FILE *root=0,*file=0; void *info=0; UINTN info_size=0,read_size; EFI_STATUS st;
  typedef struct { uint64_t size,file_size,physical_size; uint8_t rest[80]; } FILE_INFO_MIN;
@@ -146,6 +148,22 @@ static int map_owns_range(EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stride,
  }
  return 0;
 }
+static int validate_memory_map(EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stride){
+ UINTN count,j; uint64_t previous_end=0;
+ if(!map||stride<sizeof(EFI_MEMORY_DESCRIPTOR)||bytes==0||bytes%stride)return 0;
+ count=bytes/stride;if(count==0||count>256)return 0;
+ for(j=0;j<count;j++){
+  EFI_MEMORY_DESCRIPTOR d;uint64_t span,end;
+  __builtin_memcpy(&d,(uint8_t *)map+j*stride,sizeof(d));
+  if(d.NumberOfPages==0||d.NumberOfPages>UINT64_MAX/PAGE_SIZE)return 0;
+  span=d.NumberOfPages*PAGE_SIZE;
+  if(d.PhysicalStart>=(1ULL<<52)||span>(1ULL<<52)-d.PhysicalStart)return 0;
+  end=d.PhysicalStart+span;
+  if(j&&d.PhysicalStart<previous_end)return 0;
+  previous_end=end;
+ }
+ return 1;
+}
 static int validate_loader_allocations(const uint8_t *blob,ORBI_ELF64_INFO *elf,
  EFI_MEMORY_DESCRIPTOR *map,UINTN bytes,UINTN stride,uint64_t stack_base){
  const ELF_HDR *h=(const ELF_HDR *)blob; uint16_t i;
@@ -158,7 +176,8 @@ static int validate_loader_allocations(const uint8_t *blob,ORBI_ELF64_INFO *elf,
   span=pages*PAGE_SIZE;
   if(!map_owns_range(map,bytes,stride,ph.paddr,span,EFI_LOADER_CODE))return 0;
  }
- if(!map_owns_range(map,bytes,stride,stack_base,16*PAGE_SIZE,EFI_LOADER_DATA))return 0;
+ if(!validate_memory_map(map,bytes,stride)||
+    !map_owns_range(map,bytes,stride,stack_base,16*PAGE_SIZE,EFI_LOADER_DATA))return 0;
  if(stack_base<elf->maximum_address&&elf->minimum_address<stack_base+16*PAGE_SIZE)return 0;
  return 1;
 }
