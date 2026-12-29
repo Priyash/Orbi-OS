@@ -102,6 +102,25 @@ jobs:
       - name: Build and test UEFI image validator
         working-directory: platforms/x86_64/uefi
         run: make host-test
+      - name: Run QEMU/OVMF native kernel boot test
+        working-directory: platforms/x86_64/uefi
+        env:
+          ORBI_SERIAL_LOG: ${{ runner.temp }}/orbi-uefi-serial.log
+        run: |
+          make qemu-test
+          python3 tests/test_uefi_image.py -v
+      - name: Upload QEMU boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbi-5.1-qemu-boot-evidence
+          path: |
+            ${{ runner.temp }}/orbi-uefi-serial.log
+            platforms/x86_64/kernel/build/orbi-kernel.elf
+            platforms/x86_64/uefi/build/BOOTX64-DEV.EFI
+            platforms/x86_64/uefi/build/orbi-uefi-x86_64.img
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate Intent Horizon source and manifests
         working-directory: apps/intent-horizon
         run: |
