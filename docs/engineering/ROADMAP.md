@@ -96,14 +96,16 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 - [x] Build a separate freestanding kernel artifact with deterministic layout and bounded size.
 - [x] Implement bounded UEFI file loading for the development kernel image.
 - [x] Define and test the fixed 168-byte kernel-manifest v1 parser and 110-byte canonical signature-message serializer; include the parser in EFI images.
-- [ ] Wire manifest loading, digest verification and audited Ed25519 authentication into the active UEFI path using a hardware-rooted trust policy.
+- [x] Wire manifest loading, parser, SHA-256 digest and ELF-entry correspondence checks into the development UEFI path; reject corrupted digests before kernel segment allocation.
+- [ ] Integrate audited Ed25519 authentication and a hardware-rooted trust policy into production loading.
 - [ ] Integrate production signature verification, key rotation/revocation and persistent hardware-backed anti-rollback.
 - [x] Load development PT_LOAD segments into EFI LoaderCode pages, allocate the kernel stack in LoaderData, and validate all ranges.
 - [x] Integrate final memory-map capture and bounded `ExitBootServices` retry into the active UEFI entry path.
 - [x] Add a kernel entry stub that validates handoff ABI v2, the actual memory-map descriptor array and stack ownership before emitting a native serial marker.
 - [x] Require QEMU/OVMF to observe both UEFI-loader and native-kernel markers; retain serial logs and boot artifacts.
 - [x] Add adversarial host tests for malformed ELF, memory-map metadata, descriptor ordering, physical-range overflow and stack/entry provenance.
-- [ ] Prove production invalid-signature, digest, revoked-key and rollback paths never reach kernel entry.
+- [x] Prove a corrupted manifest digest never reaches native kernel entry in QEMU/OVMF development boot.
+- [ ] Prove production invalid-signature, revoked-key and rollback paths never reach kernel entry.
 - [ ] Complete reproducible production signing/provenance and physical x86_64 UEFI qualification.
 
 **Development boot path verified:** [CI run #298](https://github.com/Priyash/Orbi-OS/actions/runs/52580333763). The development image is intentionally unsigned. This is not Secure Boot or production release; signature authentication and persistent anti-rollback remain explicit P0 gates.

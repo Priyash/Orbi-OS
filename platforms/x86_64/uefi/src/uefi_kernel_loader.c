@@ -232,6 +232,7 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
  stack_top=(stack+16*PAGE_SIZE)&~15ULL;handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff));if(!handoff)return EFI_OUT_OF_RESOURCES;
  __builtin_memcpy(handoff->magic,"ORBIHOF1",8);handoff->version=2;handoff->size=sizeof(*handoff);handoff->arch=0x8664;
+ orbi_sha256(blob,(size_t)blob_size,handoff->digest);
  handoff->kernel_base=elf.minimum_address;handoff->kernel_size=elf.maximum_address-elf.minimum_address;handoff->kernel_entry=elf.entry;
  st=capture_map(bs,&map,&map_bytes,&map_key,&ds,&dv);if(EFI_ERROR(st))return st;
  handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
