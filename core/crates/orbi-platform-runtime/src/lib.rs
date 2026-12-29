@@ -931,11 +931,17 @@ mod tests {
     fn kernel_handoff_rejects_map_or_stack_aliasing_kernel_memory() {
         let (mut handoff, regions) = valid_handoff();
         handoff.memory_map_address = 0x21_0000;
-        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            handoff.validate(&regions),
+            Err(RuntimeError::IntegrityFailure)
+        );
 
         let (mut handoff, regions) = valid_handoff();
         handoff.stack_base = 0x21_0000;
-        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            handoff.validate(&regions),
+            Err(RuntimeError::IntegrityFailure)
+        );
     }
 
     #[test]
