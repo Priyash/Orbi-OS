@@ -89,13 +89,14 @@ class PrivacyCenter:
                 or not math.isfinite(grant.expires_at) or grant.expires_at<=now or grant.expires_at>now+30*86400):
             raise ServiceError("invalid or over-broad permission grant")
         with self._lock: self._grants[(grant.subject,grant.capability)]=grant
-    def authorize(self, subject: str, capability: str, now: float | None=None) -> bool:
+    def authorize(self, subject: str, capability: str, purpose: str, now: float | None=None) -> bool:
         now=time.time() if now is None else now
-        if not isinstance(subject,str) or not isinstance(capability,str): return False
+        if not isinstance(subject,str) or not isinstance(capability,str) or not isinstance(purpose,str) or not purpose: return False
         with self._lock:
             key=(subject,capability); grant=self._grants.get(key)
             if grant is None: return False
             if grant.expires_at<=now: del self._grants[key]; return False
+            if grant.purpose != purpose: return False
             if grant.one_shot: del self._grants[key]
             return True
     def revoke(self, subject: str, capability: str) -> bool:
