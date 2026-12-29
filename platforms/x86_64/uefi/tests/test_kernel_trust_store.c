@@ -30,7 +30,7 @@ static int parser_tests(void){
     uint8_t key[32],key2[32],key_id[32],revoked[32],b[ORBI_TRUST_STORE_MAX_BYTES],out_key[32];
     ORBI_TRUST_STORE out;uint8_t sentinel_bytes[sizeof(out)];size_t n;
     for(size_t i=0;i<32;i++){key[i]=(uint8_t)(i+1);key2[i]=(uint8_t)(0x80+i);revoked[i]=(uint8_t)(0xa0+i);}
-    orbi_sha256(key,32,key_id);memset(&out,0x5a,sizeof(out));sentinel=out;
+    orbi_sha256(key,32,key_id);memset(&out,0x5a,sizeof(out));memcpy(sentinel_bytes,&out,sizeof(out));
     n=make_store(b,key,NULL);
     if(!orbi_trust_store_parse(b,n,&out)||out.key_count!=1||out.generation!=7)return 1;
     if(!orbi_trust_store_lookup(&out,key_id,out_key)||memcmp(out_key,key,32))return 2;
