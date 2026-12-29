@@ -33,4 +33,25 @@ class SystemServiceTests(unittest.TestCase):
         self.assertFalse(registry.authorize("device_discovery", "admit_device", frozenset()))
         self.assertTrue(registry.authorize("device_discovery", "admit_device", frozenset({"admit_device"})))
 
+
+    def test_invalid_device_profile_fails_closed(self):
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("", "full", frozenset(), frozenset(), False, False))
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("node", "full", frozenset({"display"}), frozenset(), False, False))
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("node", "full", frozenset(), frozenset({"bad feature"}), False, False))
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("node", "full", frozenset(), frozenset(), 1, False))
+
+    def test_invalid_authorization_shapes_fail_closed(self):
+        profile = DeviceProfile("node", "full", frozenset(), frozenset(), False, False)
+        registry = SystemServiceRegistry(profile)
+        with self.assertRaises(ServiceError):
+            registry.authorize("permission_manager", "grant", None)
+        with self.assertRaises(ServiceError):
+            registry.authorize("permission_manager", "", frozenset())
+        with self.assertRaises(ServiceError):
+            registry.authorize([], "grant", frozenset())
+
 if __name__ == "__main__": unittest.main()
