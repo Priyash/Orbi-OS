@@ -193,7 +193,8 @@ class LinuxWorkerSupervisor:
         poller.register(record.pidfd, select.POLLIN | select.POLLHUP | select.POLLERR)
         remaining = max(0.0, record.deadline - time.monotonic())
         wait_for = remaining if timeout is None else min(remaining, max(0.0, timeout))
-        if not poller.poll(max(0, int(wait_for * 1000))):
+        # Round up so a sub-millisecond truncation cannot return just before the deadline.
+        if not poller.poll(max(0, int(wait_for * 1000 + 0.999))):
             if time.monotonic() >= record.deadline:
                 return self.stop(worker_id)
             return None
