@@ -30,7 +30,8 @@ typedef struct {
     EFI_TABLE_HEADER Hdr;
     void *RaiseTPL; void *RestoreTPL; void *AllocatePages; void *FreePages;
     EFI_STATUS (*GetMemoryMap)(UINTN *, EFI_MEMORY_DESCRIPTOR *, UINTN *, UINTN *, UINT32 *);
-    EFI_STATUS (*AllocatePool)(UINT32, UINTN, void **);\n    EFI_STATUS (*FreePool)(void *); void *CreateEvent; void *SetTimer;
+    EFI_STATUS (*AllocatePool)(UINT32, UINTN, void **);
+    EFI_STATUS (*FreePool)(void *); void *CreateEvent; void *SetTimer;
     void *WaitForEvent; void *SignalEvent; void *CloseEvent; void *CheckEvent;
     void *InstallProtocolInterface; void *ReinstallProtocolInterface;
     void *UninstallProtocolInterface; void *HandleProtocol; void *Reserved;
