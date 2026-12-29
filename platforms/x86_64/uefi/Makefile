@@ -12,16 +12,19 @@ $(OUT)/uefi_kernel_loader.obj: src/uefi_kernel_loader.c src/kernel_image.h | $(O
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/kernel_image.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/kernel_manifest.obj: src/kernel_manifest.c src/kernel_manifest.h | $(OUT)
+$(OUT)/kernel_manifest.obj: src/kernel_manifest.c src/kernel_manifest.h src/sha256.c src/sha256.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj
+$(OUT)/sha256.obj: src/sha256.c src/sha256.h | $(OUT)
+	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/sha256.obj
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
 $(OUT)/BOOTX64-DEV.EFI: src/orbi_boot.c src/uefi_kernel_loader.c src/kernel_image.c src/kernel_image.h src/kernel_manifest.c src/kernel_manifest.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/orbi_boot.c -o $(OUT)/orbi_boot_dev.obj
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/uefi_kernel_loader.c -o $(OUT)/uefi_kernel_loader_dev.obj
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/kernel_image.c -o $(OUT)/kernel_image_dev.obj
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/kernel_manifest.c -o $(OUT)/kernel_manifest_dev.obj
-	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $(OUT)/orbi_boot_dev.obj $(OUT)/uefi_kernel_loader_dev.obj $(OUT)/kernel_image_dev.obj $(OUT)/kernel_manifest_dev.obj
+	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/sha256.c -o $(OUT)/sha256_dev.obj
+	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $(OUT)/orbi_boot_dev.obj $(OUT)/uefi_kernel_loader_dev.obj $(OUT)/kernel_image_dev.obj $(OUT)/kernel_manifest_dev.obj $(OUT)/sha256_dev.obj
 image: all platforms-kernel
 	python3 scripts/make_fat12_image.py $(OUT)/BOOTX64.EFI $(OUT)/orbi-uefi-x86_64.img ../kernel/build/orbi-kernel.elf
 platforms-kernel:
@@ -35,6 +38,8 @@ host-test: | $(OUT)
 	$(OUT)/test-kernel-image
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/kernel_manifest.c tests/test_kernel_manifest.c -o $(OUT)/test-kernel-manifest
 	$(OUT)/test-kernel-manifest
+	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/sha256.c tests/test_sha256.c -o $(OUT)/test-sha256
+	$(OUT)/test-sha256
 	$(HOST_CC) -std=c11 -fshort-wchar -O2 -Wall -Wextra -Werror tests/test_uefi_handoff_native.c -o $(OUT)/test-uefi-handoff
 	$(OUT)/test-uefi-handoff
 clean:
