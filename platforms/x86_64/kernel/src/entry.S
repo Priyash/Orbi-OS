@@ -22,7 +22,7 @@ _start:
     movabsq $0x31464f484942524f, %rax
     cmpq %rax, 0(%rdi)
     jne .Lhalt
-    cmpw $1, 8(%rdi)
+    cmpw $2, 8(%rdi)
     jne .Lhalt
     cmpw $152, 10(%rdi)
     jne .Lhalt
