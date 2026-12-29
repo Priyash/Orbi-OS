@@ -41,7 +41,6 @@ on:
       - 'schemas/**'
       - 'docs/**'
       - 'infra/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -104,6 +103,7 @@ jobs:
         run: |
           make host-test
           make all
+          python3 -m unittest discover -s tests -p 'test_uefi_handoff_source.py' -v
       - name: Run QEMU/OVMF native kernel boot test
         working-directory: platforms/x86_64/uefi
         env:
