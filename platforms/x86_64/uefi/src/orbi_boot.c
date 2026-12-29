@@ -169,6 +169,8 @@ int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
     if (map == (const ORBI_MEMORY_MAP *)0 || handoff == (const ORBI_KERNEL_HANDOFF *)0 ||
         map->Descriptors == (EFI_MEMORY_DESCRIPTOR *)0 ||
         map->MapKey == 0 || map->DescriptorVersion != 1 ||
+        map->BufferCapacity == 0 || map->BufferCapacity > EFI_MAX_MEMORY_MAP_BYTES ||
+        map->MapBytes > map->BufferCapacity ||
         map->DescriptorSize < sizeof(EFI_MEMORY_DESCRIPTOR) ||
         map->MapBytes == 0 || map->MapBytes % map->DescriptorSize != 0 ||
         handoff->MemoryMapKey != map->MapKey ||
