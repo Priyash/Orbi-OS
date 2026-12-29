@@ -128,7 +128,9 @@ impl WorkerSlot {
     }
 
     pub fn assign(&mut self, task_id: &str) -> Result<(), LifecycleError> {
-        if self.state != WorkerState::Available { return Err(LifecycleError::NotAvailable); }
+        if self.state != WorkerState::Available {
+            return Err(LifecycleError::NotAvailable);
+        }
         if !valid_task_id(task_id) {
             return Err(LifecycleError::InvalidTaskId);
         }
@@ -144,8 +146,12 @@ impl WorkerSlot {
         task_id: &str,
         backend: &mut B,
     ) -> Result<(), LifecycleError> {
-        if self.state != WorkerState::Running { return Err(LifecycleError::NotRunning); }
-        if self.task_id.as_deref() != Some(task_id) { return Err(LifecycleError::TaskMismatch); }
+        if self.state != WorkerState::Running {
+            return Err(LifecycleError::NotRunning);
+        }
+        if self.task_id.as_deref() != Some(task_id) {
+            return Err(LifecycleError::TaskMismatch);
+        }
         self.state = WorkerState::Reclaiming;
 
         self.run_stage(
@@ -307,7 +313,10 @@ mod tests {
     fn wrong_task_cannot_reclaim_a_running_slot() {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
-        let mut backend = FakeBackend { epoch: [2; 16], ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [2; 16],
+            ..FakeBackend::default()
+        };
         assert_eq!(
             slot.reclaim("task-2", &mut backend),
             Err(LifecycleError::TaskMismatch)
@@ -320,7 +329,10 @@ mod tests {
     fn zero_epoch_quarantines_slot() {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
-        let mut backend = FakeBackend { epoch: [0; 16], ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [0; 16],
+            ..FakeBackend::default()
+        };
         assert_eq!(
             slot.reclaim("task-1", &mut backend),
             Err(LifecycleError::ZeroEpoch)
@@ -332,7 +344,10 @@ mod tests {
     fn reused_sender_epoch_quarantines_slot_before_restart() {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
-        let mut backend = FakeBackend { epoch: [1; 16], ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [1; 16],
+            ..FakeBackend::default()
+        };
         assert_eq!(
             slot.reclaim("task-1", &mut backend),
             Err(LifecycleError::EpochReused)
