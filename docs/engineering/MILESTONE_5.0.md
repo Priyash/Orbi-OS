@@ -29,3 +29,8 @@ Move beyond the UEFI entry-path proof by specifying and testing the boundary bet
 
 ## Validation boundary
 The Python model is a reference contract and regression suite only. No native loader, kernel ELF, page tables, `ExitBootServices`, secure boot chain, scheduler, QEMU boot or physical hardware validation is delivered by this increment.
+
+## Branch continuation
+- Added a C-layout x86_64 handoff structure with magic/version/size checks, memory-map metadata, ordered non-overlapping ranges, usable-kernel containment, framebuffer/ACPI address checks and a bounded descriptor count.
+- Added allocation-free SHA-256 and kernel image length/digest verification to the no_std platform runtime, with known-answer tests.
+- This still does not authenticate a signed system manifest or implement a UEFI loader, ExitBootServices, page tables, native kernel entry, scheduler or hardware boot.
