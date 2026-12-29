@@ -3,46 +3,49 @@
 Date: 2026-12-29
 
 ## Branch and revision
-
-- Branch: `milestone/4.7-5.0-native-os`
-- Validated code commit: `807bef77dc5945d66d554eef14d4f33fbc1e43ed`
-- GitHub Actions: [run #52534467850](https://github.com/Priyash/Orbi-OS/actions/runs/52534467850)
+- Branch: milestone/4.7-5.0-native-os
+- Validated code commit: b9768236a18ea8ffc9e6c212e9ad755b11d0e365
+- GitHub Actions: [run #52544082964](https://github.com/Priyash/Orbi-OS/actions/runs/52544082964)
 - Result: both required jobs passed.
 
-## Milestone 4.9 — Core service contracts
+## Milestone 4.9 — Native core-service contracts
+- Bounded owner-scoped notification centre with priority-descending retrieval, oldest-first tie breaking, priority-aware eviction and critical interruption during quiet mode.
+- Quiet-mode changes use an injected verifier; caller-supplied authorization booleans are not accepted.
+- Purpose-digest-bound privacy grants use a trusted monotonic clock, exact capability/purpose matching, one-shot consumption, expiry and verifier-authorized revocation.
+- Bounded owner-scoped surface focus/close lifecycle.
+- Accessibility input validation with per-owner monotonic sequence/replay protection and bounded payload sizes.
+- Thermal/battery/external-power-aware CPU, memory and background budgets.
+- Lexical relative-path validation plus exact owner/path/operation file grant verifier.
+- Existing Python host-reference tests continue to cover application lifecycle/quarantine, audit ledger, notification ownership, privacy policy, and service regression behavior.
 
-- Owner-scoped notification, privacy grant, window/surface, application lifecycle, accessibility-input, power-budget and scoped-file contracts remain covered by host regression tests.
-- The Rust service lifecycle registry retains owner-scoped lookup/transitions, monotonic generations, required-service readiness and optional-service degradation.
-- Privacy permissions support multiple independent purposes for one application/capability, exact-purpose authorization, expiry, one-shot grants and revocation of all matching grants.
-- A bounded hash-chained privacy access ledger records grant, allow/deny, expiry and revocation events; purpose strings are stored as digests.
-- Privacy dashboard and permission manager are gated on declared secure storage. Contradictory feature strings cannot override explicit device capability flags.
-
-## Milestone 5.0 — Native boot and memory contracts
-
-- Domain-separated signed-kernel manifest binds architecture, image bounds, entry offset, rollback index, key identifier and SHA-256 digest.
-- Injected signature-verifier and rollback-store interfaces fail closed; rollback is staged before handoff and confirmed only after healthy boot.
-- Bounded x86_64 four-level page-table builder validates canonical addresses and physical ranges, requires NX support, enforces W^X including physical aliases, and separates user/supervisor mappings.
-- Physical page allocator initialization from a validated handoff reserves kernel image pages before exposing free memory.
-- Fixed-size x86_64 IDT descriptor builder validates 256-vector gates, ring-0 GDT selectors, handler addresses, DPL/IST fields, critical exception IST assignments and 10-byte IDTR encoding.
-- Existing UEFI map capture, stale-key ExitBootServices retry primitive, handoff validation and SHA-256 tests remain in place.
+## Milestone 5.0 — Native kernel handoff and bring-up contracts
+- Allocation-free SHA-256 with known-answer, padding-boundary and multi-block tests.
+- Domain-separated signed-kernel manifest verification contract binds architecture, image bounds, entry offset, rollback index, key id and image digest; signature verification and rollback storage are injected fail-closed adapters.
+- Two-phase anti-rollback: stage before handoff, confirm only after healthy boot.
+- Fixed 120-byte x86_64 handoff ABI validates descriptor metadata, ordered non-overlapping ranges, loader-owned kernel placement, framebuffer reservation, address bounds and image digest.
+- EFI LoaderCode/LoaderData map to loader-owned memory; Conventional Memory alone is allocator-visible usable RAM.
+- Fixed-capacity physical page allocator with live-allocation tracking, contiguous allocation, reservation/release checks and range coalescing.
+- Four-level 4 KiB page-table builder validates canonical addresses, NX support, physical bounds, user/supervisor mappings and W^X including physical aliases.
+- GDT/TSS descriptor builder validates kernel/user selectors, TSS base, aligned canonical RSP/IST stacks and 104-byte TSS layout.
+- IDT builder validates all 256 vectors, canonical handlers, ring-0 selectors, critical IST assignments and IDTR encoding.
+- CPU feature gate and ordered kernel bring-up state machine require firmware services to exit before memory, paging, segments, exceptions, interrupt controller, timer and scheduler readiness.
 
 ## CI evidence
+Run #52544082964 passed:
+- Rust formatting check.
+- Locked Rust workspace tests (including the native service, GDT/TSS, kernel state, memory, paging, IDT and boot-security tests).
+- Clippy with warnings denied.
+- Consolidated structural, Python host-reference, Fabric, service and UEFI validation.
+- Native helper compilation, UEFI image build/inspection, native C handoff tests and QEMU/OVMF firmware-entry smoke test.
+- Intent Horizon source and manifest validation.
 
-Run #52534467850 passed:
-- `cargo fmt --all -- --check`
-- `cargo test --workspace --locked`
-- `cargo clippy --workspace --all-targets --locked -- -D warnings`
-- Consolidated host platform, Fabric, service and UEFI regression validation.
-- Native helper compilation, UEFI image build/inspection and Intent Horizon manifest checks.
+## Explicit remaining production gates
+- The Rust signature verifier and rollback store are contracts; no production Ed25519 verifier, hardware-rooted key resolver, TPM/secure-element counter or persistent rollback backend is wired into UEFI.
+- GDT/IDT descriptors and page tables are built as data/contracts but not loaded on target hardware; CR3, control-register setup, assembly exception stubs, APIC/PIC, timer and scheduler are not initialized.
+- The UEFI entry app does not load a kernel, invoke ExitBootServices in its real boot path or transfer control to a kernel. The C ExitBootServices retry primitive is host-tested only.
+- No QEMU kernel boot or physical x86_64 hardware boot is claimed.
+- Native notification/privacy daemons, encrypted persistent permission ledger, compositor, VFS, package manager, speech/caption accessibility, hardware input/audio/network/storage drivers, DMA/IOMMU and device integrations remain open.
 
-## Remaining native and security gates
-
-- The manifest verifier and rollback store are injected contracts. No production Ed25519 implementation, hardware-rooted key resolver, TPM/secure-element rollback backend or persistent secure counter is wired to the UEFI app.
-- The page-table builder and IDT descriptor table are not yet backed by target hardware adapters. CR3 loading, CPU control-register setup, `lidt`, assembly exception stubs, APIC/PIC, timer and scheduler bring-up remain open.
-- The UEFI entry point does not yet load a signed kernel, call ExitBootServices in the actual boot path, or transfer control to a separate kernel image.
-- Native VFS, compositor, input/audio/network/storage drivers, DMA/IOMMU policy, device daemons and physical device integrations remain open.
-- QEMU/OVMF and physical x86_64 hardware boot evidence is not claimed.
-
-The Security and Privacy Constitution is normative for all future work. Host CI is green, but the repository must not be described as a production-secure or bootable general-purpose OS until the target-specific gates above are demonstrated.
+Batch 2 delivers the host-verifiable native core-service and kernel bring-up contracts. It does not claim a bootable or production-secure general-purpose OS.
 
 No pull request was opened and no merge was performed.
