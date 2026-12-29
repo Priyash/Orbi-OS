@@ -110,6 +110,121 @@ EFI_STATUS orbi_capture_memory_map(EFI_BOOT_SERVICES *bs, ORBI_MEMORY_MAP *map) 
     return EFI_SUCCESS;
 }
 
+
+#define ORBI_MAX_MEMORY_REGIONS 256U
+#define ORBI_MAX_KERNEL_BYTES (512ULL * 1024ULL * 1024ULL)
+#define ORBI_MAX_PHYSICAL_ADDRESS ((1ULL << 52) - 1ULL)
+#define ORBI_HANDOFF_MAGIC "ORBIHOF1"
+#define ORBI_HANDOFF_VERSION 1U
+
+typedef struct {
+    UINT8 Magic[8];
+    UINT16 Version;
+    UINT16 StructureSize;
+    UINT32 Architecture;
+    UINT64 MemoryMapKey;
+    UINT32 DescriptorVersion;
+    UINT32 DescriptorSize;
+    UINT64 KernelBase;
+    UINT64 KernelSize;
+    UINT64 KernelEntry;
+    UINT8 KernelSha256[32];
+    UINT64 FramebufferBase;
+    UINT64 FramebufferSize;
+    UINT64 AcpiRsdp;
+    UINT32 MemoryRegionCount;
+} ORBI_KERNEL_HANDOFF;
+
+typedef char ORBI_HANDOFF_SIZE_MUST_BE_120[(sizeof(ORBI_KERNEL_HANDOFF) == 120) ? 1 : -1];
+typedef char ORBI_HANDOFF_KERNEL_BASE_OFFSET_MUST_BE_32[
+    (__builtin_offsetof(ORBI_KERNEL_HANDOFF, KernelBase) == 32) ? 1 : -1];
+
+static int bytes_are_zero(const UINT8 *bytes, UINTN length) {
+    UINTN i;
+    for (i = 0; i < length; ++i) if (bytes[i] != 0) return 0;
+    return 1;
+}
+
+/* UEFI memory type values are translated into the stable Orbi handoff classes. */
+static UINT32 orbi_memory_kind(UINT32 uefi_type) {
+    switch (uefi_type) {
+        case 7: return 1;  /* EfiConventionalMemory -> Usable */
+        case 9: return 5;  /* EfiACPIReclaimMemory -> AcpiReclaimable */
+        case 10: return 6; /* EfiACPIMemoryNVS -> AcpiNvs */
+        case 11: case 12: return 4; /* MMIO */
+        case 0: case 8: case 14: case 15: return 2; /* Reserved */
+        default: return 3; /* Loader, boot/runtime firmware and PAL */
+    }
+}
+
+/* Validate the firmware map before a native kernel handoff. This does not
+ * authenticate the image; the signed-manifest verifier must run first.
+ */
+int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
+                                 const ORBI_KERNEL_HANDOFF *handoff) {
+    UINTN count, i;
+    UINT64 previous_end = 0, kernel_end;
+    int kernel_usable = 0, framebuffer_reserved = 0;
+    if (map == (const ORBI_MEMORY_MAP *)0 || handoff == (const ORBI_KERNEL_HANDOFF *)0 ||
+        map->Descriptors == (EFI_MEMORY_DESCRIPTOR *)0 ||
+        map->MapKey == 0 || map->DescriptorVersion != 1 ||
+        map->DescriptorSize < sizeof(EFI_MEMORY_DESCRIPTOR) ||
+        map->MapBytes == 0 || map->MapBytes % map->DescriptorSize != 0 ||
+        handoff->MemoryMapKey != map->MapKey ||
+        handoff->DescriptorVersion != map->DescriptorVersion ||
+        handoff->DescriptorSize != map->DescriptorSize ||
+        handoff->Version != ORBI_HANDOFF_VERSION ||
+        handoff->StructureSize != sizeof(ORBI_KERNEL_HANDOFF) ||
+        handoff->Architecture != 0x8664 || handoff->MemoryRegionCount == 0 ||
+        handoff->MemoryRegionCount > ORBI_MAX_MEMORY_REGIONS ||
+        handoff->KernelBase == 0 || handoff->KernelSize == 0 ||
+        handoff->KernelSize > ORBI_MAX_KERNEL_BYTES ||
+        handoff->AcpiRsdp > ORBI_MAX_PHYSICAL_ADDRESS ||
+        bytes_are_zero(handoff->KernelSha256, 32)) return 0;
+    {
+        static const UINT8 expected_magic[8] = ORBI_HANDOFF_MAGIC;
+        for (i = 0; i < 8; ++i) if (handoff->Magic[i] != expected_magic[i]) return 0;
+    }
+    if (handoff->KernelBase > ORBI_MAX_PHYSICAL_ADDRESS ||
+        handoff->KernelSize - 1 > ORBI_MAX_PHYSICAL_ADDRESS - handoff->KernelBase) return 0;
+    kernel_end = handoff->KernelBase + handoff->KernelSize;
+    if (handoff->KernelEntry < handoff->KernelBase ||
+        handoff->KernelEntry >= kernel_end) return 0;
+    if ((handoff->FramebufferBase == 0) != (handoff->FramebufferSize == 0)) return 0;
+    if (handoff->FramebufferSize != 0 &&
+        (handoff->FramebufferBase > ORBI_MAX_PHYSICAL_ADDRESS ||
+         handoff->FramebufferSize - 1 > ORBI_MAX_PHYSICAL_ADDRESS - handoff->FramebufferBase)) return 0;
+
+    count = map->MapBytes / map->DescriptorSize;
+    if (count != handoff->MemoryRegionCount || count > ORBI_MAX_MEMORY_REGIONS) return 0;
+    for (i = 0; i < count; ++i) {
+        EFI_MEMORY_DESCRIPTOR *d = (EFI_MEMORY_DESCRIPTOR *)(
+            (UINT8 *)map->Descriptors + i * map->DescriptorSize);
+        UINT64 length, end;
+        UINT32 kind;
+        if (d->NumberOfPages == 0 || d->NumberOfPages > (~0ULL / EFI_PAGE_SIZE)) return 0;
+        length = d->NumberOfPages * EFI_PAGE_SIZE;
+        if (d->PhysicalStart > ORBI_MAX_PHYSICAL_ADDRESS ||
+            length - 1 > ORBI_MAX_PHYSICAL_ADDRESS - d->PhysicalStart) return 0;
+        end = d->PhysicalStart + length;
+        if (i != 0 && d->PhysicalStart < previous_end) return 0;
+        previous_end = end;
+        kind = orbi_memory_kind(d->Type);
+        if (kind == 1 && d->PhysicalStart <= handoff->KernelBase && kernel_end <= end)
+            kernel_usable = 1;
+        if (handoff->FramebufferSize != 0 && (kind == 2 || kind == 4) &&
+            d->PhysicalStart <= handoff->FramebufferBase &&
+            handoff->FramebufferBase + handoff->FramebufferSize <= end)
+            framebuffer_reserved = 1;
+    }
+    if (handoff->FramebufferSize == 0) framebuffer_reserved = 1;
+    if (!kernel_usable || !framebuffer_reserved) return 0;
+    if (handoff->FramebufferSize != 0 &&
+        handoff->FramebufferBase < kernel_end &&
+        handoff->KernelBase < handoff->FramebufferBase + handoff->FramebufferSize) return 0;
+    return 1;
+}
+
 /* UEFI requires a fresh memory-map key after EFI_INVALID_PARAMETER. No
  * firmware boot-service call may occur after successful ExitBootServices.
  * This primitive is deliberately not invoked until a verified kernel exists.
