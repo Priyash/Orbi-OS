@@ -180,6 +180,12 @@ impl<const N: usize> PageAllocator<N> {
         {
             index += 1;
         }
+        if index < self.len {
+            let next = self.free[index].ok_or(RuntimeError::InvalidInput)?;
+            if range_end > next.base {
+                return Err(RuntimeError::InvalidInput);
+            }
+        }
         if index > 0 {
             let previous = self.free[index - 1].ok_or(RuntimeError::InvalidInput)?;
             let previous_end = previous.end_exclusive()?;
@@ -200,9 +206,6 @@ impl<const N: usize> PageAllocator<N> {
                     let merged_end = self.free[index - 1]
                         .ok_or(RuntimeError::InvalidInput)?
                         .end_exclusive()?;
-                    if merged_end > next.base {
-                        return Err(RuntimeError::InvalidInput);
-                    }
                     if merged_end == next.base {
                         let total = merged_pages
                             .checked_add(next.pages)
@@ -351,4 +354,31 @@ mod tests {
             Err(RuntimeError::InvalidInput)
         );
     }
+    #[test]
+    fn rejected_overlapping_release_does_not_mutate_free_ranges() {
+        let regions = [
+            MemoryRegion {
+                base: 0x1000,
+                length: 0x1000,
+                kind: MemoryKind::Usable,
+            },
+            MemoryRegion {
+                base: 0x3000,
+                length: 0x1000,
+                kind: MemoryKind::Usable,
+            },
+        ];
+        let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
+        let before_pages = allocator.free_pages();
+        let before_ranges = allocator.free_range_count();
+        assert_eq!(
+            allocator.insert_range(PageRange { base: 0x2000, pages: 2 }),
+            Err(RuntimeError::InvalidInput)
+        );
+        assert_eq!(allocator.free_pages(), before_pages);
+        assert_eq!(allocator.free_range_count(), before_ranges);
+        assert_eq!(allocator.allocate_page(), Ok(0x1000));
+        assert_eq!(allocator.allocate_page(), Ok(0x3000));
+    }
+
 }
