@@ -160,6 +160,8 @@ pub fn validate_ipc_frame(frame: &[u8]) -> Result<(), RuntimeError> {
 
 pub const MAX_BOOT_MEMORY_REGIONS: usize = 256;
 pub const MAX_X86_64_PHYSICAL_ADDRESS: u64 = (1u64 << 52) - 1;
+pub const MAX_KERNEL_IMAGE_BYTES: u64 = 512 * 1024 * 1024;
+pub const UEFI_MEMORY_DESCRIPTOR_VERSION: u32 = 1;
 pub const KERNEL_HANDOFF_MAGIC: [u8; 8] = *b"ORBIHOF1";
 pub const KERNEL_HANDOFF_VERSION: u16 = 1;
 
@@ -218,7 +220,7 @@ impl KernelHandoff {
     /// a signed manifest and calculate the image digest; this structure is not proof
     /// that a signature was checked.
     pub fn verify_kernel_image(&self, image: &[u8]) -> Result<(), RuntimeError> {
-        if image.len() as u64 != self.kernel_size {
+        if image.len() as u64 != self.kernel_size || image.len() as u64 > MAX_KERNEL_IMAGE_BYTES {
             return Err(RuntimeError::IntegrityFailure);
         }
         if sha256(image) != self.kernel_sha256 {
@@ -233,12 +235,13 @@ impl KernelHandoff {
             || self.structure_size as usize != core::mem::size_of::<Self>()
             || self.architecture != 0x8664
             || self.memory_map_key == 0
-            || self.descriptor_version == 0
+            || self.descriptor_version != UEFI_MEMORY_DESCRIPTOR_VERSION
             || self.descriptor_size < 40
             || self.memory_region_count as usize != regions.len()
             || regions.is_empty()
             || regions.len() > MAX_BOOT_MEMORY_REGIONS
             || self.kernel_size == 0
+            || self.kernel_size > MAX_KERNEL_IMAGE_BYTES
             || self.kernel_base == 0
         {
             return Err(RuntimeError::InvalidInput);
@@ -258,6 +261,7 @@ impl KernelHandoff {
 
         let mut previous_end = 0u64;
         let mut kernel_is_usable = false;
+        let mut framebuffer_is_reserved = self.framebuffer_size == 0;
         for region in regions {
             let end = region.end_exclusive()?;
             if region.base < previous_end || end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
