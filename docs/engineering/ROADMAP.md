@@ -2,6 +2,8 @@
 
 The programme is ordered by dependency and assurance, not by a conventional app feature checklist.
 
+**Architecture direction:** AArch64 is the primary product hardware target; x86_64 remains a maintained secondary target and the current UEFI/QEMU reference; RISC-V is experimental. See `docs/engineering/ARCHITECTURE_DECISION_ARM64.md` and `docs/engineering/HARDWARE_PORTABILITY_STRATEGY.md`.
+
 ## Milestone 0 — Product and architecture constitution
 
 - [x] Define intent-native product objects and product laws.
@@ -321,7 +323,7 @@ See `docs/MILESTONE_4.5.md` and `docs/VALIDATION_REPORT_4.5.md`. The host refere
 - [ ] Add production QUIC transport, key rotation, network change handling, congestion control and reconnect/resume.
 - [ ] Demonstrate encrypted Space checkpoint migration and execution continuation across x86_64 Full Node and AArch64 Edge Node hardware.
 
-**Release boundary:** Milestones 4.8 and 4.9 deliver buildable UEFI bootstrap media and tested host/native service contracts. They do not yet constitute a complete bootable general-purpose OS. The image currently enters a UEFI application and reports that kernel handoff is pending; no scheduler, compositor, kernel, VFS or physical device drivers are included yet.
+**Release boundary:** Milestones 4.8 and 4.9 deliver buildable UEFI bootstrap media and tested host/native service contracts. They do not yet constitute a complete bootable general-purpose OS. The x86_64 milestone 5.1 development path now enters a native kernel under QEMU/OVMF. The full OS remains incomplete: scheduler, production page-table/interrupt activation, compositor, VFS, native service daemons and physical device drivers are still pending.
 
 
 ## Platform capability salvage and OS completeness
@@ -335,7 +337,8 @@ See `docs/PLATFORM_CAPABILITY_SALVAGE.md` for the adoption portfolio drawn from 
 - [x] Add domain-separated signed-kernel manifest, digest, signature-verifier and two-phase anti-rollback contracts.
 - [x] Add native x86_64 handoff ABI, loader-owned memory classification, fixed-capacity physical allocator and bounded four-level W^X page-table builder.
 - [x] Add GDT/TSS and IDT descriptor contracts, CPU-feature gate and ordered kernel bring-up state machine including firmware ExitBootServices completion.
-- [ ] Implement the actual UEFI signed kernel loader, load GDT/IDT and CR3, configure APIC/PIC/timer hardware, install exception stubs and start the scheduler.
+- [x] Implement the x86_64 UEFI signed-kernel loader and first native kernel entry (delivered in milestone 5.1; production trust remains gated).
+- [ ] Load GDT/IDT and CR3, configure APIC/PIC/timer hardware, install exception stubs and start the scheduler.
 - [ ] Boot the kernel under QEMU/OVMF and validate on physical reference hardware.
 
 This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.md`.
@@ -353,3 +356,56 @@ This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.
 - [x] Exercise native memory-map validation and stale-key `ExitBootServices` retry through a host-compiled C harness.
 - [x] Boot the image under QEMU/OVMF and observe the firmware-entry marker in CI.
 - [ ] Integrate signed kernel loading, call `ExitBootServices` with a final validated handoff, and boot a real kernel on physical hardware.
+
+
+## Milestone 5.2 — AArch64 primary platform and kernel port
+
+- [ ] Establish architecture-neutral kernel interfaces for boot handoff, physical memory, virtual memory, interrupts, timers, SMP, atomics, context switching and cache maintenance.
+- [ ] Add an AArch64 UEFI/ACPI + Device Tree boot path with a versioned AArch64 handoff ABI; keep x86_64 as a maintained secondary target.
+- [ ] Implement EL2/EL1 entry policy, exception vectors, MMU/page tables, W^X mappings, stack guards, PSCI CPU bring-up, GICv3 interrupt routing and the architectural timer.
+- [ ] Add QEMU `virt` CI for boot, exception, timer, SMP and memory-map tests; capture serial evidence and negative boot cases.
+- [ ] Bring up the Raspberry Pi 5B candidate through a documented BSP and recovery path; do not claim Tier 1 support until firmware, storage, USB, network and display/input tests pass.
+- [ ] Define the production ARM64 reference-board acceptance criteria: UEFI or documented secure boot chain, TPM2/TEE-backed keys, rollback storage, IOMMU/DMA isolation, recoverable firmware and upstreamable drivers.
+- [ ] Add cross-architecture ABI, manifest and release tests proving architecture mismatch is rejected.
+
+## Milestone 5.3 — Kernel runtime, isolation and system-service foundation
+
+- [ ] Complete physical/virtual memory management, page-table activation, guarded kernel/user stacks, interrupt/exception dispatch and per-CPU state.
+- [ ] Implement preemptive scheduler, thread/process lifecycle, address spaces, context switching, timers, SMP synchronization and crash containment.
+- [ ] Implement capability-based IPC, shared-memory mapping, notification/wait primitives, service supervisor, restart policy and bounded resource accounting.
+- [ ] Implement VFS, block-device abstraction, filesystem mount policy, storage encryption/key integration, crash consistency and recovery.
+- [ ] Implement network stack/service interfaces, time/clock service, logging/diagnostics, power/thermal policy and update/recovery service.
+- [ ] Bind native services to Trust Authority authorization, revocation, audit and signed package admission; no service receives ambient device authority.
+
+## Milestone 5.4 — Driver framework and hardware fabric
+
+- [ ] Define stable driver-service ABI, device identity, bus enumeration, resource assignment, interrupt routing, DMA/IOMMU mapping, power states and hot-plug lifecycle.
+- [ ] Implement isolated user-space driver hosting by default, signed driver admission, capability-scoped register/IRQ/DMA access, watchdogs, reset and recovery.
+- [ ] Add BSP adapters for ACPI, Device Tree, PCIe, USB, I2C, SPI, GPIO, UART, SD/eMMC, NVMe, DMA and IOMMU.
+- [ ] Bring up reference drivers for serial/console, storage, USB host, Ethernet/Wi-Fi, Bluetooth, display/GPU, audio, keyboard, pointer, touch, camera and platform sensors.
+- [ ] Add power, battery, thermal, fan, clock, suspend/resume and wake-source drivers with deterministic safe defaults.
+- [ ] Add TPM2/TEE/secure-element adapters and hardware-backed entropy providers; validate firmware measurements and device attestation.
+- [ ] Add driver fault injection for malformed descriptors, IRQ storms, DMA boundary violations, device removal, timeout, reset, firmware mismatch and resource exhaustion.
+
+## Milestone 5.5 — Graphics, input, audio and sensor platform
+
+- [ ] Implement display discovery, modesetting, framebuffer/GPU submission, memory budgeting, fence/synchronization and GPU reset recovery.
+- [ ] Implement a compositing/window server with isolated surfaces, damage tracking, frame pacing, scaling, color management, multi-display and animation scheduling.
+- [ ] Implement a consistent input pipeline for touch, multi-touch, stylus, keyboard, pointer, gamepad, switch devices, gestures and accessibility events.
+- [ ] Implement audio routing, mixer, device hot-plug, low-latency paths, capture/playback permissions and audio focus.
+- [ ] Implement sensor broker and typed APIs for accelerometer, gyroscope, magnetometer, proximity, ambient light, barometer, camera and orientation; enforce privacy grants and rate limits.
+- [ ] Add accessibility services: screen reader, captions, magnification, switch scanning, high contrast, reduced motion and input remapping.
+- [ ] Validate frame pacing, touch latency, audio latency, sensor correctness, suspend/resume, thermal throttling and power consumption on physical ARM64 hardware.
+
+## Milestone 5.6 — Application framework, SDK and product surfaces
+
+- [ ] Define stable app ABI, lifecycle, event loop, UI toolkit, layout, text/input, animation, rendering and accessibility contracts.
+- [ ] Implement app sandboxing, per-app identity, capability-based permissions, storage namespaces, network policy, resource quotas and revocation.
+- [ ] Implement signed package format, repository metadata, install/update/uninstall, dependency resolution, rollback and recovery.
+- [ ] Build developer SDK, API documentation, samples, emulator tooling, diagnostics and compatibility test suite.
+- [ ] Deliver adaptive phone, tablet, desktop, TV and appliance shells over the same app/service APIs; support headless/voice surfaces without assuming a display.
+- [ ] Add app lifecycle, graphics, input, audio, sensor, permission, update and crash-recovery end-to-end tests.
+
+## Cross-milestone hardware and production acceptance
+
+A subsystem is not complete because its interface or host mock exists. Each driver/service milestone must include implementation, ownership and threat model, negative/fault-injection tests, CI coverage, QEMU or simulator evidence, and physical-board qualification where hardware behavior matters. Unsupported boards and unavailable vendor drivers must be reported as unsupported rather than silently emulated or marked complete.

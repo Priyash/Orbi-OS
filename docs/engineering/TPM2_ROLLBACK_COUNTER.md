@@ -1,27 +1,16 @@
 # TPM 2.0 NV rollback counter
 
-**Status:** TPM2 NV command codec, bounded retry handling, strict public-area/name validation, release-epoch policy and the gated UEFI TCG2 call path are implemented. Production boot remains disabled by default. Real TPM/firmware qualification, provisioning tooling and a protected authorization session remain open.
+**Status:** TPM2 command codec, strict public-area/name validation, release policy and gated UEFI TCG2 path are implemented. Host fault-injection tests are extensive. Production boot remains disabled by default pending hardware qualification, provisioning and protected authorization.
 
-## Counter index contract
+## Counter contract
 
-The Orbi counter uses NV index `0x0180B100`. The loader accepts only an index with:
+Fixed NV index: `0x0180B100`. The loader accepts only SHA-256 name algorithm, empty authorization policy, 8-byte data, counter NV type, AUTHREAD, AUTHWRITE, NO_DA and WRITTEN attributes. ORDERLY and all unexpected attribute bits are rejected. The complete NV public area is parsed and the SHA-256 NV Name recomputed before read/increment.
 
-- Name algorithm SHA-256 and an empty authorization policy.
-- Data size exactly 8 bytes.
-- NV type `TPMA_NV_COUNTER`.
-- `TPMA_NV_AUTHREAD`, `TPMA_NV_AUTHWRITE`, `TPMA_NV_NO_DA` and `TPMA_NV_WRITTEN`.
-- `TPMA_NV_ORDERLY` clear. The loader rejects an orderly index because a deferred write is not an acceptable rollback high-water mark.
-- No unexpected attribute bits.
+The command codec uses `NV_ReadPublic`, `NV_Read` and `NV_Increment`. Command/response lengths, tags, return codes, parameter sizes, session response fields and authorization framing are validated. `TPM_RC_RETRY` is retried at most three times; all other errors fail closed.
 
-The loader validates the complete `TPMS_NV_PUBLIC` area and recomputes the SHA-256 NV Name before using the index. It uses `NV_ReadPublic`, `NV_Read` and `NV_Increment`; TPM responses and authorization areas are length-checked. `TPM_RC_RETRY` is retried at most three times. Other TPM errors fail closed.
+## Per-device configuration
 
-## Per-device baseline and authenticated configuration
-
-A TPM NV counter does not have a portable zero starting value. Provisioning must define the counter index, perform an initial increment so the index is written/readable, and read the resulting initial value as the device baseline.
-
-The baseline and 32-byte index authorization value are stored in the UEFI variable `OrbiTpmCounterAuth` under vendor GUID `4F524249-4B59-5354-9AC1-2E3D4F524249`. Its attributes must be exactly `0x23`: non-volatile, boot-service accessible and time-based authenticated-write; runtime access must be absent. This prevents the running OS from retrieving the index authorization value through UEFI Runtime Services.
-
-The variable payload is exactly 56 bytes, little-endian:
+`OrbiTpmCounterAuth` is read under the Orbi vendor GUID. Attributes must equal `0x23`: non-volatile, boot-service and time-based authenticated-write, with runtime access absent. Its exact 56-byte payload is:
 
 | Offset | Bytes | Field |
 |---:|---:|---|
@@ -29,32 +18,25 @@ The variable payload is exactly 56 bytes, little-endian:
 | 8 | 2 | Version 1 |
 | 10 | 2 | Header size 24 |
 | 12 | 4 | Total size 56 |
-| 16 | 8 | TPM counter baseline |
-| 24 | 32 | NV index authorization value |
+| 16 | 8 | Per-device counter baseline |
+| 24 | 32 | TPM NV authorization value |
 
-The parser rejects wrong lengths, magic/version/header/total fields, a zero baseline and a zero authorization value.
+The parser rejects wrong length, magic, version, header size, total size, zero baseline and zero authorization. Provisioning must create the NV index, initialize it once, read its actual value as baseline, then install this authenticated configuration. The baseline is device-specific; it must never be assumed to be zero.
 
 ## Release policy
 
-The manifest `rollback_index` is a release epoch starting at zero and must increase by exactly one for each release. The loader computes:
+The signed manifest's rollback index is a release epoch. The loader computes `target = baseline + rollback_index` after overflow checking. Current == target is idempotent; current == target - 1 is incremented once and reread; current greater than target is rollback; a jump larger than one is rejected. If power fails after increment but before kernel entry, retrying the same release is safe and idempotent.
 
-`target = device_baseline + manifest.rollback_index`
+## Test coverage
 
-After checking for integer overflow, the loader reads the TPM counter:
+The host test suite exercises:
+- Configuration exact-length, null-pointer, all header-byte mutation, zero-baseline, zero-auth and exact attribute-mask checks.
+- All required NV attribute bits individually removed and all unexpected bits individually added.
+- Malformed public-area lengths, index, name algorithm, policy size, data size, name size, name algorithm and digest.
+- Malformed TPM response tags, total lengths, parameter/data lengths, nonce, session attributes, HMAC size and TPM error return codes.
+- Callback/transport failure at each command stage, oversized responses, bounded retry-once success and retry exhaustion.
+- Wrong authorization, wrong index, zero authorization, nonzero baseline, same-release idempotence, rollback, skipped epoch, UINT64_MAX boundaries and power loss after a successful increment whose response is lost.
 
-- If current equals target, the image is already admitted and can boot again.
-- If current equals target minus one, the loader increments once, rereads and requires the result to equal target.
-- If current is greater than target, the image is a rollback and is rejected.
-- If target skips more than one value ahead, the image is rejected.
+## Production limitations
 
-If power is lost after the increment but before kernel entry, retrying the same release is idempotent; the previous release remains blocked. Recovery media must therefore carry the current release epoch or a later one.
-
-## Security boundary and qualification
-
-The TPM command path uses a TPM password authorization session. The 32-byte index authorization value is sent in the TPM command authorization area; TCG2 SubmitCommand does not provide command-channel encryption. The value is held in a non-runtime authenticated variable and command/config buffers are explicitly cleared, but physical TPM-bus confidentiality is a residual risk. A protected HMAC/policy session and independent security review are required before production qualification.
-
-`ORBI_PRODUCTION_BOOT_QUALIFIED` defaults to `0`. The normal production EFI image therefore remains fail-closed after manifest verification. `BOOTX64-TPM-CHECK.EFI` compiles and links the qualified code path for CI, but is not packaged as the boot image and has not been hardware-boot qualified. There is not yet a real TPM/swtpm positive boot test or a production provisioning utility.
-
-## Regression coverage
-
-Host tests cover configuration parsing and attributes, counter command framing, NV public-area and Name validation, TPM retry handling, authentication rejection, malformed responses, nonzero baselines, idempotent same-release boots, rollback rejection and skipped-release rejection.
+The loader currently uses a TPM password authorization session. TCG2 `SubmitCommand` does not encrypt that command channel. The authorization value is read from a non-runtime authenticated variable, but authenticated-write protects mutation, not confidentiality: other pre-boot applications may still read the variable. A TPM-sealed secret or protected HMAC/policy session and independent security review are required. Provisioning/rotation tooling and real TPM2/`swtpm` integration tests are not yet delivered. `BOOTX64-TPM-CHECK.EFI` only compile-links the gated path; `ORBI_PRODUCTION_BOOT_QUALIFIED` remains zero in the normal production target.

@@ -53,6 +53,11 @@ static uint64_t le64(const uint8_t *p) {
     for (size_t i = 0; i < 8; ++i) value |= (uint64_t)p[i] << (i * 8);
     return value;
 }
+int orbi_tpm2_counter_target(uint64_t baseline, uint64_t release_index, uint64_t *target) {
+    if (!target || baseline == 0 || release_index > UINT64_MAX - baseline) return 0;
+    *target = baseline + release_index;
+    return 1;
+}
 int orbi_tpm2_counter_config_attributes_valid(uint32_t attributes) {
     return attributes == ORBI_TPM_COUNTER_CONFIG_ATTRIBUTES;
 }

@@ -201,8 +201,7 @@ static int advance_rollback_counter(EFI_BOOT_SERVICES *bs,EFI_SYSTEM_TABLE *syst
  uint64_t baseline=0,target=0,verified=0;EFI_STATUS st;ORBI_TCG2_CONTEXT context;int valid;
  if(!bs||!bs->LocateProtocol)return 0;
  if(!load_tpm_counter_config(system,&baseline,auth)){secure_zero(auth,sizeof(auth));return 0;}
- if(release_index>UINT64_MAX-baseline){secure_zero(auth,sizeof(auth));return 0;}
- target=baseline+release_index;
+ if(!orbi_tpm2_counter_target(baseline,release_index,&target)){secure_zero(auth,sizeof(auth));return 0;}
  st=bs->LocateProtocol(&tcg2_protocol_guid,0,(void **)&protocol);
  if(EFI_ERROR(st)||!protocol||!protocol->SubmitCommand){secure_zero(auth,sizeof(auth));return 0;}
  context.protocol=protocol;

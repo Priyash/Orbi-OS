@@ -10,6 +10,7 @@
 typedef int (*ORBI_TPM2_SUBMIT)(void *context, const uint8_t *command, size_t command_bytes,
                                 uint8_t *response, size_t response_capacity, size_t *response_bytes);
 int orbi_tpm2_counter_config_attributes_valid(uint32_t attributes);
+int orbi_tpm2_counter_target(uint64_t baseline, uint64_t release_index, uint64_t *target);
 int orbi_tpm2_counter_config_parse(const uint8_t *bytes, size_t length, uint64_t *baseline,
                                    uint8_t auth_value[ORBI_TPM2_NV_AUTH_BYTES]);
 /* Advances an absolute TPM counter target by at most one. Equal targets are
