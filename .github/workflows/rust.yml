@@ -96,6 +96,7 @@ jobs:
         working-directory: platforms/x86_64/kernel
         run: |
           make clean all
+          make host-test
           python3 tests/test_kernel_elf.py build/orbi-kernel.elf
           python3 -m unittest discover -s tests -p 'test_kernel_image_format.py' -v
       - name: Build and test UEFI image validator
