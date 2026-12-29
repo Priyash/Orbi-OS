@@ -1,6 +1,4 @@
-use crate::{
-    KernelHandoff, MemoryKind, MemoryRegion, RuntimeError, MAX_X86_64_PHYSICAL_ADDRESS,
-};
+use crate::{KernelHandoff, MemoryKind, MemoryRegion, RuntimeError, MAX_X86_64_PHYSICAL_ADDRESS};
 
 pub const PAGE_SIZE: u64 = 4096;
 
@@ -596,5 +594,4 @@ mod tests {
             Some(RuntimeError::InvalidInput)
         );
     }
-
 }
