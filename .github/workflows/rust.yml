@@ -2,7 +2,7 @@ name: Orbi OS CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'milestone/**']
     paths:
       - 'README.md'
       - '.gitignore'
