@@ -1460,19 +1460,20 @@ mod tests {
             TestClock::at(100),
         )
         .unwrap();
-        harness
-            .execute(request(HarnessAction::ReadFile {
-                relative_path: "src/main.rs".into(),
-                max_bytes: 100,
-            }))
-            .unwrap();
-        harness
-            .execute(request(HarnessAction::SearchFiles {
-                relative_directory: "src".into(),
-                query: "main".into(),
-                max_results: 2,
-            }))
-            .unwrap();
+        let mut read_request = request(HarnessAction::ReadFile {
+            relative_path: "src/main.rs".into(),
+            max_bytes: 100,
+        });
+        read_request.grant_id = grant.grant_id().to_owned();
+        harness.execute(read_request).unwrap();
+
+        let mut search_request = request(HarnessAction::SearchFiles {
+            relative_directory: "src".into(),
+            query: "main".into(),
+            max_results: 2,
+        });
+        search_request.grant_id = grant.grant_id().to_owned();
+        harness.execute(search_request).unwrap();
         let (broker, backend) = harness.into_parts();
         let (mut authority, resolver) = broker.into_parts();
         authority.revoke_grant(grant.grant_id()).unwrap();
@@ -1485,11 +1486,13 @@ mod tests {
             TestClock::at(100),
         )
         .unwrap();
+        let mut revoked_request = request(HarnessAction::ReadFile {
+            relative_path: "src/main.rs".into(),
+            max_bytes: 100,
+        });
+        revoked_request.grant_id = grant.grant_id().to_owned();
         assert_eq!(
-            harness.execute(request(HarnessAction::ReadFile {
-                relative_path: "src/main.rs".into(),
-                max_bytes: 100
-            })),
+            harness.execute(revoked_request),
             Err(HarnessError::AuthorizationDenied)
         );
         let (_, backend) = harness.into_parts();
