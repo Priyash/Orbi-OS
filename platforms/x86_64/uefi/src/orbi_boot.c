@@ -156,6 +156,7 @@ static int bytes_are_zero(const UINT8 *bytes, UINTN length) {
 /* UEFI memory type values are translated into the stable Orbi handoff classes. */
 static UINT32 orbi_memory_kind(UINT32 uefi_type) {
     switch (uefi_type) {
+        case 1: case 2: return 7; /* EfiLoaderCode/Data -> loader-owned */
         case 7: return 1;  /* EfiConventionalMemory -> Usable */
         case 9: return 5;  /* EfiACPIReclaimMemory -> AcpiReclaimable */
         case 10: return 6; /* EfiACPIMemoryNVS -> AcpiNvs */
@@ -172,7 +173,7 @@ int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
                                  const ORBI_KERNEL_HANDOFF *handoff) {
     UINTN count, i;
     UINT64 previous_end = 0, kernel_end;
-    int kernel_usable = 0, framebuffer_reserved = 0;
+    int kernel_loader_owned = 0, framebuffer_reserved = 0;
     if (map == (const ORBI_MEMORY_MAP *)0 || handoff == (const ORBI_KERNEL_HANDOFF *)0 ||
         map->Descriptors == (EFI_MEMORY_DESCRIPTOR *)0 ||
         map->MapKey == 0 || map->DescriptorVersion != 1 ||
@@ -220,7 +221,7 @@ int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
         if (i != 0 && d->PhysicalStart < previous_end) return 0;
         previous_end = end;
         kind = orbi_memory_kind(d->Type);
-        if (kind == 1 && d->PhysicalStart <= handoff->KernelBase && kernel_end <= end)
+        if (kind == 7 && d->PhysicalStart <= handoff->KernelBase && kernel_end <= end)
             kernel_usable = 1;
         if (handoff->FramebufferSize != 0 && (kind == 2 || kind == 4) &&
             d->PhysicalStart <= handoff->FramebufferBase &&
@@ -228,7 +229,7 @@ int orbi_validate_kernel_handoff(const ORBI_MEMORY_MAP *map,
             framebuffer_reserved = 1;
     }
     if (handoff->FramebufferSize == 0) framebuffer_reserved = 1;
-    if (!kernel_usable || !framebuffer_reserved) return 0;
+    if (!kernel_loader_owned || !framebuffer_reserved) return 0;
     if (handoff->FramebufferSize != 0 &&
         handoff->FramebufferBase < kernel_end &&
         handoff->KernelBase < handoff->FramebufferBase + handoff->FramebufferSize) return 0;
