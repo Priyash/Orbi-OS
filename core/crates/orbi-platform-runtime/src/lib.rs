@@ -285,10 +285,14 @@ impl KernelHandoff {
             return Err(RuntimeError::IntegrityFailure);
         }
 
-        let map_end = self.memory_map_address.checked_add(self.memory_map_bytes)
+        let map_end = self
+            .memory_map_address
+            .checked_add(self.memory_map_bytes)
             .filter(|end| *end > self.memory_map_address && *end - 1 <= MAX_X86_64_PHYSICAL_ADDRESS)
             .ok_or(RuntimeError::InvalidInput)?;
-        let stack_end = self.stack_base.checked_add(self.stack_bytes)
+        let stack_end = self
+            .stack_base
+            .checked_add(self.stack_bytes)
             .filter(|end| *end > self.stack_base && *end - 1 <= MAX_X86_64_PHYSICAL_ADDRESS)
             .ok_or(RuntimeError::InvalidInput)?;
         let framebuffer_end = match (self.framebuffer_base, self.framebuffer_size) {
@@ -330,13 +334,7 @@ impl KernelHandoff {
             {
                 kernel_is_loader_owned = true;
             }
-            if (self.memory_map_address < kernel_end && self.kernel_base < map_end)
-            || (self.stack_base < kernel_end && self.kernel_base < stack_end)
-            || (self.memory_map_address < stack_end && self.stack_base < map_end)
-        {
-            return Err(RuntimeError::IntegrityFailure);
-        }
-        if let Some(framebuffer_end) = framebuffer_end {
+            if let Some(framebuffer_end) = framebuffer_end {
                 if region.base <= self.framebuffer_base
                     && framebuffer_end <= end
                     && matches!(region.kind, MemoryKind::Mmio | MemoryKind::Reserved)
@@ -346,7 +344,17 @@ impl KernelHandoff {
             }
             previous_end = end;
         }
-        if !kernel_is_loader_owned || !map_is_loader_owned || !stack_is_loader_owned || !framebuffer_is_reserved {
+        if !kernel_is_loader_owned
+            || !map_is_loader_owned
+            || !stack_is_loader_owned
+            || !framebuffer_is_reserved
+        {
+            return Err(RuntimeError::IntegrityFailure);
+        }
+        if (self.memory_map_address < kernel_end && self.kernel_base < map_end)
+            || (self.stack_base < kernel_end && self.kernel_base < stack_end)
+            || (self.memory_map_address < stack_end && self.stack_base < map_end)
+        {
             return Err(RuntimeError::IntegrityFailure);
         }
         if let Some(framebuffer_end) = framebuffer_end {
