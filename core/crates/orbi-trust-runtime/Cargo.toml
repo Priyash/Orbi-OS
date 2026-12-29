@@ -10,5 +10,8 @@ getrandom = "0.2"
 rusqlite = { version = "0.31", features = ["bundled"] }
 orbi-capability = { path = "../orbi-capability" }
 
+[dev-dependencies]
+orbi-types = { path = "../orbi-types" }
+
 [lints]
 workspace = true
