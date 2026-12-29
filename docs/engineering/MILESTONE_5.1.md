@@ -2,7 +2,7 @@
 
 **Development boot path: verified. Production trusted boot: blocked by explicit security gates.**
 
-Verified CI run: [Orbi OS CI #344](https://github.com/Priyash/Orbi-OS/actions/runs/52590949445), branch `milestone/5.1-native-uefi-kernel-loader`, revision `57609b8db47fd5fa3137c09d1af44a386eb9856e`. Both jobs passed, including Rust formatting/tests/Clippy, host trust-store and firmware-policy tests, UEFI cross-compilation/linking, and QEMU/OVMF valid boot plus digest- and Ed25519-tamper rejection.
+Verified CI run: [Orbi OS CI #345](https://github.com/Priyash/Orbi-OS/actions/runs/52592298945), branch `milestone/5.1-native-uefi-kernel-loader`, revision `9aecf562122a0518f841dcc97167ac26a771ea9e`. Both jobs passed, including Rust formatting/tests/Clippy, strict trust-store attribute/mode policy tests, UEFI cross-compilation/linking, and QEMU/OVMF valid boot plus digest- and Ed25519-tamper rejection.
 
 ## Delivered
 
@@ -29,10 +29,10 @@ Verified CI run: [Orbi OS CI #344](https://github.com/Priyash/Orbi-OS/actions/ru
 
 ## Remaining production P0 gates
 
-1. Integrate an audited Ed25519 implementation and hardware-rooted trust anchor/key resolver into the active UEFI path.
-2. Implement key rotation and revocation semantics with signed trust metadata.
-3. Integrate persistent hardware-backed anti-rollback state, including power-loss and failed-boot recovery behavior.
-4. Add production-path negative boot tests for bad signature, digest mismatch, revoked key, rollback, malformed manifest and resource exhaustion; each must prove the kernel marker is never reached.
+1. Complete independent cryptographic review/assurance of the pinned Ed25519 verifier integration; do not treat dependency pinning as a formal audit.
+2. Build provisioning and rotation tooling for the authenticated `OrbiTrustKeys` variable, then qualify it with Secure Boot firmware and enrolled platform keys.
+3. Integrate a persistent TPM NV monotonic rollback counter, including provisioning, power-loss and failed-boot recovery semantics.
+4. Add production-path negative boot tests for unknown/bad key, digest mismatch, revoked key, rollback, malformed manifest and resource exhaustion; each must prove the kernel marker is never reached.
 5. Add reproducible production signing, artifact provenance and SBOM verification.
 6. Qualify the loader on named physical x86_64 UEFI hardware.
 

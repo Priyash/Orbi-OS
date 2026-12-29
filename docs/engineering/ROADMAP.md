@@ -110,7 +110,7 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 - [ ] Prove production unknown/bad-key, revoked-key and rollback paths never reach kernel entry on Secure Boot + TPM test firmware.
 - [ ] Complete reproducible production signing/provenance and physical x86_64 UEFI qualification.
 
-**Development boot path and trust-store host policy verified:** [CI run #344](https://github.com/Priyash/Orbi-OS/actions/runs/52590949445). The development image is signed with a fixed public test-vector key and the loader verifies it. Production source now requires the firmware-authenticated `OrbiTrustKeys` variable, but the Secure Boot variable path has not been positively qualified on hardware. TPM-backed anti-rollback remains an explicit P0 gate.
+**Development boot path and trust-store host policy verified:** [CI run #345](https://github.com/Priyash/Orbi-OS/actions/runs/52592298945). The development image is signed with a fixed public test-vector key and the loader verifies it. Production source now requires the firmware-authenticated `OrbiTrustKeys` variable, but the Secure Boot variable path has not been positively qualified on hardware. TPM-backed anti-rollback remains an explicit P0 gate.
 
 See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`.
 
