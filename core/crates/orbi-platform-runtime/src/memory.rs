@@ -553,6 +553,10 @@ mod tests {
             framebuffer_size: 0x1000,
             acpi_rsdp: 0,
             memory_region_count: 3,
+            memory_map_address: 0x1100,
+            memory_map_bytes: 144,
+            stack_base: 0x3000,
+            stack_bytes: 0x1000,
         };
         let mut allocator = PageAllocator::<8>::from_kernel_handoff(&regions, &handoff).unwrap();
         assert_eq!(allocator.free_pages(), 6);
@@ -584,6 +588,10 @@ mod tests {
             framebuffer_size: 0,
             acpi_rsdp: 0,
             memory_region_count: 1,
+            memory_map_address: 0x4000,
+            memory_map_bytes: 48,
+            stack_base: 0x5000,
+            stack_bytes: 0x1000,
         };
         handoff.memory_map_key = 0;
         assert_eq!(
