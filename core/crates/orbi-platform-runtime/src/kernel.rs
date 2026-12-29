@@ -27,6 +27,7 @@ pub fn validate_cpu_features(features: CpuFeatures) -> Result<(), RuntimeError> 
 pub enum KernelPhase {
     Reset,
     HandoffValidated,
+    FirmwareServicesExited,
     MemoryReady,
     PagingReady,
     SegmentsReady,
@@ -149,6 +150,7 @@ mod tests {
         );
         for phase in [
             KernelPhase::HandoffValidated,
+            KernelPhase::FirmwareServicesExited,
             KernelPhase::MemoryReady,
             KernelPhase::PagingReady,
             KernelPhase::SegmentsReady,
@@ -161,7 +163,7 @@ mod tests {
             boot.advance(phase).unwrap();
         }
         assert_eq!(boot.snapshot().phase, KernelPhase::Running);
-        assert_eq!(boot.snapshot().generation, 9);
+        assert_eq!(boot.snapshot().generation, 10);
     }
 
     #[test]
