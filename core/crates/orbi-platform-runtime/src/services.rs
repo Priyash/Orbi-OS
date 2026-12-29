@@ -137,15 +137,34 @@ impl<const N: usize> NotificationCenter<N> {
         Ok(())
     }
 
+    /// Returns notifications in priority-descending, oldest-first order.
+    /// Ranking is computed over the fixed-capacity store without allocating.
     pub fn get_for_owner(&self, owner: u64, slot: usize) -> Option<&Notification> {
         if owner == 0 {
             return None;
         }
-        self.items
-            .iter()
-            .flatten()
-            .filter(|item| item.owner == owner)
-            .nth(slot)
+        for candidate in self.items.iter().flatten() {
+            if candidate.owner != owner {
+                continue;
+            }
+            let rank = self
+                .items
+                .iter()
+                .flatten()
+                .filter(|other| {
+                    other.owner == owner
+                        && (other.priority > candidate.priority
+                            || (other.priority == candidate.priority
+                                && (other.created_at_ns < candidate.created_at_ns
+                                    || (other.created_at_ns == candidate.created_at_ns
+                                        && other.id < candidate.id))))
+                })
+                .count();
+            if rank == slot {
+                return Some(candidate);
+            }
+        }
+        None
     }
 
     pub fn dismiss(&mut self, owner: u64, notification_id: u64) -> bool {
@@ -755,8 +774,8 @@ mod tests {
         center
             .publish(Notification::new(3, 7, NotificationPriority::Normal, 4, "C", "").unwrap())
             .unwrap();
-        assert!(center.get_for_owner(7, 0).is_some());
-        assert!(center.get_for_owner(7, 1).is_some());
+        assert_eq!(center.get_for_owner(7, 0).unwrap().id, 2);
+        assert_eq!(center.get_for_owner(7, 1).unwrap().id, 3);
         assert_eq!(
             center.publish(
                 Notification::new(4, 8, NotificationPriority::Normal, 5, "D", "").unwrap()
