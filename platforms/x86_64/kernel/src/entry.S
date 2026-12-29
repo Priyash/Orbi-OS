@@ -16,6 +16,8 @@ _start:
     jz .Lhalt
     cmpq $120, %rsi
     jb .Lhalt
+    testq $7, %rdi
+    jne .Lhalt
     /* "ORBIHOF1" as a little-endian u64. */
     movabsq $0x31464f484942524f, %rax
     cmpq %rax, 0(%rdi)
@@ -26,6 +28,46 @@ _start:
     jne .Lhalt
     cmpl $0x8664, 12(%rdi)
     jne .Lhalt
+    cmpq $0, 16(%rdi)
+    je .Lhalt
+    cmpl $1, 24(%rdi)
+    jne .Lhalt
+    cmpl $40, 28(%rdi)
+    jb .Lhalt
+    cmpq $0, 32(%rdi)
+    je .Lhalt
+    cmpq $0, 40(%rdi)
+    je .Lhalt
+    movq 40(%rdi), %rax
+    cmpq $0x20000000, %rax
+    ja .Lhalt
+    movq 32(%rdi), %rax
+    movq 40(%rdi), %rcx
+    addq %rcx, %rax
+    jc .Lhalt
+    movq 48(%rdi), %rcx
+    cmpq 32(%rdi), %rcx
+    jb .Lhalt
+    cmpq %rax, %rcx
+    jae .Lhalt
+    cmpl $1, 112(%rdi)
+    jb .Lhalt
+    cmpl $256, 112(%rdi)
+    ja .Lhalt
+    /* Framebuffer base and size must either both be zero or both be set. */
+    movq 88(%rdi), %rax
+    movq 96(%rdi), %rcx
+    testq %rax, %rax
+    jz .Lno_framebuffer
+    testq %rcx, %rcx
+    jz .Lhalt
+    addq %rcx, %rax
+    jc .Lhalt
+    jmp .Lframebuffer_checked
+.Lno_framebuffer:
+    testq %rcx, %rcx
+    jnz .Lhalt
+.Lframebuffer_checked:
     testq $15, %rsp
     jne .Lhalt
 
