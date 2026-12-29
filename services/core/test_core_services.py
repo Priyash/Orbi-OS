@@ -44,4 +44,21 @@ class CoreServiceTests(unittest.TestCase):
   f=ScopedFileService(); f.write('u','docs/a.txt',b'hello',True); self.assertEqual(f.read('u','docs/a.txt',True),b'hello')
   with self.assertRaises(ServiceError): f.write('u','../escape',b'x',True)
   with self.assertRaises(ServiceError): f.read('u','docs/a.txt',False)
+
+ def test_privacy_authority_rejects_invalid_clock_and_one_shot_types(self):
+  p=PrivacyCenter()
+  with self.assertRaises(ServiceError):
+   p.grant(PermissionGrant('app','camera','capture',20,1),now=10)
+  with self.assertRaises(ServiceError):
+   p.grant(PermissionGrant('app','camera','capture',20),now=float('nan'))
+  p.grant(PermissionGrant('app','camera','capture',20),now=10)
+  self.assertFalse(p.authorize('app','camera','capture',now=float('nan')))
+  with self.assertRaises(ServiceError):
+   p.audit(now=float('inf'))
+
+ def test_power_manager_rejects_invalid_thermal_threshold(self):
+  for threshold in (float('nan'), float('inf'), -21, 151, True):
+   with self.assertRaises(ServiceError):
+    PowerManager(threshold)
+
 if __name__=='__main__': unittest.main()
