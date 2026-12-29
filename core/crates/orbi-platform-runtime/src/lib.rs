@@ -3,6 +3,11 @@
 //! Platform-neutral contracts for the Orbi native runtime.
 //! Platform implementations provide boot, process, storage and IPC adapters.
 
+pub mod boot_security;
+pub mod interrupts;
+pub mod memory;
+pub mod paging;
+
 pub const ABI_VERSION: u16 = 1;
 pub const MAX_SERVICE_NAME: usize = 48;
 pub const MAX_IPC_FRAME: usize = 64 * 1024;
