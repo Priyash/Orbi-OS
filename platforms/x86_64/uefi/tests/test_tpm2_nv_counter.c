@@ -71,7 +71,8 @@ int main(void){
     for(size_t i=0;i<32;i++)auth[i]=t.auth[i]=(uint8_t)(i+1);
     t.counter=0x0102030405060708ULL;
     if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,t.counter,&result)||result!=t.counter)return 13;
-    if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,t.counter+1,&result)||result!=t.counter+1)return 14;
+    uint64_t next_target=t.counter+1;
+    if(!orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,next_target,&result)||result!=next_target)return 14;
     t.fail=1;if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 11;
     puts("TPM2 NV counter command and rollback-policy tests: PASS");return 0;
 }
