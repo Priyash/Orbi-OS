@@ -4,37 +4,42 @@ on:
   push:
     branches: [main]
     paths:
-      - '**/*.rs'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'core/Cargo.lock'
-      - 'core/rust-toolchain.toml'
-      - 'core/platform/linux-sandbox/**'
-      - 'core/scripts/**'
-      - 'platform/linux-sandbox/**'
-      - 'scripts/**'
-      - '.github/workflows/rust.yml'
+      - 'core/**'
+      - 'fabric/**'
+      - 'platforms/**'
+      - 'services/**'
+      - 'apps/**'
+      - 'runtimes/**'
+      - 'sdk/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'schemas/**'
+      - 'docs/**'
+      - 'infra/**'
+      - '.github/workflows/**'
   pull_request:
     paths:
-      - '**/*.rs'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'core/Cargo.lock'
-      - 'core/rust-toolchain.toml'
-      - 'core/platform/linux-sandbox/**'
-      - 'core/scripts/**'
-      - 'platform/linux-sandbox/**'
-      - 'scripts/**'
-      - '.github/workflows/rust.yml'
+      - 'core/**'
+      - 'fabric/**'
+      - 'platforms/**'
+      - 'services/**'
+      - 'apps/**'
+      - 'runtimes/**'
+      - 'sdk/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'schemas/**'
+      - 'docs/**'
+      - 'infra/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  rust:
+  core-rust:
+    name: Trusted core — Rust
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -52,7 +57,25 @@ jobs:
         run: cargo test --workspace --locked
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Sandbox tests
-        run: python3 -m unittest discover -s platform/linux-sandbox -p 'test_*.py' -v
-      - name: Structural validation
-        run: python3 scripts/validate_project.py
+
+  platform-service-validation:
+    name: Platforms, Fabric and services
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev
+      - name: Run consolidated host validation
+        working-directory: core
+        run: bash scripts/validate_milestones_4_8_4_9.sh
+      - name: Validate Intent Horizon source and manifests
+        working-directory: apps/intent-horizon
+        run: |
+          node --check App.js
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); JSON.parse(require('fs').readFileSync('app.json','utf8'))"
