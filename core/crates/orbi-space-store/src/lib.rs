@@ -764,7 +764,7 @@ fn read_full_space(
     owner_id: &str,
     space_id: &str,
 ) -> Result<Option<SpaceSnapshot>, SpaceStoreError> {
-    let row: Option<(String,String,String,String,String,String,String,String,i64,i64,i64)> = tx.query_row(
+    let row: Option<SpaceDbRow> = tx.query_row(
         "SELECT space_id,owner_id,intent_id,idempotency_key,title,objective,data_class,state,revision,created_at,updated_at
          FROM spaces WHERE owner_id=?1 AND space_id=?2",
         params![owner_id,space_id],
