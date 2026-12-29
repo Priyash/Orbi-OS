@@ -16,7 +16,8 @@ pub struct CpuFeatures {
 }
 
 pub fn validate_cpu_features(features: CpuFeatures) -> Result<(), RuntimeError> {
-    if features.long_mode && features.nx && features.sse2 && features.syscall && features.local_apic {
+    if features.long_mode && features.nx && features.sse2 && features.syscall && features.local_apic
+    {
         Ok(())
     } else {
         Err(RuntimeError::AdapterUnavailable)
