@@ -47,6 +47,16 @@ class KernelImageFormatTests(unittest.TestCase):
         with self.assertRaises(KernelImageError):
             parse_kernel_image(fixture(dynamic=True))
 
+    def test_rejects_relocation_section(self):
+        blob = bytearray(fixture())
+        shoff = len(blob)
+        struct.pack_into('<Q', blob, 40, shoff)
+        struct.pack_into('<H', blob, 58, 64)
+        struct.pack_into('<H', blob, 60, 1)
+        blob.extend(struct.pack('<IIQQQQIIQQ', 0, 4, 0, 0, 0, 0, 0, 0, 0, 0))
+        with self.assertRaises(KernelImageError):
+            parse_kernel_image(blob)
+
     def test_rejects_non_identity_load_address(self):
         blob = bytearray(fixture())
         struct.pack_into('<Q', blob, EH.size + 16, 0x200000)
