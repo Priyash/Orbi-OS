@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Create a 1.44 MiB FAT12 UEFI image with a development kernel manifest."""
-import hashlib, math, pathlib, struct, sys
+import hashlib, math, pathlib, struct, subprocess, sys
 SECTOR=512; TOTAL=2880; RESERVED=1; FATS=2; FAT_SECTORS=9; ROOT_ENTRIES=224; ROOT_SECTORS=14
 DATA_START=RESERVED+FATS*FAT_SECTORS+ROOT_SECTORS
 MANIFEST_BYTES=168
@@ -37,7 +37,18 @@ def make_dev_manifest(kernel):
     struct.pack_into('<HHIQQQ',record,8,1,MANIFEST_BYTES,0x8664,len(kernel),entry_point-base,0)
     record[40:72]=DEV_KEY_ID
     record[72:104]=hashlib.sha256(kernel).digest()
-    record[104:168]=bytes([0xA5])*64  # Deliberately unauthenticated development placeholder.
+    canonical = (b"ORBI-KERNEL-V1\\0\\0" +
+                 struct.pack('<HIQQQ', 1, 0x8664, len(kernel), entry_point-base, 0) +
+                 DEV_KEY_ID + hashlib.sha256(kernel).digest())
+    repo_root = pathlib.Path(__file__).resolve().parents[4]
+    signed = subprocess.run(
+        ["cargo", "run", "--quiet", "--manifest-path", str(repo_root / "core/Cargo.toml"),
+         "-p", "orbi-dev-manifest-signer", "--", canonical.hex()],
+        cwd=repo_root, check=True, capture_output=True, text=True)
+    signature = bytes.fromhex(signed.stdout.strip())
+    if len(signature) != 64:
+        raise SystemExit('development signer returned an invalid signature length')
+    record[104:168] = signature
     return bytes(record)
 def main(src,dst,kernel_path=None):
     payload=pathlib.Path(src).read_bytes()

@@ -7,6 +7,7 @@
 #include "kernel_image.h"
 #include "kernel_manifest.h"
 #include "sha256.h"
+#include "orbi_ed25519.h"
 
 typedef uint64_t EFI_STATUS, UINTN, EFI_PHYSICAL_ADDRESS;
 typedef void *EFI_HANDLE;
@@ -137,6 +138,18 @@ static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **b
 static EFI_STATUS read_manifest(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
  return read_file(bs,image,manifest_name,bytes,length,ORBI_KERNEL_MANIFEST_BYTES);
 }
+#if ORBI_DEV_UNSIGNED_BOOT
+static int verify_development_signature(const ORBI_KERNEL_MANIFEST *manifest){
+ static const uint8_t dev_key_id[32]={79,82,66,73,45,68,69,86,45,77,65,78,73,70,69,83,84,45,75,69,89,45,73,68,45,48,48,48,48,48,48,48};
+ static const uint8_t dev_public_key[32]={215,90,152,1,130,177,10,183,213,75,254,211,201,100,7,58,14,225,114,243,218,166,35,37,175,2,26,104,247,7,81,26};
+ ORBI_ED25519_PUBLIC_KEY key; ORBI_ED25519_MESSAGE message; ORBI_ED25519_SIGNATURE signature;
+ for(size_t i=0;i<32;i++)if(manifest->key_id[i]!=dev_key_id[i])return 0;
+ if(!orbi_kernel_manifest_canonical_message(manifest,message.bytes))return 0;
+ for(size_t i=0;i<32;i++)key.bytes[i]=dev_public_key[i];
+ for(size_t i=0;i<64;i++)signature.bytes[i]=manifest->signature[i];
+ return orbi_ed25519_verify(key,message,signature)==1;
+}
+#endif
 static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,const uint8_t *kernel,UINTN kernel_size,const ORBI_ELF64_INFO *elf){
  ORBI_KERNEL_MANIFEST m;uint8_t digest[32];uint64_t entry_offset;
  if(!orbi_kernel_manifest_parse(manifest_bytes,(size_t)manifest_size,&m))return 0;
@@ -145,6 +158,11 @@ static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,c
  if(m.entry_offset!=entry_offset)return 0;
  orbi_sha256(kernel,(size_t)kernel_size,digest);
  for(size_t i=0;i<sizeof(digest);i++)if(digest[i]!=m.image_sha256[i])return 0;
+#if ORBI_DEV_UNSIGNED_BOOT
+ if(!verify_development_signature(&m))return 0;
+#else
+ return 0;
+#endif
  return 1;
 }
 static EFI_STATUS load_segments(EFI_BOOT_SERVICES *bs,const uint8_t *blob,UINTN size,ORBI_ELF64_INFO *parsed){

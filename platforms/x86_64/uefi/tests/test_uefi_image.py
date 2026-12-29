@@ -67,7 +67,9 @@ class UefiImageTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<HHI", manifest, 8), (1, 168, 0x8664))
         self.assertEqual(struct.unpack_from("<Q", manifest, 16)[0], len(self.kernel))
         self.assertEqual(manifest[72:104], hashlib.sha256(self.kernel).digest())
-        self.assertEqual(manifest[104:168], bytes([0xA5]) * 64)
+        self.assertEqual(len(manifest[104:168]), 64)
+        self.assertNotEqual(manifest[104:168], bytes(64))
+        self.assertNotEqual(manifest[104:168], bytes([0xA5]) * 64)
 
     def test_boot_efi_payload_matches_compiled_application(self):
         data = 33 * 512

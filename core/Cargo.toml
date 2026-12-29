@@ -22,6 +22,7 @@ members = [
   "crates/orbi-supervisor",
   "crates/orbi-agent-runtime",
   "crates/orbi-platform-runtime",
+  "crates/orbi-dev-manifest-signer",
   "../platforms/x86_64/uefi/crypto",
 ]
 

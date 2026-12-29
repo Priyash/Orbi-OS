@@ -67,4 +67,19 @@ if grep -Fq "ORBI_NATIVE_KERNEL_ENTRY_V1" "$tmp/serial-negative.log"; then
   echo "Corrupt manifest reached native kernel entry" >&2
   exit 1
 fi
-echo "QEMU/OVMF valid manifest boot and corrupted-digest rejection: PASS"
+python3 - "$IMAGE" "$tmp/corrupt-signature.img" <<'PY'
+import pathlib, struct, sys
+image = bytearray(pathlib.Path(sys.argv[1]).read_bytes())
+entry = 19 * 512 + 64
+cluster = struct.unpack_from("<H", image, entry + 26)[0]
+image[33 * 512 + (cluster - 2) * 512 + 104] ^= 0x01
+pathlib.Path(sys.argv[2]).write_bytes(image)
+PY
+run_qemu "$tmp/corrupt-signature.img" "$tmp/serial-bad-signature.log" "$tmp/OVMF-bad-signature.fd"
+if ! grep -Fq "ORBI_UEFI_LOADER_ENTRY_V1" "$tmp/serial-bad-signature.log" ||
+   grep -Fq "ORBI_NATIVE_KERNEL_ENTRY_V1" "$tmp/serial-bad-signature.log"; then
+  cat "$tmp/serial-bad-signature.log" >&2
+  echo "Invalid Ed25519 signature was not rejected before native kernel entry" >&2
+  exit 1
+fi
+echo "QEMU/OVMF valid manifest boot, digest rejection and Ed25519 rejection: PASS"
