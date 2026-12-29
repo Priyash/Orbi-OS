@@ -897,6 +897,36 @@ mod tests {
     }
 
     #[test]
+    fn kernel_handoff_rejects_unbounded_map_and_stack_metadata() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.memory_map_address = 0;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+
+        let (mut handoff, regions) = valid_handoff();
+        handoff.memory_map_bytes = 95;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+
+        let (mut handoff, regions) = valid_handoff();
+        handoff.descriptor_size = 41;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+
+        let (mut handoff, regions) = valid_handoff();
+        handoff.stack_base = 0x50_0000;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_map_or_stack_aliasing_kernel_memory() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.memory_map_address = 0x21_0000;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+
+        let (mut handoff, regions) = valid_handoff();
+        handoff.stack_base = 0x21_0000;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+    }
+
+    #[test]
     fn kernel_handoff_rejects_overlapping_and_unsorted_regions() {
         let (handoff, mut regions) = valid_handoff();
         regions[1].base = 0x30_0000;
