@@ -100,4 +100,47 @@ class CoreServiceTests(unittest.TestCase):
   with self.assertRaises(ServiceError):
    power.budget('foreground')
 
+ def test_privacy_audit_records_grants_denials_and_revocations_with_hash_chain(self):
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','camera','video call',100,False),now=10)
+  self.assertFalse(p.authorize('app','camera','photo capture',now=11))
+  self.assertTrue(p.authorize('app','camera','video call',now=12))
+  self.assertTrue(p.revoke('app','camera'))
+  events=p.audit_events(subject='app')
+  self.assertEqual([e.action for e in events],['grant','deny_purpose','allow','revoke'])
+  self.assertTrue(p.verify_audit_chain())
+  self.assertEqual(len(events[0].purpose_sha256),64)
+  self.assertNotEqual(events[0].purpose_sha256,'video call')
+
+ def test_privacy_audit_is_bounded_and_exposes_checkpoint(self):
+  p=PrivacyCenter(max_audit_events=2)
+  p.grant(PermissionGrant('app','camera','capture',100),now=1)
+  p.authorize('app','camera','capture',now=2)
+  p.revoke('app','camera')
+  events=p.audit_events()
+  self.assertEqual(len(events),2)
+  sequence, anchor=p.audit_checkpoint()
+  self.assertEqual(sequence,1)
+  self.assertEqual(anchor,events[0].previous_hash)
+  self.assertTrue(p.verify_audit_chain())
+
+ def test_privacy_audit_chain_detects_tampering_and_rejects_bad_queries(self):
+  from dataclasses import replace
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','microphone','meeting',100),now=1)
+  events=p.audit_events()
+  altered=(replace(events[0], action='unlogged_access'),)
+  self.assertFalse(p.verify_audit_chain(altered))
+  with self.assertRaises(ServiceError):
+   p.audit_events(subject=[],after_sequence=0)
+  with self.assertRaises(ServiceError):
+   p.audit_events(after_sequence=True)
+
+ def test_privacy_audit_logs_expiration_without_retaining_expired_grant(self):
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','location','navigation',5),now=1)
+  self.assertEqual(p.audit(now=6),())
+  self.assertEqual(p.audit_events()[-1].action,'expire')
+  self.assertTrue(p.verify_audit_chain())
+
 if __name__=='__main__': unittest.main()
