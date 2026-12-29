@@ -20,5 +20,6 @@ The service catalog and lifecycle registry are contracts, not complete device da
 - Privacy grant use now requires the exact purpose string originally granted; mismatched purposes fail closed without consuming a valid grant.
 - Device discovery admission/quarantine is exposed as a sensitive system-service operation requiring explicit operation grants.
 - Privacy grants reject malformed clock values and non-boolean one-shot flags; invalid authorization clock values fail closed, and invalid audit times are rejected.
-- Notification quiet mode is owner-scoped, authorization-gated, and does not suppress critical-priority interruption eligibility.
+- Notification quiet mode is owner-scoped, authorization-gated, and does not suppress critical-priority interruption eligibility. Notification retention and quiet-mode owner state also have independent global capacity bounds.
 - Service registry exposes owner-scoped lookup and lifecycle transition methods; an empty registry cannot report boot readiness.
+- Physical page allocation now records allocated ranges and rejects release of pages that were never allocated, are reserved, or lie outside usable memory. Multi-page allocations can be safely returned page-by-page.
