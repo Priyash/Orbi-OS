@@ -1,12 +1,13 @@
 /* Hardened UEFI ELF loader. Unsigned loading is compiled only for QEMU CI.
- * Production builds fail closed until a signature verifier and monotonic
- * hardware-backed rollback store are integrated.
+ * Production boot remains disabled until Secure Boot + TPM provisioning and
+ * hardware qualification are complete; the qualified path is compile-tested.
  */
 #include <stdint.h>
 #include <stddef.h>
 #include "kernel_image.h"
 #include "kernel_manifest.h"
 #include "kernel_trust_store.h"
+#include "tpm2_nv_counter.h"
 #include "sha256.h"
 #include "orbi_ed25519.h"
 
@@ -50,7 +51,8 @@ typedef struct {
  void *LoadImage,*StartImage,*Exit,*UnloadImage;
  EFI_STATUS (*ExitBootServices)(EFI_HANDLE,UINTN);
  void *GetNextMonotonicCount,*Stall,*SetWatchdogTimer,*ConnectController,*DisconnectController;
- void *OpenProtocol,*CloseProtocol,*OpenProtocolInformation,*ProtocolsPerHandle,*LocateHandleBuffer,*LocateProtocol;
+ void *OpenProtocol,*CloseProtocol,*OpenProtocolInformation,*ProtocolsPerHandle,*LocateHandleBuffer;
+ EFI_STATUS (*LocateProtocol)(EFI_GUID *,void *,void **);
  void *InstallMultipleProtocolInterfaces,*UninstallMultipleProtocolInterfaces,*CalculateCrc32,*CopyMem,*SetMem,*CreateEventEx;
 } EFI_BOOT_SERVICES;
 typedef struct {
@@ -58,6 +60,11 @@ typedef struct {
  void *GetTime,*SetTime,*GetWakeupTime,*SetWakeupTime,*SetVirtualAddressMap,*ConvertPointer;
  EFI_STATUS (*GetVariable)(CHAR16 *,EFI_GUID *,uint32_t *,UINTN *,void *);
 } EFI_RUNTIME_SERVICES;
+typedef struct EFI_TCG2_PROTOCOL EFI_TCG2_PROTOCOL;
+struct EFI_TCG2_PROTOCOL {
+ void *GetCapability,*GetEventLog,*HashLogExtendEvent;
+ EFI_STATUS (*SubmitCommand)(EFI_TCG2_PROTOCOL *,uint32_t,uint8_t *,uint32_t,uint8_t *);
+};
 typedef struct {
  EFI_TABLE_HEADER Hdr; CHAR16 *FirmwareVendor; uint32_t FirmwareRevision;
  EFI_HANDLE ConsoleInHandle; void *ConIn; EFI_HANDLE ConsoleOutHandle; EFI_TEXT_OUT *ConOut;
@@ -95,6 +102,9 @@ typedef char ORBI_HANDOFF_STACK_OFFSET_ASSERT[(__builtin_offsetof(ORBI_HANDOFF,s
 #ifndef ORBI_DEV_UNSIGNED_BOOT
 #define ORBI_DEV_UNSIGNED_BOOT 0
 #endif
+#ifndef ORBI_PRODUCTION_BOOT_QUALIFIED
+#define ORBI_PRODUCTION_BOOT_QUALIFIED 0
+#endif
 
 static EFI_GUID loaded_image_guid={0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID simple_fs_guid={0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
@@ -106,6 +116,10 @@ static CHAR16 secure_boot_name[]={'S','e','c','u','r','e','B','o','o','t',0};
 static CHAR16 setup_mode_name[]={'S','e','t','u','p','M','o','d','e',0};
 static CHAR16 audit_mode_name[]={'A','u','d','i','t','M','o','d','e',0};
 static CHAR16 trust_store_name[]={'O','r','b','i','T','r','u','s','t','K','e','y','s',0};
+#if ORBI_PRODUCTION_BOOT_QUALIFIED
+static EFI_GUID tcg2_protocol_guid={0x607f766c,0x7455,0x42be,{0x93,0x0b,0xe4,0xd7,0x6d,0xb2,0x72,0x0f}};
+static CHAR16 tpm_counter_config_name[]={'O','r','b','i','T','p','m','C','o','u','n','t','e','r','A','u','t','h',0};
+#endif
 #endif
 static CHAR16 kernel_name[]={'K','E','R','N','E','L','.','E','L','F',0};
 static CHAR16 manifest_name[]={'K','E','R','N','E','L','.','M','A','N',0};
@@ -151,6 +165,50 @@ static int load_authenticated_trust_store(EFI_SYSTEM_TABLE *system,EFI_BOOT_SERV
   bs->FreePool(bytes);return 0;
  }
  bs->FreePool(bytes);return 1;
+}
+#endif
+#if !ORBI_DEV_UNSIGNED_BOOT && ORBI_PRODUCTION_BOOT_QUALIFIED
+typedef struct { EFI_TCG2_PROTOCOL *protocol; } ORBI_TCG2_CONTEXT;
+static void secure_zero(void *buffer,size_t bytes){volatile uint8_t *p=(volatile uint8_t *)buffer;while(bytes--)*p++=0;}
+static uint32_t tpm_response_u32(const uint8_t *p){
+ return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
+}
+static int load_tpm_counter_config(EFI_SYSTEM_TABLE *system,uint64_t *baseline,uint8_t auth[ORBI_TPM2_NV_AUTH_BYTES]){
+ EFI_RUNTIME_SERVICES *runtime;uint32_t attributes=0;UINTN size=ORBI_TPM_COUNTER_CONFIG_BYTES;
+ uint8_t bytes[ORBI_TPM_COUNTER_CONFIG_BYTES]={0};
+ if(!system||!system->RuntimeServices||!baseline||!auth)return 0;
+ runtime=(EFI_RUNTIME_SERVICES *)system->RuntimeServices;if(!runtime->GetVariable)return 0;
+ EFI_STATUS st=runtime->GetVariable(tpm_counter_config_name,&orbi_trust_variable_guid,&attributes,&size,bytes);
+ if(EFI_ERROR(st)||size!=ORBI_TPM_COUNTER_CONFIG_BYTES||
+    !orbi_tpm2_counter_config_attributes_valid(attributes)){secure_zero(bytes,sizeof(bytes));return 0;}
+ int valid=orbi_tpm2_counter_config_parse(bytes,(size_t)size,baseline,auth);
+ secure_zero(bytes,sizeof(bytes));return valid;
+}
+static int submit_tpm_command(void *context,const uint8_t *command,size_t command_bytes,
+                              uint8_t *response,size_t response_capacity,size_t *response_bytes){
+ ORBI_TCG2_CONTEXT *ctx=(ORBI_TCG2_CONTEXT *)context;EFI_STATUS st;size_t actual;
+ if(!ctx||!ctx->protocol||!ctx->protocol->SubmitCommand||!command||!response||
+    !response_bytes||command_bytes>UINT32_MAX||response_capacity>UINT32_MAX||response_capacity<10)return 0;
+ st=ctx->protocol->SubmitCommand(ctx->protocol,(uint32_t)command_bytes,(uint8_t *)command,
+                                 (uint32_t)response_capacity,response);
+ if(EFI_ERROR(st))return 0;
+ actual=(size_t)tpm_response_u32(response+2);
+ if(actual<10||actual>response_capacity)return 0;
+ *response_bytes=actual;return 1;
+}
+static int advance_rollback_counter(EFI_BOOT_SERVICES *bs,EFI_SYSTEM_TABLE *system,uint64_t release_index){
+ EFI_TCG2_PROTOCOL *protocol=0;uint8_t auth[ORBI_TPM2_NV_AUTH_BYTES]={0};
+ uint64_t baseline=0,target=0,verified=0;EFI_STATUS st;ORBI_TCG2_CONTEXT context;int valid;
+ if(!bs||!bs->LocateProtocol)return 0;
+ if(!load_tpm_counter_config(system,&baseline,auth)){secure_zero(auth,sizeof(auth));return 0;}
+ if(release_index>UINT64_MAX-baseline){secure_zero(auth,sizeof(auth));return 0;}
+ target=baseline+release_index;
+ st=bs->LocateProtocol(&tcg2_protocol_guid,0,(void **)&protocol);
+ if(EFI_ERROR(st)||!protocol||!protocol->SubmitCommand){secure_zero(auth,sizeof(auth));return 0;}
+ context.protocol=protocol;
+ valid=orbi_tpm2_nv_counter_advance(submit_tpm_command,&context,ORBI_TPM2_NV_INDEX,auth,target,&verified);
+ secure_zero(auth,sizeof(auth));
+ return valid&&verified==target;
 }
 #endif
 static EFI_STATUS read_file(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,CHAR16 *name,uint8_t **bytes,UINTN *length,UINTN maximum){
@@ -200,7 +258,7 @@ static int verify_platform_signature(const ORBI_KERNEL_MANIFEST *manifest,const 
  return orbi_ed25519_verify(key,message,signature)==1;
 }
 #endif
-static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,const uint8_t *kernel,UINTN kernel_size,const ORBI_ELF64_INFO *elf,const ORBI_TRUST_STORE *trust_store){
+static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,const uint8_t *kernel,UINTN kernel_size,const ORBI_ELF64_INFO *elf,const ORBI_TRUST_STORE *trust_store,uint64_t *rollback_index_out){
  ORBI_KERNEL_MANIFEST m;uint8_t digest[32];uint64_t entry_offset;
  if(!orbi_kernel_manifest_parse(manifest_bytes,(size_t)manifest_size,&m))return 0;
  if(m.image_size!=(uint64_t)kernel_size||elf->entry<elf->minimum_address)return 0;
@@ -214,6 +272,7 @@ static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,c
 #else
  if(!verify_platform_signature(&m,trust_store))return 0;
 #endif
+ if(rollback_index_out)*rollback_index_out=m.rollback_index;
  return 1;
 }
 static EFI_STATUS load_segments(EFI_BOOT_SERVICES *bs,const uint8_t *blob,UINTN size,ORBI_ELF64_INFO *parsed){
@@ -282,7 +341,7 @@ static int validate_loader_allocations(const uint8_t *blob,UINTN blob_size,ORBI_
  return 1;
 }
 EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
- EFI_BOOT_SERVICES *bs; uint8_t *blob=0,*manifest_bytes=0; UINTN blob_size=0,manifest_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st; const ORBI_TRUST_STORE *trust_ptr=0;
+ EFI_BOOT_SERVICES *bs; uint8_t *blob=0,*manifest_bytes=0; UINTN blob_size=0,manifest_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st; const ORBI_TRUST_STORE *trust_ptr=0; uint64_t rollback_index=0;
 #if !ORBI_DEV_UNSIGNED_BOOT
  ORBI_TRUST_STORE trust_store;
 #endif
@@ -298,14 +357,22 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  st=read_kernel(bs,image,&blob,&blob_size);if(EFI_ERROR(st))return st;
  st=read_manifest(bs,image,&manifest_bytes,&manifest_size);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
  if(!orbi_elf64_validate(blob,blob_size,&elf)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
- if(!validate_manifest(manifest_bytes,manifest_size,blob,blob_size,&elf,trust_ptr)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
+ if(!validate_manifest(manifest_bytes,manifest_size,blob,blob_size,&elf,trust_ptr,&rollback_index)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
  bs->FreePool(manifest_bytes);
 #if !ORBI_DEV_UNSIGNED_BOOT
- /* TPM-backed monotonic rollback storage is not yet integrated. Never transfer
-  * control to a production kernel until that final policy gate is present. */
+#if ORBI_PRODUCTION_BOOT_QUALIFIED
+ if(!advance_rollback_counter(bs,system,rollback_index)){
+  bs->FreePool(blob);
+  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
+  return EFI_SECURITY_VIOLATION;
+ }
+#else
+ /* Keep the production image fail-closed until Secure Boot + TPM hardware
+  * qualification and release provisioning are complete. */
  bs->FreePool(blob);
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
  return EFI_SECURITY_VIOLATION;
+#endif
 #endif
  st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
  st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
