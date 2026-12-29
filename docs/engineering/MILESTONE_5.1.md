@@ -2,7 +2,7 @@
 
 **Development boot path: verified. Production trusted boot: blocked by explicit security gates.**
 
-Verified CI run: [Orbi OS CI #298](https://github.com/Priyash/Orbi-OS/actions/runs/52580333763), branch `milestone/5.1-native-uefi-kernel-loader`, revision `b1b4d828231edb6106914b1f3c90bfe311ac822c`. Both CI jobs passed, including Rust formatting/tests/Clippy, consolidated host validation, kernel build, UEFI image tests, and QEMU/OVMF.
+Verified CI run: [Orbi OS CI #312](https://github.com/Priyash/Orbi-OS/actions/runs/52582725314), branch `milestone/5.1-native-uefi-kernel-loader`, revision `6f93ed9203cc78ee276bd89899622fcb1c47177c`. Both CI jobs passed, including Rust formatting/tests/Clippy, consolidated host validation, kernel build, UEFI image tests (including the new manifest parser), and QEMU/OVMF.
 
 ## Delivered
 
