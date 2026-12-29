@@ -28,3 +28,5 @@ The service catalog and lifecycle registry are contracts, not complete device da
 - The privacy reference now exposes a bounded hash-chained access ledger for grant, allow/deny, expiry and revoke events. Purpose text is represented by a digest in each event; the ledger supports owner-scoped queries, retention checkpoints and tamper detection within the retained window.
 - Privacy dashboard and permission manager availability is gated on the device's secure-storage capability. A declared feature string cannot override a negative secure-storage or background-execution capability flag, and unavailable services cannot be authorized.
 - The durable Rust capability authority remains the protected Trust-domain path for object-scoped grants, attenuation, budgets and revocation epochs. The Python privacy ledger is a host reference, not the persistent device permission store.
+
+- Multiple independent purpose-scoped grants for the same application/capability can coexist. Authorization selects the exact purpose, while revocation removes all grants for that subject/capability and is audited as one operation.

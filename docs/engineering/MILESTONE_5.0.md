@@ -45,3 +45,5 @@ The Python model is a reference contract and regression suite only. No native ke
 - Added two-phase anti-rollback semantics: verify and stage a candidate before handoff, then advance the accepted rollback floor only after healthy-boot confirmation. A failed boot must leave the previous accepted floor intact.
 - Added a bounded four-level x86_64 page-table builder for 4 KiB pages. It validates canonical virtual addresses and physical bounds, requires NX support, enforces W^X per mapping and across physical aliases, distinguishes user/supervisor pages, and supports checked translation and unmapping.
 - The physical page allocator can now be initialized from a validated handoff and automatically reserves every page touched by the kernel image before returning allocatable memory.
+
+- Added a fixed-size x86_64 IDT descriptor builder for all 256 vectors, including canonical handler and ring-0 GDT selector validation, explicit DPL/IST fields, required exception-vector coverage, dedicated IST stacks for double fault/NMI/machine check, and exact 10-byte IDTR operand encoding. It does not execute `lidt` or provide assembly exception stubs.
