@@ -324,10 +324,11 @@ if memory_allocator.is_file():
     for phrase in ("pub struct PageAllocator", "from_memory_map", "pub fn reserve",
                    "pub fn allocate_page", "pub fn release_page",
                    "only_aligned_usable_ram_enters_the_allocator",
-                   "reserve_splits_a_range_without_releasing_reserved_pages"):
+                   "reserve_splits_a_range_without_releasing_reserved_pages",
+                   "contiguous_allocation_returns_exact_page_run"):
         check(phrase in memory_text, f"physical page allocator invariant missing: {phrase}")
-    check(memory_text.count("#[test]") >= 4,
-          "physical page allocator requires at least four regression tests")
+    check(memory_text.count("#[test]") >= 5,
+          "physical page allocator requires at least five regression tests")
 check((ROOT.parent / "docs/engineering/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
 
 # Milestone 4.6/4.7 host-reference invariants.
