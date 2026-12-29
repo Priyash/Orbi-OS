@@ -22,6 +22,7 @@ members = [
   "crates/orbi-supervisor",
   "crates/orbi-agent-runtime",
   "crates/orbi-platform-runtime",
+  "../platforms/x86_64/uefi/crypto",
 ]
 
 [workspace.package]
