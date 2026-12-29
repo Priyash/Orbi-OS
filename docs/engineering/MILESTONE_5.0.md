@@ -40,3 +40,8 @@ The Python model is a reference contract and regression suite only. No native ke
 - Added regression tests for handoff ABI layout and source-level UEFI map/exit invariants.
 - The branch now runs CI on `milestone/**` pushes, without creating or updating a pull request.
 - This still does not authenticate a signed system manifest, load a kernel image, invoke `ExitBootServices` as part of a real boot, construct page tables, enter a native kernel, start a scheduler or demonstrate hardware boot.
+
+- Added a domain-separated signed-kernel manifest contract binding format version, architecture, image size, entry offset, rollback index, key identifier and image digest. The verifier is an injected platform cryptographic adapter; the test verifier is deliberately not a production signature scheme.
+- Added two-phase anti-rollback semantics: verify and stage a candidate before handoff, then advance the accepted rollback floor only after healthy-boot confirmation. A failed boot must leave the previous accepted floor intact.
+- Added a bounded four-level x86_64 page-table builder for 4 KiB pages. It validates canonical virtual addresses and physical bounds, requires NX support, enforces W^X per mapping and across physical aliases, distinguishes user/supervisor pages, and supports checked translation and unmapping.
+- The physical page allocator can now be initialized from a validated handoff and automatically reserves every page touched by the kernel image before returning allocatable memory.
