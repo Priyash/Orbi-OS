@@ -115,7 +115,10 @@ impl<const N: usize, const A: usize> PageAllocator<N, A> {
                     pages: range.pages - pages,
                 });
             }
-            self.allocated[self.allocated_len] = Some(PageRange { base: allocated, pages });
+            self.allocated[self.allocated_len] = Some(PageRange {
+                base: allocated,
+                pages,
+            });
             self.allocated_len += 1;
             return Ok(allocated);
         }
@@ -183,7 +186,9 @@ impl<const N: usize, const A: usize> PageAllocator<N, A> {
             .iter()
             .position(|entry| {
                 entry.is_some_and(|range| {
-                    range.end_exclusive().is_ok_and(|end| range.base <= base && page_end <= end)
+                    range
+                        .end_exclusive()
+                        .is_ok_and(|end| range.base <= base && page_end <= end)
                 })
             })
             .ok_or(RuntimeError::InvalidInput)?;
@@ -463,8 +468,14 @@ mod tests {
         }];
         let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
         allocator.reserve(0x3000, 1).unwrap();
-        assert_eq!(allocator.release_page(0x9000), Err(RuntimeError::InvalidInput));
-        assert_eq!(allocator.release_page(0x3000), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            allocator.release_page(0x9000),
+            Err(RuntimeError::InvalidInput)
+        );
+        assert_eq!(
+            allocator.release_page(0x3000),
+            Err(RuntimeError::InvalidInput)
+        );
         assert_eq!(allocator.free_pages(), 4);
     }
 
@@ -493,5 +504,4 @@ mod tests {
         assert_eq!(allocator.free_pages(), 8);
         assert_eq!(allocator.free_range_count(), 1);
     }
-
 }
