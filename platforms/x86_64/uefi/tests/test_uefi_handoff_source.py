@@ -57,6 +57,8 @@ class UefiHandoffSourceTests(unittest.TestCase):
         self.assertIn("memory_map_address)==120", LOADER_SOURCE)
         self.assertIn("stack_base)==136", LOADER_SOURCE)
         self.assertIn("handoff->version=2", LOADER_SOURCE)
+        self.assertIn("ORBI_UEFI_LOADER_ENTRY_V1", LOADER_SOURCE)
+        self.assertIn("j<100000", LOADER_SOURCE)
 
     def test_native_handoff_rejects_bad_ranges_and_untrusted_memory(self):
         validator = LEGACY_SOURCE.split("int orbi_validate_kernel_handoff", 1)[1].split(
