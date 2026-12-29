@@ -558,6 +558,7 @@ impl<const N: usize> Default for ServiceRegistry<N> {
 }
 
 pub mod memory;
+pub mod boot_security;
 pub use memory::{PageAllocator, PageRange, PAGE_SIZE};
 
 #[cfg(test)]
