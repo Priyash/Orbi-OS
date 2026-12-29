@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
     paths:
+      - 'README.md'
+      - '.gitignore'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - 'core/**'
       - 'fabric/**'
       - 'platforms/**'
@@ -19,6 +24,11 @@ on:
       - '.github/workflows/**'
   pull_request:
     paths:
+      - 'README.md'
+      - '.gitignore'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - 'core/**'
       - 'fabric/**'
       - 'platforms/**'
