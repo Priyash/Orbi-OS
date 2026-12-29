@@ -43,4 +43,9 @@ if ! grep -Fq "Firmware entry verified" "$tmp/serial.log"; then
   echo "UEFI application did not emit its firmware-entry marker" >&2
   exit 1
 fi
-echo "QEMU/OVMF UEFI bootstrap smoke test: PASS"
+if ! grep -Fq "ORBI_NATIVE_KERNEL_ENTRY_V1" "$tmp/serial.log"; then
+  cat "$tmp/serial.log" >&2
+  echo "Native kernel entry marker was not observed" >&2
+  exit 1
+fi
+echo "QEMU/OVMF native kernel boot smoke test: PASS"
