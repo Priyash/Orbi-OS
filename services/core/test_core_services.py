@@ -74,4 +74,19 @@ class CoreServiceTests(unittest.TestCase):
   center.set_quiet_mode('u',False,True)
   self.assertTrue(center.interruption_allowed('u',Priority.NORMAL))
 
+
+ def test_notification_center_enforces_global_and_quiet_owner_bounds(self):
+  center=NotificationCenter(per_owner_limit=1,max_total=2,max_quiet_owners=1)
+  center.publish(Notification('a','u1','t','b'))
+  center.publish(Notification('b','u2','t','b'))
+  with self.assertRaises(ServiceError):
+   center.publish(Notification('c','u3','t','b'))
+  center.publish(Notification('d','u1','t','b',Priority.HIGH))
+  self.assertEqual(len(center.list_for('u1')),1)
+  center.set_quiet_mode('u1',True,True)
+  with self.assertRaises(ServiceError):
+   center.set_quiet_mode('u2',True,True)
+  center.set_quiet_mode('u1',False,True)
+  center.set_quiet_mode('u2',True,True)
+
 if __name__=='__main__': unittest.main()
