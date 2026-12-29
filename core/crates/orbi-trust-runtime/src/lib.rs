@@ -46,6 +46,7 @@ pub enum RevocationOutcome {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevocationStage {
     JournalIntent,
+    ApplicationGrantRevoke,
     KernelCapabilityRevoke,
     WorkerFence,
     JournalCompletion,
