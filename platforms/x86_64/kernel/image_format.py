@@ -73,7 +73,7 @@ def parse_kernel_image(blob: bytes) -> KernelImage:
             raise KernelImageError("invalid PT_LOAD sizes")
         if p_offset + p_filesz < p_offset or p_offset + p_filesz > len(view):
             raise KernelImageError("PT_LOAD file range out of bounds")
-        if p_paddr == 0 or p_paddr + p_memsz < p_paddr or p_paddr + p_memsz > (1 << 52):
+        if p_paddr == 0 or p_vaddr != p_paddr or p_paddr + p_memsz < p_paddr or p_paddr + p_memsz > (1 << 52):
             raise KernelImageError("PT_LOAD physical range out of bounds")
         if p_vaddr + p_memsz < p_vaddr or p_vaddr + p_memsz > (1 << 52):
             raise KernelImageError("PT_LOAD virtual range out of bounds")
