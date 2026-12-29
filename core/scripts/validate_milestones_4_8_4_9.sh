@@ -17,4 +17,5 @@ PYTHONPATH=../services/updates python3 -m unittest discover -s ../services/updat
 make -C ../platforms/linux/supervisor/native clean all
 make -C ../platforms/x86_64/uefi clean image host-test host-test
 python3 -m unittest discover -s ../platforms/x86_64/uefi/tests -p 'test_*.py' -v
+bash ../platforms/x86_64/uefi/scripts/qemu_boot_smoke.sh
 python3 ../platforms/sel4/sdf_preflight.py
