@@ -19,3 +19,8 @@ Date: 2026-12-29
 
 ## Interpretation
 Milestone 5.0 now has both the Python reference contract and a native no_std Rust handoff ABI with an allocation-free SHA-256 implementation. CI validates formatting, workspace tests and Clippy. It still does not upgrade the existing UEFI bootstrap into a bootable general-purpose operating system: signed native loading, `ExitBootServices`, page tables, allocator, interrupts, scheduler, QEMU/OVMF and physical hardware validation remain open.
+
+## Branch continuation status
+- Authored native Rust handoff ABI validation and allocation-free SHA-256 implementation; standard SHA-256 vectors and handoff negative cases are included as Rust unit tests.
+- Added signed device-discovery host reference tests and purpose-bound permission regression coverage.
+- Execution status is pending the branch's Rust and host-platform GitHub Actions runs. No native UEFI kernel loader or physical/QEMU boot is claimed.
