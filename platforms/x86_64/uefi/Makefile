@@ -19,7 +19,9 @@ $(OUT)/sha256.obj: src/sha256.c src/sha256.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/orbi_uefi_crypto.lib: | $(OUT)
 	RUSTFLAGS='--cfg curve25519_dalek_backend="serial"' CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 $(CARGO) build --manifest-path ../../../core/Cargo.toml -p orbi-uefi-crypto --release --target x86_64-unknown-uefi
-	@lib="$$(find ../../../core/target/x86_64-unknown-uefi/release -type f \\( -name 'liborbi_uefi_crypto*.a' -o -name 'orbi_uefi_crypto*.lib' \\) -print -quit)"; test -n "$lib"; cp "$lib" $@
+	@lib="$(find ../../../core/target/x86_64-unknown-uefi/release -type f -name 'liborbi_uefi_crypto*.a' -print -quit)"; \
+	if [ -z "$$lib" ]; then lib="$$(find ../../../core/target/x86_64-unknown-uefi/release -type f -name 'orbi_uefi_crypto*.lib' -print -quit)"; fi; \
+	test -n "$$lib"; cp "$$lib" $@
 $(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/sha256.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
 $(OUT)/BOOTX64-DEV.EFI: src/orbi_boot.c src/uefi_kernel_loader.c src/kernel_image.c src/kernel_image.h src/kernel_manifest.c src/kernel_manifest.h src/sha256.c src/sha256.h crypto/include/orbi_ed25519.h $(OUT)/orbi_uefi_crypto.lib | $(OUT)
