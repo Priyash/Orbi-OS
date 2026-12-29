@@ -1,6 +1,6 @@
 # Milestone 4.7 — Native OS Capability Foundation
 
-**Status:** OS-level service catalog and capability-gated availability reference implemented.
+**Status:** Native device-aware service registry and capability-gated authorization contract implemented; production daemons and Trust Authority adapter integration remain subsequent platform work.
 
 Orbi must provide the expected functionality of a complete operating system, while retaining its intent-native experience and Fabric architecture. Feature inspiration from iOS, Android and ColorOS is translated into original, platform-neutral service contracts; no proprietary implementation, branding or visual assets are copied.
 
