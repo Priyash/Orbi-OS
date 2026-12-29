@@ -88,6 +88,9 @@ static void test_native_handoff_validation(void) {
     handoff.FramebufferBase = 0x700000;
     assert(orbi_validate_kernel_handoff(&map, &handoff) == 0);
     handoff = valid_handoff();
+    map.BufferCapacity = 1;
+    assert(orbi_validate_kernel_handoff(&map, &handoff) == 0);
+    map.BufferCapacity = sizeof(mock_descriptors);
     mock_descriptors[1].PhysicalStart = 0x300000;
     assert(orbi_validate_kernel_handoff(&map, &handoff) == 0);
     mock_descriptors[1].PhysicalStart = 0x800000;
