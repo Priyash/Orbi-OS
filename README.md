@@ -48,8 +48,8 @@ Rust commands run from `core/`:
 ```bash
 cd core
 cargo fmt --all -- --check
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 bash scripts/validate_milestones_4_8_4_9.sh
 ```
 

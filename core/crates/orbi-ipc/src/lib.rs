@@ -261,6 +261,11 @@ impl VerifiedSenderEpoch {
             sender_epoch,
         })
     }
+
+    /// Opaque verified epoch for outbound frame construction.
+    pub fn epoch(&self) -> &[u8; 16] {
+        &self.sender_epoch
+    }
 }
 
 /// A single-producer/single-consumer mailbox must not overwrite an unacknowledged

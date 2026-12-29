@@ -33,8 +33,8 @@ Read these first:
 Requires Rust stable and Cargo:
 ```bash
 cargo fmt --all -- --check
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
 The current authoring container has no `cargo` or `rustc`; Rust compilation, tests, formatting and Clippy have not been executed here. CI is configured to run them in a Rust-enabled environment. Python sandbox tests and the Orbi seL4 topology preflight are run separately and do not replace Rust or official Microkit validation.
@@ -145,8 +145,8 @@ With a Rust stable toolchain and network access to crates.io:
 
 ```bash
 cargo fmt --all -- --check
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
 The repository CI workflow runs the Rust commands on GitHub Actions. A local environment without `rustc`/`cargo` cannot establish Rust compile/test success.
