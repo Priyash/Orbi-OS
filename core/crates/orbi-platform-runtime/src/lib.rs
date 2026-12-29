@@ -957,6 +957,7 @@ mod tests {
             Err(RuntimeError::IntegrityFailure)
         );
     }
+
     #[test]
     fn service_registry_enforces_capacity_identity_and_unique_names() {
         let mut registry = ServiceRegistry::<1>::new();
@@ -1045,6 +1046,7 @@ mod tests {
         assert!(!registry.required_services_ready());
         assert!(registry.required_service_failed());
     }
+
     #[test]
     fn kernel_handoff_requires_framebuffer_in_reserved_or_mmio_region() {
         let (mut handoff, regions) = valid_handoff();
@@ -1068,6 +1070,7 @@ mod tests {
         handoff.kernel_size = MAX_KERNEL_IMAGE_BYTES + 1;
         assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
     }
+
     #[test]
     fn service_registry_enforces_owner_scoped_access() {
         let mut registry = ServiceRegistry::<1>::new();
@@ -1121,6 +1124,7 @@ mod tests {
             ]
         );
     }
+
     #[test]
     fn service_registry_degrades_headless_without_fabricating_features() {
         let profile = DeviceProfile {
@@ -1197,5 +1201,4 @@ mod tests {
             Err(RuntimeError::AdapterUnavailable)
         );
     }
-
 }
