@@ -34,6 +34,8 @@ _start:
     jne .Lhalt
     cmpl $40, 28(%rdi)
     jb .Lhalt
+    cmpl $4096, 28(%rdi)
+    ja .Lhalt
     cmpq $0, 32(%rdi)
     je .Lhalt
     cmpq $0, 40(%rdi)
@@ -60,6 +62,10 @@ _start:
     cmpl $1, 112(%rdi)
     jb .Lhalt
     cmpl $256, 112(%rdi)
+    ja .Lhalt
+    movq 104(%rdi), %rax
+    movabsq $0x000fffffffffffff, %rdx
+    cmpq %rdx, %rax
     ja .Lhalt
     /* Framebuffer base and size must either both be zero or both be set. */
     movq 88(%rdi), %rax
