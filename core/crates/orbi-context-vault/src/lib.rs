@@ -264,6 +264,19 @@ pub trait CapsuleAuthorizationStatusVerifier {
     ) -> bool;
 }
 
+/// Exact audience and task binding expected when a capsule is verified or delivered.
+/// Grouping these related values prevents callers from accidentally mixing bindings.
+#[derive(Debug, Clone, Copy)]
+pub struct CapsuleDeliveryContext<'a> {
+    pub task_id: &'a str,
+    pub owner_id: &'a str,
+    pub agent_id: &'a str,
+    pub purpose: &'a str,
+    pub audience: &'a str,
+    pub audience_kind: CapsuleAudienceKind,
+    pub now_unix: u64,
+}
+
 impl CapsuleVerifier {
     pub fn new(key_id: String, key_bytes: [u8; 32]) -> Result<Self, VaultError> {
         if !valid_identifier(&key_id, 128) {
@@ -283,13 +296,7 @@ impl CapsuleVerifier {
     pub fn verify_for(
         &self,
         capsule: &SignedContextCapsule,
-        task_id: &str,
-        owner_id: &str,
-        agent_id: &str,
-        purpose: &str,
-        audience: &str,
-        audience_kind: CapsuleAudienceKind,
-        now_unix: u64,
+        context: CapsuleDeliveryContext<'_>,
     ) -> Result<(), VaultError> {
         let claims = &capsule.claims;
         if capsule.key_id != self.key_id || claims.signing_key_id != self.key_id {
@@ -300,18 +307,18 @@ impl CapsuleVerifier {
         }
         if !valid_identifier(&claims.capsule_id, 128)
             || !valid_identifier(&claims.task_id, 128)
-            || claims.task_id != task_id
-            || claims.owner_id != owner_id
-            || claims.agent_id != agent_id
-            || claims.purpose != purpose
-            || claims.audience != audience
-            || claims.audience_kind != audience_kind
+            || claims.task_id != context.task_id
+            || claims.owner_id != context.owner_id
+            || claims.agent_id != context.agent_id
+            || claims.purpose != context.purpose
+            || claims.audience != context.audience
+            || claims.audience_kind != context.audience_kind
         {
             return Err(VaultError::BindingMismatch);
         }
-        if claims.issued_at_unix > now_unix
-            || now_unix >= claims.expires_at_unix
-            || now_unix >= claims.retention_deadline_unix
+        if claims.issued_at_unix > context.now_unix
+            || context.now_unix >= claims.expires_at_unix
+            || context.now_unix >= claims.retention_deadline_unix
             || claims.retention_deadline_unix < claims.expires_at_unix
         {
             return Err(VaultError::Expired);
@@ -361,7 +368,7 @@ impl CapsuleVerifier {
         let signature =
             Signature::from_slice(&capsule.signature).map_err(|_| VaultError::InvalidSignature)?;
         if claims.data_class == DataClass::Restricted
-            && audience_kind != CapsuleAudienceKind::TrustedLocalService
+            && context.audience_kind != CapsuleAudienceKind::TrustedLocalService
         {
             return Err(VaultError::DataClassExceeded);
         }
@@ -375,13 +382,7 @@ impl CapsuleVerifier {
     pub fn decode_and_verify_for_delivery<V: CapsuleAuthorizationStatusVerifier>(
         &self,
         encoded: &[u8],
-        task_id: &str,
-        owner_id: &str,
-        agent_id: &str,
-        purpose: &str,
-        audience: &str,
-        audience_kind: CapsuleAudienceKind,
-        now_unix: u64,
+        context: CapsuleDeliveryContext<'_>,
         status: &V,
     ) -> Result<SignedContextCapsule, VaultError> {
         if encoded.len() > MAX_SERIALIZED_CAPSULE_BYTES {
@@ -389,17 +390,7 @@ impl CapsuleVerifier {
         }
         let capsule: SignedContextCapsule =
             serde_json::from_slice(encoded).map_err(|_| VaultError::InvalidCapsule)?;
-        self.verify_for_delivery(
-            &capsule,
-            task_id,
-            owner_id,
-            agent_id,
-            purpose,
-            audience,
-            audience_kind,
-            now_unix,
-            status,
-        )?;
+        self.verify_for_delivery(&capsule, context, status)?;
         Ok(capsule)
     }
 
@@ -409,31 +400,16 @@ impl CapsuleVerifier {
     pub fn verify_for_delivery<V: CapsuleAuthorizationStatusVerifier>(
         &self,
         capsule: &SignedContextCapsule,
-        task_id: &str,
-        owner_id: &str,
-        agent_id: &str,
-        purpose: &str,
-        audience: &str,
-        audience_kind: CapsuleAudienceKind,
-        now_unix: u64,
+        context: CapsuleDeliveryContext<'_>,
         status: &V,
     ) -> Result<(), VaultError> {
-        self.verify_for(
-            capsule,
-            task_id,
-            owner_id,
-            agent_id,
-            purpose,
-            audience,
-            audience_kind,
-            now_unix,
-        )?;
+        self.verify_for(capsule, context)?;
         if !status.is_active(
             &capsule.claims.authorization_reference_sha256,
-            owner_id,
-            task_id,
-            audience,
-            now_unix,
+            context.owner_id,
+            context.task_id,
+            context.audience,
+            context.now_unix,
         ) {
             return Err(VaultError::ApprovalDenied);
         }
@@ -756,42 +732,15 @@ mod tests {
         let verifier =
             CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
         assert_eq!(
-            verifier.verify_for(
-                &capsule,
-                "task-42",
-                "owner-1",
-                "agent-1",
-                "prepare-approved-summary",
-                "device-local-agent-1",
-                CapsuleAudienceKind::LocalAgent,
-                150
-            ),
+            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
             Ok(())
         );
         assert_eq!(
-            verifier.verify_for(
-                &capsule,
-                "task-42",
-                "owner-1",
-                "agent-1",
-                "prepare-approved-summary",
-                "other-device",
-                CapsuleAudienceKind::LocalAgent,
-                150
-            ),
+            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "other-device", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
             Err(VaultError::BindingMismatch)
         );
         assert_eq!(
-            verifier.verify_for(
-                &capsule,
-                "task-43",
-                "owner-1",
-                "agent-1",
-                "prepare-approved-summary",
-                "device-local-agent-1",
-                CapsuleAudienceKind::LocalAgent,
-                150
-            ),
+            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-43", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
             Err(VaultError::BindingMismatch)
         );
     }
@@ -823,31 +772,11 @@ mod tests {
             150,
         );
         assert_eq!(
-            verifier.verify_for_delivery(
-                &capsule,
-                binding.0,
-                binding.1,
-                binding.2,
-                binding.3,
-                binding.4,
-                binding.5,
-                binding.6,
-                &TestStatus { active: true }
-            ),
+            verifier.verify_for_delivery(&capsule, CapsuleDeliveryContext { task_id: binding.0, owner_id: binding.1, agent_id: binding.2, purpose: binding.3, audience: binding.4, audience_kind: binding.5, now_unix: binding.6 }, &TestStatus { active: true }),
             Ok(())
         );
         assert_eq!(
-            verifier.verify_for_delivery(
-                &capsule,
-                binding.0,
-                binding.1,
-                binding.2,
-                binding.3,
-                binding.4,
-                binding.5,
-                binding.6,
-                &TestStatus { active: false }
-            ),
+            verifier.verify_for_delivery(&capsule, CapsuleDeliveryContext { task_id: binding.0, owner_id: binding.1, agent_id: binding.2, purpose: binding.3, audience: binding.4, audience_kind: binding.5, now_unix: binding.6 }, &TestStatus { active: false }),
             Err(VaultError::ApprovalDenied)
         );
     }
@@ -858,17 +787,7 @@ mod tests {
             CapsuleVerifier::new("context-key-1".into(), signer().verifying_key_bytes()).unwrap();
         let oversized = vec![0_u8; MAX_SERIALIZED_CAPSULE_BYTES + 1];
         assert!(matches!(
-            verifier.decode_and_verify_for_delivery(
-                &oversized,
-                "task-42",
-                "owner-1",
-                "agent-1",
-                "p",
-                "device-local-agent-1",
-                CapsuleAudienceKind::LocalAgent,
-                150,
-                &TestStatus { active: true }
-            ),
+            verifier.decode_and_verify_for_delivery(&oversized, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "p", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }, &TestStatus { active: true }),
             Err(VaultError::PayloadTooLarge)
         ));
     }
@@ -938,16 +857,7 @@ mod tests {
         let verifier =
             CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
         assert_eq!(
-            verifier.verify_for(
-                &capsule,
-                "task-42",
-                "owner-1",
-                "agent-1",
-                "prepare-approved-summary",
-                "device-local-agent-1",
-                CapsuleAudienceKind::LocalAgent,
-                150
-            ),
+            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
             Err(VaultError::InvalidSignature)
         );
     }
@@ -970,29 +880,11 @@ mod tests {
         let verifier =
             CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
         assert_eq!(
-            verifier.verify_for(
-                &capsule,
-                "task-42",
-                "owner-1",
-                "agent-1",
-                "prepare-approved-summary",
-                "device-local-agent-1",
-                CapsuleAudienceKind::LocalAgent,
-                200
-            ),
+            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 200 }),
             Err(VaultError::Expired)
         );
         assert_eq!(
-            verifier.verify_for(
-                &capsule,
-                "task-42",
-                "owner-1",
-                "agent-1",
-                "prepare-approved-summary",
-                "device-local-agent-1",
-                CapsuleAudienceKind::LocalAgent,
-                300
-            ),
+            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 300 }),
             Err(VaultError::Expired)
         );
     }
