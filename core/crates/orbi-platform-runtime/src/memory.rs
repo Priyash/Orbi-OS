@@ -13,8 +13,13 @@ impl PageRange {
         if self.base == 0 || self.pages == 0 || self.base % PAGE_SIZE != 0 {
             return Err(RuntimeError::InvalidInput);
         }
-        let bytes = self.pages.checked_mul(PAGE_SIZE).ok_or(RuntimeError::InvalidInput)?;
-        self.base.checked_add(bytes).ok_or(RuntimeError::InvalidInput)
+        let bytes = self
+            .pages
+            .checked_mul(PAGE_SIZE)
+            .ok_or(RuntimeError::InvalidInput)?;
+        self.base
+            .checked_add(bytes)
+            .ok_or(RuntimeError::InvalidInput)
     }
 }
 
@@ -27,7 +32,10 @@ pub struct PageAllocator<const N: usize> {
 
 impl<const N: usize> PageAllocator<N> {
     pub const fn new() -> Self {
-        Self { free: [None; N], len: 0 }
+        Self {
+            free: [None; N],
+            len: 0,
+        }
     }
 
     pub fn from_memory_map(regions: &[MemoryRegion]) -> Result<Self, RuntimeError> {
@@ -42,7 +50,8 @@ impl<const N: usize> PageAllocator<N> {
             if region.kind != MemoryKind::Usable {
                 continue;
             }
-            let aligned_base = region.base
+            let aligned_base = region
+                .base
                 .checked_add(PAGE_SIZE - 1)
                 .ok_or(RuntimeError::InvalidInput)?
                 & !(PAGE_SIZE - 1);
@@ -104,10 +113,16 @@ impl<const N: usize> PageAllocator<N> {
             match (left_pages, right_pages) {
                 (0, 0) => self.remove_range(index),
                 (0, right) => {
-                    self.free[index] = Some(PageRange { base: end, pages: right });
+                    self.free[index] = Some(PageRange {
+                        base: end,
+                        pages: right,
+                    });
                 }
                 (left, 0) => {
-                    self.free[index] = Some(PageRange { base: range.base, pages: left });
+                    self.free[index] = Some(PageRange {
+                        base: range.base,
+                        pages: left,
+                    });
                 }
                 (left, right) => {
                     if self.len == N {
@@ -116,8 +131,14 @@ impl<const N: usize> PageAllocator<N> {
                     for move_index in (index + 1..=self.len).rev() {
                         self.free[move_index] = self.free[move_index - 1];
                     }
-                    self.free[index] = Some(PageRange { base: range.base, pages: left });
-                    self.free[index + 1] = Some(PageRange { base: end, pages: right });
+                    self.free[index] = Some(PageRange {
+                        base: range.base,
+                        pages: left,
+                    });
+                    self.free[index + 1] = Some(PageRange {
+                        base: end,
+                        pages: right,
+                    });
                     self.len += 1;
                 }
             }
@@ -149,19 +170,30 @@ impl<const N: usize> PageAllocator<N> {
                 return Err(RuntimeError::InvalidInput);
             }
             if previous_end == range.base {
-                let merged_pages = previous.pages
+                let merged_pages = previous
+                    .pages
                     .checked_add(range.pages)
                     .ok_or(RuntimeError::InvalidInput)?;
-                self.free[index - 1] = Some(PageRange { base: previous.base, pages: merged_pages });
+                self.free[index - 1] = Some(PageRange {
+                    base: previous.base,
+                    pages: merged_pages,
+                });
                 if index < self.len {
                     let next = self.free[index].ok_or(RuntimeError::InvalidInput)?;
-                    let merged_end = self.free[index - 1].ok_or(RuntimeError::InvalidInput)?.end_exclusive()?;
+                    let merged_end = self.free[index - 1]
+                        .ok_or(RuntimeError::InvalidInput)?
+                        .end_exclusive()?;
                     if merged_end > next.base {
                         return Err(RuntimeError::InvalidInput);
                     }
                     if merged_end == next.base {
-                        let total = merged_pages.checked_add(next.pages).ok_or(RuntimeError::InvalidInput)?;
-                        self.free[index - 1] = Some(PageRange { base: previous.base, pages: total });
+                        let total = merged_pages
+                            .checked_add(next.pages)
+                            .ok_or(RuntimeError::InvalidInput)?;
+                        self.free[index - 1] = Some(PageRange {
+                            base: previous.base,
+                            pages: total,
+                        });
                         self.remove_range(index);
                     }
                 }
@@ -174,7 +206,10 @@ impl<const N: usize> PageAllocator<N> {
                 return Err(RuntimeError::InvalidInput);
             }
             if range_end == next.base {
-                range.pages = range.pages.checked_add(next.pages).ok_or(RuntimeError::InvalidInput)?;
+                range.pages = range
+                    .pages
+                    .checked_add(next.pages)
+                    .ok_or(RuntimeError::InvalidInput)?;
                 self.remove_range(index);
             }
         }
@@ -211,8 +246,16 @@ mod tests {
     #[test]
     fn only_aligned_usable_ram_enters_the_allocator() {
         let regions = [
-            MemoryRegion { base: 0x1003, length: 0x8ffd, kind: MemoryKind::Usable },
-            MemoryRegion { base: 0xa000, length: 0x2000, kind: MemoryKind::Mmio },
+            MemoryRegion {
+                base: 0x1003,
+                length: 0x8ffd,
+                kind: MemoryKind::Usable,
+            },
+            MemoryRegion {
+                base: 0xa000,
+                length: 0x2000,
+                kind: MemoryKind::Mmio,
+            },
         ];
         let allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
         assert_eq!(allocator.free_pages(), 8);
@@ -221,7 +264,11 @@ mod tests {
 
     #[test]
     fn allocation_and_release_coalesce_adjacent_pages() {
-        let regions = [MemoryRegion { base: 0x1000, length: 0x5000, kind: MemoryKind::Usable }];
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x5000,
+            kind: MemoryKind::Usable,
+        }];
         let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
         let first = allocator.allocate_page().unwrap();
         assert_eq!(first, 0x1000);
@@ -233,7 +280,11 @@ mod tests {
 
     #[test]
     fn reserve_splits_a_range_without_releasing_reserved_pages() {
-        let regions = [MemoryRegion { base: 0x1000, length: 0x5000, kind: MemoryKind::Usable }];
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x5000,
+            kind: MemoryKind::Usable,
+        }];
         let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
         allocator.reserve(0x3000, 1).unwrap();
         assert_eq!(allocator.free_pages(), 4);
@@ -245,12 +296,25 @@ mod tests {
 
     #[test]
     fn allocator_rejects_unaligned_overlapping_and_double_released_pages() {
-        let regions = [MemoryRegion { base: 0x1000, length: 0x3000, kind: MemoryKind::Usable }];
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x3000,
+            kind: MemoryKind::Usable,
+        }];
         let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
-        assert_eq!(allocator.reserve(0x1800, 1), Err(RuntimeError::InvalidInput));
-        assert_eq!(allocator.release_page(0x2000), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            allocator.reserve(0x1800, 1),
+            Err(RuntimeError::InvalidInput)
+        );
+        assert_eq!(
+            allocator.release_page(0x2000),
+            Err(RuntimeError::InvalidInput)
+        );
         let page = allocator.allocate_page().unwrap();
         allocator.release_page(page).unwrap();
-        assert_eq!(allocator.release_page(page), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            allocator.release_page(page),
+            Err(RuntimeError::InvalidInput)
+        );
     }
 }
