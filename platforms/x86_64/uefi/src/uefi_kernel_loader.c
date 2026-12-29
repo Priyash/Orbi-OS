@@ -194,13 +194,12 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
  st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
  stack_top=(stack+16*PAGE_SIZE)&~15ULL;handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff));if(!handoff)return EFI_OUT_OF_RESOURCES;
- __builtin_memcpy(handoff->magic,"ORBIHOF1",8);handoff->version=1;handoff->size=sizeof(*handoff);handoff->arch=0x8664;
+ __builtin_memcpy(handoff->magic,"ORBIHOF1",8);handoff->version=2;handoff->size=sizeof(*handoff);handoff->arch=0x8664;
  handoff->kernel_base=elf.minimum_address;handoff->kernel_size=elf.maximum_address-elf.minimum_address;handoff->kernel_entry=elf.entry;
  st=capture_map(bs,&map,&map_bytes,&map_key,&ds,&dv);if(EFI_ERROR(st))return st;
  handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
  handoff->memory_map_address=(uint64_t)(uintptr_t)map;handoff->memory_map_bytes=map_bytes;
   handoff->stack_base=stack;handoff->stack_bytes=16*PAGE_SIZE;
- handoff->stack_base=stack;handoff->stack_bytes=16*PAGE_SIZE;
  if(dv!=1||ds>UINT32_MAX||handoff->region_count==0||handoff->region_count>256||
     !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
  for(i=0;i<4;i++){
@@ -209,6 +208,7 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
   if(EFI_ERROR(st)||ds<sizeof(EFI_MEMORY_DESCRIPTOR)||map_bytes==0||map_bytes%ds||map_bytes/ds>256||ds>UINT32_MAX)return EFI_SECURITY_VIOLATION;
   handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
   handoff->memory_map_address=(uint64_t)(uintptr_t)map;handoff->memory_map_bytes=map_bytes;
+  handoff->stack_base=stack;handoff->stack_bytes=16*PAGE_SIZE;
   if(dv!=1||handoff->region_count==0||handoff->region_count>256||
      !validate_loader_allocations(blob,blob_size,handoff,&elf,map,map_bytes,ds,stack))return EFI_SECURITY_VIOLATION;
  }
