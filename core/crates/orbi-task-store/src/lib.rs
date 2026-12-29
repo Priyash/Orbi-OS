@@ -112,6 +112,12 @@ pub trait ReconciliationEvidenceVerifier {
     ) -> Result<bool, StoreError>;
 }
 
+struct TaskFinishState<'a> {
+    state: &'a str,
+    event: &'a str,
+    detail: &'a str,
+}
+
 pub struct TaskStore {
     connection: Connection,
 }
@@ -434,9 +440,7 @@ impl TaskStore {
             lease_token,
             monotonic_now,
             calendar_now,
-            "completed",
-            "task_completed",
-            "",
+            TaskFinishState { state: "completed", event: "task_completed", detail: "" },
         )
     }
 
@@ -453,9 +457,7 @@ impl TaskStore {
             lease_token,
             monotonic_now,
             calendar_now,
-            "failed",
-            "task_failed",
-            &safe_code(reason_code, 64),
+            TaskFinishState { state: "failed", event: "task_failed", detail: &safe_code(reason_code, 64) },
         )
     }
 
@@ -465,10 +467,9 @@ impl TaskStore {
         lease_token: &str,
         monotonic_now: MonotonicInstant,
         calendar_now: CalendarInstant,
-        state: &str,
-        event: &str,
-        detail: &str,
+        finish: TaskFinishState<'_>,
     ) -> Result<(), StoreError> {
+        let TaskFinishState { state, event, detail } = finish;
         let calendar_seconds = calendar_now.unix_seconds();
         let _ = calendar_now.is_due(0)?;
         let token_hash = hash_lease_token(lease_token);
