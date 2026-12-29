@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 "$ROOT/scripts/validate_milestone_4_5.sh"
 cd "$ROOT"
-PYTHONPATH=platform/orbi-fabric python3 -m unittest discover -s platform/orbi-fabric -p 'test_node_protocol.py' -v
-PYTHONPATH=platform/os-services python3 -m unittest discover -s platform/os-services -p 'test_system_services.py' -v
+PYTHONPATH=../fabric/runtime python3 -m unittest discover -s ../fabric/runtime -p 'test_node_protocol.py' -v
+PYTHONPATH=../services/core python3 -m unittest discover -s ../services/core -p 'test_system_services.py' -v
 python3 -m py_compile ../fabric/runtime/*.py ../services/core/*.py scripts/*.py
 python3 scripts/validate_project.py

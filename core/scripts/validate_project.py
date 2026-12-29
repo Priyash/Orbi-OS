@@ -305,13 +305,6 @@ if boot_contract_tests.is_file():
           "kernel boot contract requires at least ten regression tests")
 check((ROOT.parent / "docs/engineering/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
 
-if errors:
-    print(f"Orbi structural validation: FAIL ({checks} checks)")
-    for error in errors:
-        print(f" - {error}")
-    sys.exit(1)
-
-
 # Milestone 4.6/4.7 host-reference invariants.
 node_protocol = ROOT.parent / "fabric/runtime/node_protocol.py"
 os_services = ROOT.parent / "services/core/system_services.py"

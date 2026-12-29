@@ -129,7 +129,9 @@ impl WorkerSlot {
 
     pub fn assign(&mut self, task_id: &str) -> Result<(), LifecycleError> {
         if self.state != WorkerState::Available { return Err(LifecycleError::NotAvailable); }
-        if !valid_task_id(task_id) { return Err(LifecycleError::InvalidTaskId); }
+        if !valid_task_id(task_id) {
+            return Err(LifecycleError::InvalidTaskId);
+        }
         self.task_id = Some(task_id.to_owned());
         self.state = WorkerState::Running;
         Ok(())
@@ -146,9 +148,18 @@ impl WorkerSlot {
         if self.task_id.as_deref() != Some(task_id) { return Err(LifecycleError::TaskMismatch); }
         self.state = WorkerState::Reclaiming;
 
-        self.run_stage(ResetStage::StopChild, backend.stop_child(self.slot_id, self.generation))?;
-        self.run_stage(ResetStage::RevokeAuthority, backend.revoke_task_authority(task_id))?;
-        self.run_stage(ResetStage::ClearMailboxes, backend.clear_task_mailboxes(self.slot_id, task_id))?;
+        self.run_stage(
+            ResetStage::StopChild,
+            backend.stop_child(self.slot_id, self.generation),
+        )?;
+        self.run_stage(
+            ResetStage::RevokeAuthority,
+            backend.revoke_task_authority(task_id),
+        )?;
+        self.run_stage(
+            ResetStage::ClearMailboxes,
+            backend.clear_task_mailboxes(self.slot_id, task_id),
+        )?;
         self.run_stage(
             ResetStage::RebuildPrivateAddressSpace,
             backend.rebuild_private_address_space_from_clean_image(self.slot_id, self.generation),
@@ -234,7 +245,12 @@ mod tests {
             self.stage(ResetStage::ProvisionEpoch)?;
             Ok(self.epoch)
         }
-        fn restart_child(&mut self, _: u8, _: u64, _: [u8; 16]) -> Result<(), ResetBackendError> {
+        fn restart_child(
+            &mut self,
+            _: u8,
+            _: u64,
+            _: [u8; 16],
+        ) -> Result<(), ResetBackendError> {
             self.stage(ResetStage::RestartChild)
         }
     }
@@ -245,19 +261,25 @@ mod tests {
     fn slot_returns_to_available_only_after_full_reset_sequence() {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
-        let mut backend = FakeBackend { epoch: [2; 16], ..FakeBackend::default() };
+        let mut backend = FakeBackend {
+            epoch: [2; 16],
+            ..FakeBackend::default()
+        };
         slot.reclaim("task-1", &mut backend).unwrap();
         assert_eq!(slot.state(), WorkerState::Available);
         assert_eq!(slot.generation(), 1);
         assert_eq!(slot.sender_epoch(), [2; 16]);
-        assert_eq!(backend.calls, vec![
-            ResetStage::StopChild,
-            ResetStage::RevokeAuthority,
-            ResetStage::ClearMailboxes,
-            ResetStage::RebuildPrivateAddressSpace,
-            ResetStage::ProvisionEpoch,
-            ResetStage::RestartChild,
-        ]);
+        assert_eq!(
+            backend.calls,
+            vec![
+                ResetStage::StopChild,
+                ResetStage::RevokeAuthority,
+                ResetStage::ClearMailboxes,
+                ResetStage::RebuildPrivateAddressSpace,
+                ResetStage::ProvisionEpoch,
+                ResetStage::RestartChild,
+            ]
+        );
     }
 
     #[test]
@@ -269,7 +291,12 @@ mod tests {
             epoch: [2; 16],
             ..FakeBackend::default()
         };
-        assert_eq!(slot.reclaim("task-1", &mut backend), Err(LifecycleError::BackendFailure(ResetStage::RebuildPrivateAddressSpace)));
+        assert_eq!(
+            slot.reclaim("task-1", &mut backend),
+            Err(LifecycleError::BackendFailure(
+                ResetStage::RebuildPrivateAddressSpace
+            ))
+        );
         assert_eq!(slot.state(), WorkerState::Quarantined);
         assert!(!backend.calls.contains(&ResetStage::ProvisionEpoch));
         assert!(!backend.calls.contains(&ResetStage::RestartChild));
@@ -281,7 +308,10 @@ mod tests {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
         let mut backend = FakeBackend { epoch: [2; 16], ..FakeBackend::default() };
-        assert_eq!(slot.reclaim("task-2", &mut backend), Err(LifecycleError::TaskMismatch));
+        assert_eq!(
+            slot.reclaim("task-2", &mut backend),
+            Err(LifecycleError::TaskMismatch)
+        );
         assert_eq!(slot.state(), WorkerState::Running);
         assert!(backend.calls.is_empty());
     }
@@ -291,7 +321,10 @@ mod tests {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
         let mut backend = FakeBackend { epoch: [0; 16], ..FakeBackend::default() };
-        assert_eq!(slot.reclaim("task-1", &mut backend), Err(LifecycleError::ZeroEpoch));
+        assert_eq!(
+            slot.reclaim("task-1", &mut backend),
+            Err(LifecycleError::ZeroEpoch)
+        );
         assert_eq!(slot.state(), WorkerState::Quarantined);
     }
 
@@ -300,7 +333,10 @@ mod tests {
         let mut slot = slot();
         slot.assign("task-1").unwrap();
         let mut backend = FakeBackend { epoch: [1; 16], ..FakeBackend::default() };
-        assert_eq!(slot.reclaim("task-1", &mut backend), Err(LifecycleError::EpochReused));
+        assert_eq!(
+            slot.reclaim("task-1", &mut backend),
+            Err(LifecycleError::EpochReused)
+        );
         assert_eq!(slot.state(), WorkerState::Quarantined);
         assert!(!backend.calls.contains(&ResetStage::RestartChild));
     }
@@ -311,7 +347,10 @@ mod tests {
         slot.generation = u64::MAX;
         slot.assign("task-1").unwrap();
         let mut backend = FakeBackend { epoch: [2; 16], ..FakeBackend::default() };
-        assert_eq!(slot.reclaim("task-1", &mut backend), Err(LifecycleError::GenerationExhausted));
+        assert_eq!(
+            slot.reclaim("task-1", &mut backend),
+            Err(LifecycleError::GenerationExhausted)
+        );
         assert_eq!(slot.state(), WorkerState::Quarantined);
         assert!(!backend.calls.contains(&ResetStage::ProvisionEpoch));
         assert!(!backend.calls.contains(&ResetStage::RestartChild));
@@ -319,12 +358,18 @@ mod tests {
 
     #[test]
     fn zero_initial_epoch_is_rejected() {
-        assert_eq!(WorkerSlot::new(0, [0; 16]), Err(LifecycleError::InvalidInitialEpoch));
+        assert_eq!(
+            WorkerSlot::new(0, [0; 16]),
+            Err(LifecycleError::InvalidInitialEpoch)
+        );
     }
 
     #[test]
     fn slot_id_outside_static_pool_is_rejected() {
-        assert_eq!(WorkerSlot::new(4, [1; 16]), Err(LifecycleError::InvalidSlotId));
+        assert_eq!(
+            WorkerSlot::new(4, [1; 16]),
+            Err(LifecycleError::InvalidSlotId)
+        );
     }
 
     #[test]
