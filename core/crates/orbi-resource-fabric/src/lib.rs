@@ -184,7 +184,7 @@ pub fn place<V: NodeAttestationVerifier>(
             && policy
                 .required_region
                 .as_ref()
-                .map_or(true, |region| node.region.as_ref() == Some(region))
+                .is_none_or(|region| node.region.as_ref() == Some(region))
             && resource_fit(node, workload, policy.now_unix, verifier)
     }) {
         return PlacementDecision {
@@ -221,7 +221,7 @@ pub fn place<V: NodeAttestationVerifier>(
                         && policy
                             .required_region
                             .as_ref()
-                            .map_or(true, |region| node.region.as_ref() == Some(region))
+                            .is_none_or(|region| node.region.as_ref() == Some(region))
                         && resource_fit(node, workload, policy.now_unix, verifier)
                 }) {
                     return PlacementDecision {
@@ -271,7 +271,7 @@ pub fn place<V: NodeAttestationVerifier>(
             && policy
                 .required_region
                 .as_ref()
-                .map_or(true, |region| node.region.as_ref() == Some(region))
+                .is_none_or(|region| node.region.as_ref() == Some(region))
             && resource_fit(node, workload, policy.now_unix, verifier)
     }) {
         return PlacementDecision {
