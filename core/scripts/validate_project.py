@@ -303,6 +303,16 @@ if boot_contract.is_file():
 if boot_contract_tests.is_file():
     check(boot_contract_tests.read_text().count("def test_") >= 10,
           "kernel boot contract requires at least ten regression tests")
+platform_runtime_rust = ROOT / "crates/orbi-platform-runtime/src/lib.rs"
+check(platform_runtime_rust.is_file(), "missing native platform runtime")
+if platform_runtime_rust.is_file():
+    native_boot_text = platform_runtime_rust.read_text()
+    for phrase in ("pub struct KernelHandoff", "pub enum MemoryKind", "MAX_BOOT_MEMORY_REGIONS",
+                   "pub fn sha256", "verify_kernel_image", "kernel_handoff_rejects_overlapping_and_unsorted_regions",
+                   "sha256_matches_standard_vectors"):
+        check(phrase in native_boot_text, f"native kernel handoff invariant missing: {phrase}")
+    check(native_boot_text.count("#[test]") >= 14,
+          "native platform runtime requires at least fourteen regression tests")
 check((ROOT.parent / "docs/engineering/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
 
 # Milestone 4.6/4.7 host-reference invariants.
