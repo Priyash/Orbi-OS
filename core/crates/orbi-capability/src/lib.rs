@@ -230,6 +230,8 @@ pub struct ChildGrantRequest {
     pub budget: ResourceBudget,
 }
 
+/// Intended to be owned by one serialised Trust Authority service actor.
+/// It is not a concurrent in-process permission oracle.
 pub struct CapabilityAuthority {
     grants: HashMap<String, GrantRecord>,
     owner_epochs: HashMap<String, u64>,
@@ -1398,7 +1400,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         let child = authority
-            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 3,
@@ -1411,7 +1413,7 @@ mod tests {
         child_req.now_unix = 30;
         assert_eq!(verify_access(&mut authority, child_req), Ok(()));
         assert_eq!(
-            authority.attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-evil", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Prefix {
+            authority.attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-evil".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Prefix {
                     namespace: "drafts/".into()
                 }, operations: vec![Operation::Delete], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 1,
@@ -1426,7 +1428,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         let child = authority
-            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 2,
@@ -1452,7 +1454,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         authority
-            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 8,
@@ -1472,7 +1474,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         let child = authority
-            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 8,
@@ -1501,7 +1503,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let root = authority.issue_root(root_request(), 1, &approve()).unwrap();
         let child = authority
-            .attenuate(root.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Prefix {
+            .attenuate(root.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Prefix {
                     namespace: "drafts/".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 8,
@@ -1509,7 +1511,7 @@ mod tests {
                 } }, 20)
             .unwrap();
         let grandchild = authority
-            .attenuate(child.grant_id(), ChildGrantRequest { subject_id: "agent-grandchild", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(child.grant_id(), ChildGrantRequest { subject_id: "agent-grandchild".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 30, expires_at_unix: 70, budget: ResourceBudget {
                     max_calls: 4,
@@ -1540,7 +1542,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         let child = authority
-            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 30, budget: ResourceBudget {
                     max_calls: 4,
@@ -1585,7 +1587,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         let child = authority
-            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+            .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into(),
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 8,
@@ -1614,7 +1616,7 @@ mod tests {
         let mut authority = CapabilityAuthority::new();
         let parent = authority.issue_root(root_request(), 1, &approve()).unwrap();
         assert_eq!(
-            authority.attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Sensitive, object_scope: ObjectScope::Exact {
+            authority.attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Sensitive, object_scope: ObjectScope::Exact {
                     object_id: "drafts/123".into()
                 }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                     max_calls: 2,
@@ -1655,7 +1657,7 @@ mod tests {
             let parent = store.issue_root(root_request(), 1, &approve()).unwrap();
             parent_id = parent.grant_id().to_owned();
             let child = store
-                .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child", audience: "device-a", data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
+                .attenuate(parent.grant_id(), ChildGrantRequest { subject_id: "agent-child".to_owned(), audience: "device-a".to_owned(), data_class: DataClass::Personal, object_scope: ObjectScope::Exact {
                         object_id: "drafts/123".into(),
                     }, operations: vec![Operation::Read], not_before_unix: 20, expires_at_unix: 80, budget: ResourceBudget {
                         max_calls: 3,
