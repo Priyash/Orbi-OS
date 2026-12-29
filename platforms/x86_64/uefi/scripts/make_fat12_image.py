@@ -21,7 +21,7 @@ def main(src,dst,kernel_path=None):
     payload=pathlib.Path(src).read_bytes()
     kernel=pathlib.Path(kernel_path).read_bytes() if kernel_path else b''
     if not payload or len(payload)>1_400_000: raise SystemExit('EFI application size is invalid for FAT12 image')
-    if kernel_path and (not kernel or len(kernel)>512*1024*1024): raise SystemExit('kernel image size is invalid')
+    if kernel_path and (not kernel or len(kernel)>1_400_000): raise SystemExit('kernel image size is invalid for FAT12')
     image=bytearray(TOTAL*SECTOR)
     b=bytearray(SECTOR); b[0:3]=b'\xeb\x3c\x90'; b[3:11]=b'ORBIUEFI'; struct.pack_into('<HBHBHHBHHHII',b,11,SECTOR,1,RESERVED,FATS,ROOT_ENTRIES,TOTAL,0xf0,FAT_SECTORS,18,2,0,0); b[36]=0; b[38]=0x29; struct.pack_into('<I',b,39,0x4f524249); b[43:54]=b'ORBI UEFI  '; b[54:62]=b'FAT12   '; b[510:512]=b'\x55\xaa'; image[:SECTOR]=b
     fat=bytearray(FAT_SECTORS*SECTOR); fat[:3]=b'\xf0\xff\xff'
@@ -37,7 +37,7 @@ def main(src,dst,kernel_path=None):
     clusters=math.ceil(len(payload)/SECTOR); first=4+kernel_clusters
     if kernel: root[32:64]=entry('KERNEL.ELF',0x20,kernel_first,len(kernel))
     image[root_off:root_off+len(root)]=root
-    if kernel_clusters + clusters > (TOTAL - DATA_START): raise SystemExit('FAT12 data area capacity exceeded')
+    if kernel_clusters + clusters + 2 > (TOTAL - DATA_START): raise SystemExit('FAT12 data area capacity exceeded')
     boot_dir[64:96]=entry('BOOTX64.EFI',0x20,first,len(payload))
     image[data_off:data_off+SECTOR]=efi_dir; image[data_off+SECTOR:data_off+2*SECTOR]=boot_dir
     for i in range(kernel_clusters):
