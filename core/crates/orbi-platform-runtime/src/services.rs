@@ -773,7 +773,7 @@ mod tests {
         privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: true }).unwrap();
         assert!(!privacy.authorize(5, SensitiveCapability::Camera, sha256(b"other"), 20, &TestPrivacyAuthority { allowed: true }).unwrap());
         assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 20, &TestPrivacyAuthority { allowed: true }).unwrap());
-        assert!(!privacy.authorize(5, SensitiveCapability::Camera, digest, 20));
+        assert!(!privacy.authorize(5, SensitiveCapability::Camera, digest, 20, &TestPrivacyAuthority { allowed: true }).unwrap());
         let persistent =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, false).unwrap();
         privacy.grant(persistent, 20, &TestPrivacyAuthority { allowed: true }).unwrap();
