@@ -4,3 +4,6 @@
 *.py[cod]
 **/build/
 !**/Makefile
+
+# Locally compiled native supervisor helper
+platforms/linux/supervisor/native/orbi-clone3-launcher
