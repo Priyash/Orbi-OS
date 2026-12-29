@@ -8,9 +8,10 @@
 - Bounded accessibility input event validation.
 - Thermal/battery-aware CPU, memory and background budgets.
 - Owner-scoped file operations with traversal protection and authorization.
+- Bounded no_std Rust service lifecycle registry with owner identity, monotonic generations, fail-closed transition validation, required-service readiness gating and optional-service degradation.
 
 ## Validation
-Ten new core-service tests plus existing system-service tests cover ownership, capacity, expiration, revocation, invalid transitions, quarantine, path traversal, authorization and resource degradation.
+Ten new core-service tests plus existing system-service tests cover ownership, capacity, expiration, revocation, invalid transitions, quarantine, path traversal, authorization and resource degradation. Native Rust service lifecycle tests cover duplicate registration, capacity, required/optional readiness, stale generations and failure reporting; Rust workspace tests and Clippy pass in GitHub Actions.
 
 ## Remaining
-These are host-reference service contracts. Native OS daemons, compositor, VFS, package manager, hardware input stack, accessibility speech/caption implementations, persistent grants and device validation remain outstanding.
+The service catalog and lifecycle registry are contracts, not complete device daemons. Native notification/privacy daemons, compositor, VFS, package manager, hardware input stack, accessibility speech/caption implementations, persistent grants and device validation remain outstanding.
