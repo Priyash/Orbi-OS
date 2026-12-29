@@ -27,3 +27,7 @@ Orbi must provide the expected functionality of a complete operating system, whi
 
 ## Not yet production implementations
 This milestone is a service catalog/reference contract, not finished notification daemon, window manager, package manager, filesystem, driver stack, telephony stack, app runtime, accessibility engine, update client or shell. Those require subsequent implementation milestones and target hardware.
+
+## Branch continuation
+- Added signed, allowlisted device discovery contracts to Hardware Fabric, including hotplug sequence replay rejection and explicit removal/quarantine lifecycle.
+- Exposed device discovery through a capability-gated system service. This remains a host-reference contract pending real bus enumeration, driver sandboxing and hardware trust integration.
