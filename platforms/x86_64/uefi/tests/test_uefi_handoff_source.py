@@ -46,10 +46,12 @@ class UefiHandoffSourceTests(unittest.TestCase):
             "/* UEFI requires a fresh memory-map key", 1
         )[0]
         self.assertIn("ORBI_MAX_MEMORY_REGIONS", validator)
-        self.assertIn("kernel_usable", validator)
+        self.assertIn("kernel_loader_owned", validator)
         self.assertIn("framebuffer_reserved", validator)
         self.assertIn("NumberOfPages", validator)
         self.assertIn("ORBI_MAX_PHYSICAL_ADDRESS", validator)
+        self.assertIn("EfiLoaderCode/Data -> loader-owned", SOURCE)
+        self.assertIn("kind == 7", validator)
 
 if __name__ == "__main__":
     unittest.main()
