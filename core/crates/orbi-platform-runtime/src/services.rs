@@ -339,24 +339,29 @@ impl<const N: usize> PrivacyCenter<N> {
             })
         });
         let Some(index) = index else {
-            return false;
+            return Ok(false);
         };
         let Some(grant) = self.grants[index] else {
-            return false;
+            return Ok(false);
         };
         if grant.expires_at_ns <= now_ns {
             self.grants[index] = None;
-            return false;
+            return Ok(false);
         }
         if grant.one_shot {
             self.grants[index] = None;
         }
-        true
+        Ok(true)
     }
 
-    pub fn revoke(&mut self, subject: u64, capability: SensitiveCapability) -> bool {
-        if subject == 0 {
-            return false;
+    pub fn revoke<V: PrivacyAuthority>(
+        &mut self,
+        subject: u64,
+        capability: SensitiveCapability,
+        authority: &V,
+    ) -> Result<bool, RuntimeError> {
+        if subject == 0 || !authority.verify_revoke(subject, capability)? {
+            return Err(RuntimeError::IntegrityFailure);
         }
         let mut removed = false;
         for entry in &mut self.grants {
