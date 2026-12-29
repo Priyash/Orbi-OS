@@ -1599,6 +1599,7 @@ mod tests {
             .unwrap();
         let mut grandchild_req = request(&grandchild);
         grandchild_req.principal_id = "agent-grandchild";
+        grandchild_req.now_unix = 30;
         for _ in 0..2 {
             verify_access(&mut authority, grandchild_req.clone()).unwrap();
         }
