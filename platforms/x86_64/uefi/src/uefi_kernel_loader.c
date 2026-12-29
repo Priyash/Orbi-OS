@@ -63,6 +63,7 @@ typedef struct {
 typedef struct { uint8_t ident[16]; uint16_t type,machine; uint32_t version; uint64_t entry,phoff,shoff; uint32_t flags; uint16_t ehsize,phentsize,phnum,shentsize,shnum,shstrndx; } ELF_HDR;
 typedef struct { uint32_t type,flags; uint64_t offset,vaddr,paddr,filesz,memsz,align; } ELF_PH;
 #define EFI_SUCCESS 0ULL
+#define EFI_INVALID_PARAMETER EFIERR(2)
 #define EFIERR(x) (0x8000000000000000ULL|(x))
 #define EFI_INVALID_PARAMETER EFIERR(2)
 #define EFI_OUT_OF_RESOURCES EFIERR(9)
@@ -78,7 +79,9 @@ typedef struct { uint32_t type,flags; uint64_t offset,vaddr,paddr,filesz,memsz,a
 #define EFI_ERROR(s) (((s)&(1ULL<<63))!=0)
 #define PT_LOAD 1U
 #define PF_X 1U
-#define ORBI_DEV_UNSIGNED_BOOT 1
+#ifndef ORBI_DEV_UNSIGNED_BOOT
+#define ORBI_DEV_UNSIGNED_BOOT 0
+#endif
 
 static EFI_GUID loaded_image_guid={0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID simple_fs_guid={0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
@@ -128,11 +131,10 @@ static EFI_STATUS capture_map(EFI_BOOT_SERVICES *bs,EFI_MEMORY_DESCRIPTOR **desc
  st=bs->GetMemoryMap(bytes,*descs,key,ds,dv); if(EFI_ERROR(st)||*ds<sizeof(EFI_MEMORY_DESCRIPTOR)||*bytes==0||*bytes%*ds||*bytes/ *ds>256)return EFI_SECURITY_VIOLATION;
  return EFI_SUCCESS;
 }
-static void transfer_to_kernel(uint64_t entry,ORBI_HANDOFF *handoff,UINT64_PLACEHOLDER stack_top);
 EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  EFI_BOOT_SERVICES *bs; uint8_t *blob=0; UINTN blob_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st;
  EFI_PHYSICAL_ADDRESS stack=0; uint64_t stack_top; ORBI_HANDOFF *handoff;
- EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i;
+ EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i; int exited=0;
  if(!system||!system->BootServices)return EFI_INVALID_PARAMETER; bs=system->BootServices;
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,banner);
 #if !ORBI_DEV_UNSIGNED_BOOT
@@ -153,13 +155,17 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  /* No allocations, logging, or protocol calls between the final map and ExitBootServices. */
  for(i=0;i<4;i++){
   st=bs->ExitBootServices(image,map_key);
-  if(!EFI_ERROR(st))break;
+  if(!EFI_ERROR(st)){exited=1;break;}
   if(st!=EFI_INVALID_PARAMETER)return st;
   map_bytes=MAX_MAP_BYTES;st=bs->GetMemoryMap(&map_bytes,map,&map_key,&ds,&dv);
   if(EFI_ERROR(st)||ds<sizeof(EFI_MEMORY_DESCRIPTOR)||map_bytes==0||map_bytes%ds||map_bytes/ds>256)return EFI_SECURITY_VIOLATION;
   handoff->map_key=map_key;handoff->descriptor_version=dv;handoff->descriptor_size=(uint32_t)ds;handoff->region_count=(uint32_t)(map_bytes/ds);
  }
- if(EFI_ERROR(st))return st;
+ if(!exited)return EFI_INVALID_PARAMETER;
  __asm__ volatile("cli; cld; mov %0, %%rsp; mov %1, %%rdi; mov $120, %%rsi; jmp *%2"::"r"(stack_top),"r"(handoff),"r"(elf.entry):"memory","rdi","rsi");
  __builtin_unreachable();
 }
+
+/* Freestanding byte routines required by the ELF validator in the UEFI link. */
+void *memcpy(void *dst,const void *src,size_t n){uint8_t *d=(uint8_t *)dst;const uint8_t *s=(const uint8_t *)src;size_t i;for(i=0;i<n;i++)d[i]=s[i];return dst;}
+void *memset(void *dst,int value,size_t n){uint8_t *d=(uint8_t *)dst;size_t i;for(i=0;i<n;i++)d[i]=(uint8_t)value;return dst;}
