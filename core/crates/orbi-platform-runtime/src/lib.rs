@@ -174,6 +174,7 @@ pub enum MemoryKind {
     Mmio = 4,
     AcpiReclaimable = 5,
     AcpiNvs = 6,
+    Loader = 7,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -278,7 +279,7 @@ impl KernelHandoff {
             if region.base < previous_end || end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
                 return Err(RuntimeError::InvalidInput);
             }
-            if region.kind == MemoryKind::Usable
+            if region.kind == MemoryKind::Loader
                 && region.base <= self.kernel_base
                 && kernel_end <= end
             {
