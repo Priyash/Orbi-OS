@@ -14,7 +14,7 @@ _start:
 
     testq %rdi, %rdi
     jz .Lhalt
-    cmpq $120, %rsi
+    cmpq $152, %rsi
     jb .Lhalt
     testq $7, %rdi
     jne .Lhalt
@@ -24,7 +24,7 @@ _start:
     jne .Lhalt
     cmpw $1, 8(%rdi)
     jne .Lhalt
-    cmpw $120, 10(%rdi)
+    cmpw $152, 10(%rdi)
     jne .Lhalt
     cmpl $0x8664, 12(%rdi)
     jne .Lhalt
@@ -86,6 +86,25 @@ _start:
 .Lframebuffer_checked:
     testq $15, %rsp
     jne .Lhalt
+    /* ABI v2 appends the validated firmware memory-map and stack ranges. */
+    cmpq $0, 120(%rdi)
+    je .Lhalt
+    testq $7, 120(%rdi)
+    jne .Lhalt
+    cmpq $0, 128(%rdi)
+    je .Lhalt
+    cmpq $0, 136(%rdi)
+    je .Lhalt
+    cmpq $0, 144(%rdi)
+    je .Lhalt
+    /* C validator checks every descriptor, the map's own LoaderData ownership,
+       the handoff and complete stack ranges, and executable entry provenance. */
+    movq %rdi, %rbx
+    movq %rsp, %rsi
+    call orbi_validate_handoff_memory_map
+    testl %eax, %eax
+    jz .Lhalt
+    movq %rbx, %rdi
 
     /* Initialize COM1 for 115200 8N1. */
     movw $0x3f9, %dx
