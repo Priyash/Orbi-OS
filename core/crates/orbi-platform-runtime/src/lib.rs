@@ -823,4 +823,25 @@ mod tests {
         assert!(!registry.required_services_ready());
         assert!(registry.required_service_failed());
     }
+    #[test]
+    fn kernel_handoff_requires_framebuffer_in_reserved_or_mmio_region() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.framebuffer_base = 0x70_0000;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_unsupported_descriptor_version() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.descriptor_version = 2;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_kernel_image_over_limit() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.kernel_size = MAX_KERNEL_IMAGE_BYTES + 1;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+    }
+
 }
