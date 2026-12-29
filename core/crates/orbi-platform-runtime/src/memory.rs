@@ -372,7 +372,10 @@ mod tests {
         let before_pages = allocator.free_pages();
         let before_ranges = allocator.free_range_count();
         assert_eq!(
-            allocator.insert_range(PageRange { base: 0x2000, pages: 2 }),
+            allocator.insert_range(PageRange {
+                base: 0x2000,
+                pages: 2,
+            }),
             Err(RuntimeError::InvalidInput)
         );
         assert_eq!(allocator.free_pages(), before_pages);
