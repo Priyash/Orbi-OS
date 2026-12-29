@@ -12,5 +12,9 @@ crate-type = ["rlib", "staticlib"]
 [dependencies]
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["zeroize"] }
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = "warn"

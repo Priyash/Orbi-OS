@@ -1,5 +1,5 @@
 #![no_std]
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 //! Small no_std Ed25519 verification boundary for the x86_64 UEFI loader.
 //! Public-key selection and trust policy are deliberately outside this crate.
@@ -37,7 +37,8 @@ pub fn verify_ed25519(public_key: &[u8; 32], message: &[u8], signature: &[u8; 64
 /// C ABI uses fixed-size repr(C) values, avoiding raw pointers and unsafe slice
 /// construction at the Rust boundary. The message is the canonical 110-byte
 /// kernel-manifest v1 signature input.
-#[no_mangle]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
 pub extern "C" fn orbi_ed25519_verify(
     public_key: OrbiEd25519PublicKey,
     message: OrbiEd25519Message,
