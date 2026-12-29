@@ -3,8 +3,8 @@
 Date: 2026-12-29
 
 ## Results
-- Structural project validation: PASS (287 existing structural checks).
-- Kernel/UEFI handoff contract suite: PASS (10 tests).
+- Structural project validation: PASS (320 checks).
+- Kernel/UEFI handoff contract suite: PASS (10 Python tests); native platform runtime: 23 Rust unit tests pass, including handoff, SHA-256, service lifecycle and physical page allocator coverage.
 - Existing platform regression suites: PASS.
 - Native Linux supervisor helper: compiles with warnings-as-errors and hardening flags.
 - UEFI PE32+ EFI application: builds; FAT12 image generated and image tests pass.
