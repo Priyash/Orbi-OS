@@ -270,16 +270,24 @@ fn is_canonical(address: u64) -> bool {
 mod tests {
     use super::*;
 
+    #[derive(Clone, Copy)]
+    struct TestPage {
+        physical: u64,
+        entries: [u64; PAGE_ENTRIES],
+    }
+
     struct TestMemory {
         next_page: u64,
-        pages: std::collections::BTreeMap<u64, [u64; PAGE_ENTRIES]>,
+        pages: [Option<TestPage>; 16],
+        page_count: usize,
         nx: bool,
     }
     impl TestMemory {
         fn new() -> Self {
             Self {
                 next_page: 0x1000,
-                pages: std::collections::BTreeMap::new(),
+                pages: [None; 16],
+                page_count: 0,
                 nx: true,
             }
         }
@@ -288,24 +296,36 @@ mod tests {
         fn nx_supported(&self) -> bool {
             self.nx
         }
+
         fn allocate_zeroed_page(&mut self) -> Result<u64, RuntimeError> {
+            if self.page_count == self.pages.len() {
+                return Err(RuntimeError::CapacityExceeded);
+            }
             let page = self.next_page;
             self.next_page = self
                 .next_page
                 .checked_add(PAGE_SIZE)
                 .ok_or(RuntimeError::CapacityExceeded)?;
-            self.pages.insert(page, [0; PAGE_ENTRIES]);
+            self.pages[self.page_count] = Some(TestPage {
+                physical: page,
+                entries: [0; PAGE_ENTRIES],
+            });
+            self.page_count += 1;
             Ok(page)
         }
+
         fn read_entry(&self, table: u64, index: usize) -> Result<u64, RuntimeError> {
             if index >= PAGE_ENTRIES {
                 return Err(RuntimeError::InvalidInput);
             }
-            self.pages
-                .get(&table)
-                .map(|p| p[index])
+            self.pages[..self.page_count]
+                .iter()
+                .flatten()
+                .find(|page| page.physical == table)
+                .map(|page| page.entries[index])
                 .ok_or(RuntimeError::AdapterUnavailable)
         }
+
         fn write_entry(
             &mut self,
             table: u64,
@@ -315,11 +335,12 @@ mod tests {
             if index >= PAGE_ENTRIES {
                 return Err(RuntimeError::InvalidInput);
             }
-            let page = self
-                .pages
-                .get_mut(&table)
+            let page = self.pages[..self.page_count]
+                .iter_mut()
+                .flatten()
+                .find(|page| page.physical == table)
                 .ok_or(RuntimeError::AdapterUnavailable)?;
-            page[index] = value;
+            page.entries[index] = value;
             Ok(())
         }
     }
