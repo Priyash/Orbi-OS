@@ -10,6 +10,7 @@ import struct
 
 ELF_HEADER = struct.Struct("<16sHHIQQQIHHHHHH")
 PROGRAM_HEADER = struct.Struct("<IIQQQQQQ")
+SECTION_HEADER = struct.Struct("<IIQQQQIIQQ")
 MAX_IMAGE_BYTES = 512 * 1024 * 1024
 MAX_LOAD_SEGMENTS = 16
 PT_LOAD = 1
@@ -47,8 +48,8 @@ def parse_kernel_image(blob: bytes) -> KernelImage:
     view = memoryview(blob)
     if len(view) < ELF_HEADER.size or len(view) > MAX_IMAGE_BYTES:
         raise KernelImageError("image size outside supported bounds")
-    (ident, etype, machine, version, entry, _phoff, _shoff, _flags,
-     ehsize, phentsize, phnum, _shentsize, _shnum, _shstrndx) = ELF_HEADER.unpack_from(view)
+    (ident, etype, machine, version, entry, _phoff, shoff, _flags,
+     ehsize, phentsize, phnum, shentsize, shnum, _shstrndx) = ELF_HEADER.unpack_from(view)
     if ident[:4] != b"\x7fELF" or ident[4:7] != bytes((2, 1, 1)):
         raise KernelImageError("expected ELF64 little-endian version 1")
     if etype != 2 or machine != 0x3E or version != 1:
@@ -60,6 +61,19 @@ def parse_kernel_image(blob: bytes) -> KernelImage:
     ph_end = _phoff + phnum * phentsize
     if _phoff < ehsize or ph_end < _phoff or ph_end > len(view):
         raise KernelImageError("program-header table out of bounds")
+
+    if shnum:
+        if shentsize != SECTION_HEADER.size or shoff < ehsize or shoff > len(view) or shnum > 4096 or shnum > (len(view) - shoff) // shentsize:
+            raise KernelImageError("section-header table out of bounds")
+        for index in range(shnum):
+            section = SECTION_HEADER.unpack_from(view, shoff + index * shentsize)
+            section_type, section_offset, section_size = section[1], section[4], section[5]
+            if section_type in (4, 6, 9):
+                raise KernelImageError("relocation and dynamic sections are unsupported")
+            if section_type != 8 and (section_offset > len(view) or section_size > len(view) - section_offset):
+                raise KernelImageError("section file range out of bounds")
+    elif shoff != 0:
+        raise KernelImageError("section table offset set with zero section count")
 
     segments: list[LoadSegment] = []
     for index in range(phnum):
@@ -73,7 +87,7 @@ def parse_kernel_image(blob: bytes) -> KernelImage:
             raise KernelImageError("invalid PT_LOAD sizes")
         if p_offset + p_filesz < p_offset or p_offset + p_filesz > len(view):
             raise KernelImageError("PT_LOAD file range out of bounds")
-        if p_paddr == 0 or p_vaddr != p_paddr or p_paddr + p_memsz < p_paddr or p_paddr + p_memsz > (1 << 52):
+        if p_paddr == 0 or p_paddr % 4096 != 0 or p_vaddr != p_paddr or p_paddr + p_memsz < p_paddr or p_paddr + p_memsz > (1 << 52):
             raise KernelImageError("PT_LOAD physical range out of bounds")
         if p_vaddr + p_memsz < p_vaddr or p_vaddr + p_memsz > (1 << 52):
             raise KernelImageError("PT_LOAD virtual range out of bounds")
