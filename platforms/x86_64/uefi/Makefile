@@ -18,7 +18,7 @@ $(OUT)/kernel_manifest.obj: src/kernel_manifest.c src/kernel_manifest.h | $(OUT)
 $(OUT)/sha256.obj: src/sha256.c src/sha256.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/orbi_uefi_crypto.lib: | $(OUT)
-	$(CARGO) build --manifest-path ../../../core/Cargo.toml -p orbi-uefi-crypto --release --target x86_64-unknown-uefi
+	CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 $(CARGO) build --manifest-path ../../../core/Cargo.toml -p orbi-uefi-crypto --release --target x86_64-unknown-uefi
 	cp ../../../core/target/x86_64-unknown-uefi/release/orbi_uefi_crypto.lib $@
 $(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/sha256.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
