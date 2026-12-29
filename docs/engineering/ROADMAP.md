@@ -284,6 +284,8 @@ See `docs/MILESTONE_4.5.md` and `docs/VALIDATION_REPORT_4.5.md`. The host refere
 - [x] Add bounded accessibility/input event contract for pointer, keyboard, touch, switch, voice and screen-reader sources.
 - [x] Add thermal/battery-aware CPU, memory and background-work budgets.
 - [x] Add owner-scoped file service with path traversal rejection and authorization gates.
+- [x] Add fixed-capacity no_std Rust notification, privacy, surface, accessibility-input, workload-budget and scoped-file contracts with injected authorization verifiers.
+- [x] Add priority-ordered notification retrieval/eviction and purpose-bound, expiring, one-shot privacy grants with authorized revocation.
 - [ ] Integrate compositor, input drivers, notification daemon, persistent permission ledger, filesystem/VFS, package manager and app sandbox as native OS services.
 - [ ] Complete screen-reader speech, captions, magnification, switch scanning, localization and hardware input validation.
 - [ ] Validate power/thermal policies against real battery, thermal and suspend/resume hardware.
@@ -306,9 +308,11 @@ See `docs/PLATFORM_CAPABILITY_SALVAGE.md` for the adoption portfolio drawn from 
 - [x] Define and test a bounded x86_64 kernel image and UEFI handoff reference contract.
 - [x] Validate kernel bounds, entry offset, digest, memory-map ranges and key metadata.
 - [x] Reject overlapping/reserved memory, address overflow, invalid framebuffer and malformed architecture metadata.
-- [ ] Implement native signed kernel loading and UEFI `ExitBootServices` retry protocol.
-- [ ] Implement x86_64 page tables, physical allocator, exception/interrupt handling and timer.
-- [ ] Boot under QEMU/OVMF and validate on physical reference hardware.
+- [x] Add domain-separated signed-kernel manifest, digest, signature-verifier and two-phase anti-rollback contracts.
+- [x] Add native x86_64 handoff ABI, loader-owned memory classification, fixed-capacity physical allocator and bounded four-level W^X page-table builder.
+- [x] Add GDT/TSS and IDT descriptor contracts, CPU-feature gate and ordered kernel bring-up state machine including firmware ExitBootServices completion.
+- [ ] Implement the actual UEFI signed kernel loader, load GDT/IDT and CR3, configure APIC/PIC/timer hardware, install exception stubs and start the scheduler.
+- [ ] Boot the kernel under QEMU/OVMF and validate on physical reference hardware.
 
 This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.md`.
 
