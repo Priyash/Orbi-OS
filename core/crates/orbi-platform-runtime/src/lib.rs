@@ -623,22 +623,15 @@ pub enum ServiceOperation {
     InstallUpdate,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AuthorizationGrants {
-    pub operations: u16,
-}
-
-impl AuthorizationGrants {
-    pub const NONE: Self = Self { operations: 0 };
-
-    pub const fn with(mut self, operation: ServiceOperation) -> Self {
-        self.operations |= 1u16 << operation as u8;
-        self
-    }
-
-    const fn contains(self, operation: ServiceOperation) -> bool {
-        self.operations & (1u16 << operation as u8) != 0
-    }
+/// Trust Authority adapter for exact, operation-scoped grants. Production
+/// implementations must bind the decision to the authenticated caller, purpose,
+/// resource and current revocation epoch; caller-supplied bitsets are not authority.
+pub trait ServiceGrantVerifier {
+    fn verify(
+        &self,
+        service: SystemService,
+        operation: ServiceOperation,
+    ) -> Result<bool, RuntimeError>;
 }
 
 pub struct SystemServiceRegistry {
@@ -683,11 +676,11 @@ impl SystemServiceRegistry {
         }
     }
 
-    pub const fn authorize(
+    pub fn authorize<V: ServiceGrantVerifier>(
         &self,
         service: SystemService,
         operation: ServiceOperation,
-        grants: AuthorizationGrants,
+        verifier: &V,
     ) -> Result<(), RuntimeError> {
         if !self.available(service) {
             return Err(RuntimeError::AdapterUnavailable);
@@ -700,20 +693,12 @@ impl SystemServiceRegistry {
                     SystemService::PermissionManager | SystemService::PrivacyDashboard
                 ) =>
             {
-                if grants.contains(operation) {
-                    Ok(())
-                } else {
-                    Err(RuntimeError::IntegrityFailure)
-                }
+                Self::verify_grant(verifier, service, operation)
             }
             ServiceOperation::ReadUserFile | ServiceOperation::ShareFile
                 if matches!(service, SystemService::FilesAndSharing) =>
             {
-                if grants.contains(operation) {
-                    Ok(())
-                } else {
-                    Err(RuntimeError::IntegrityFailure)
-                }
+                Self::verify_grant(verifier, service, operation)
             }
             ServiceOperation::EnrollDevice | ServiceOperation::AdmitDevice
                 if matches!(
@@ -721,20 +706,24 @@ impl SystemServiceRegistry {
                     SystemService::DeviceContinuity | SystemService::DeviceDiscovery
                 ) =>
             {
-                if grants.contains(operation) {
-                    Ok(())
-                } else {
-                    Err(RuntimeError::IntegrityFailure)
-                }
+                Self::verify_grant(verifier, service, operation)
             }
             ServiceOperation::InstallUpdate if matches!(service, SystemService::UpdateRecovery) => {
-                if grants.contains(operation) {
-                    Ok(())
-                } else {
-                    Err(RuntimeError::IntegrityFailure)
-                }
+                Self::verify_grant(verifier, service, operation)
             }
             _ => Err(RuntimeError::InvalidInput),
+        }
+    }
+
+    fn verify_grant<V: ServiceGrantVerifier>(
+        verifier: &V,
+        service: SystemService,
+        operation: ServiceOperation,
+    ) -> Result<(), RuntimeError> {
+        if verifier.verify(service, operation)? {
+            Ok(())
+        } else {
+            Err(RuntimeError::IntegrityFailure)
         }
     }
 }
@@ -1147,27 +1136,42 @@ mod tests {
         assert!(!registry.available(SystemService::UpdateRecovery));
     }
 
+    struct TestGrantVerifier {
+        allowed: bool,
+    }
+
+    impl ServiceGrantVerifier for TestGrantVerifier {
+        fn verify(
+            &self,
+            _service: SystemService,
+            _operation: ServiceOperation,
+        ) -> Result<bool, RuntimeError> {
+            Ok(self.allowed)
+        }
+    }
+
     #[test]
-    fn sensitive_service_operations_fail_closed_without_exact_grant() {
+    fn sensitive_service_operations_require_trusted_exact_grant_verification() {
         let profile = DeviceProfile {
             surfaces: capability::DISPLAY,
             features: capability::SECURE_STORAGE | capability::VERIFIED_BOOT,
         };
         let registry = SystemServiceRegistry::new(profile);
+        let denied = TestGrantVerifier { allowed: false };
+        let allowed = TestGrantVerifier { allowed: true };
         assert_eq!(
             registry.authorize(
                 SystemService::PermissionManager,
                 ServiceOperation::GrantPermission,
-                AuthorizationGrants::NONE
+                &denied
             ),
             Err(RuntimeError::IntegrityFailure)
         );
-        let grants = AuthorizationGrants::NONE.with(ServiceOperation::GrantPermission);
         assert_eq!(
             registry.authorize(
                 SystemService::PermissionManager,
                 ServiceOperation::GrantPermission,
-                grants
+                &allowed
             ),
             Ok(())
         );
@@ -1175,24 +1179,24 @@ mod tests {
             registry.authorize(
                 SystemService::PermissionManager,
                 ServiceOperation::InstallUpdate,
-                grants
+                &allowed
             ),
             Err(RuntimeError::InvalidInput)
         );
     }
 
     #[test]
-    fn service_registry_rejects_unavailable_service_even_with_grant() {
+    fn service_registry_rejects_unavailable_service_before_grant_verification() {
         let registry = SystemServiceRegistry::new(DeviceProfile {
             surfaces: 0,
             features: 0,
         });
-        let grants = AuthorizationGrants::NONE.with(ServiceOperation::EnrollDevice);
+        let allowed = TestGrantVerifier { allowed: true };
         assert_eq!(
             registry.authorize(
                 SystemService::DeviceContinuity,
                 ServiceOperation::EnrollDevice,
-                grants
+                &allowed
             ),
             Err(RuntimeError::AdapterUnavailable)
         );
