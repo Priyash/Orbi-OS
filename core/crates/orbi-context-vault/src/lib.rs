@@ -732,15 +732,48 @@ mod tests {
         let verifier =
             CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
         assert_eq!(
-            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
+            verifier.verify_for(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: "task-42",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "prepare-approved-summary",
+                    audience: "device-local-agent-1",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 150
+                }
+            ),
             Ok(())
         );
         assert_eq!(
-            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "other-device", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
+            verifier.verify_for(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: "task-42",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "prepare-approved-summary",
+                    audience: "other-device",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 150
+                }
+            ),
             Err(VaultError::BindingMismatch)
         );
         assert_eq!(
-            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-43", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
+            verifier.verify_for(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: "task-43",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "prepare-approved-summary",
+                    audience: "device-local-agent-1",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 150
+                }
+            ),
             Err(VaultError::BindingMismatch)
         );
     }
@@ -772,11 +805,35 @@ mod tests {
             150,
         );
         assert_eq!(
-            verifier.verify_for_delivery(&capsule, CapsuleDeliveryContext { task_id: binding.0, owner_id: binding.1, agent_id: binding.2, purpose: binding.3, audience: binding.4, audience_kind: binding.5, now_unix: binding.6 }, &TestStatus { active: true }),
+            verifier.verify_for_delivery(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: binding.0,
+                    owner_id: binding.1,
+                    agent_id: binding.2,
+                    purpose: binding.3,
+                    audience: binding.4,
+                    audience_kind: binding.5,
+                    now_unix: binding.6
+                },
+                &TestStatus { active: true }
+            ),
             Ok(())
         );
         assert_eq!(
-            verifier.verify_for_delivery(&capsule, CapsuleDeliveryContext { task_id: binding.0, owner_id: binding.1, agent_id: binding.2, purpose: binding.3, audience: binding.4, audience_kind: binding.5, now_unix: binding.6 }, &TestStatus { active: false }),
+            verifier.verify_for_delivery(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: binding.0,
+                    owner_id: binding.1,
+                    agent_id: binding.2,
+                    purpose: binding.3,
+                    audience: binding.4,
+                    audience_kind: binding.5,
+                    now_unix: binding.6
+                },
+                &TestStatus { active: false }
+            ),
             Err(VaultError::ApprovalDenied)
         );
     }
@@ -787,7 +844,19 @@ mod tests {
             CapsuleVerifier::new("context-key-1".into(), signer().verifying_key_bytes()).unwrap();
         let oversized = vec![0_u8; MAX_SERIALIZED_CAPSULE_BYTES + 1];
         assert!(matches!(
-            verifier.decode_and_verify_for_delivery(&oversized, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "p", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }, &TestStatus { active: true }),
+            verifier.decode_and_verify_for_delivery(
+                &oversized,
+                CapsuleDeliveryContext {
+                    task_id: "task-42",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "p",
+                    audience: "device-local-agent-1",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 150
+                },
+                &TestStatus { active: true }
+            ),
             Err(VaultError::PayloadTooLarge)
         ));
     }
@@ -857,7 +926,18 @@ mod tests {
         let verifier =
             CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
         assert_eq!(
-            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 150 }),
+            verifier.verify_for(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: "task-42",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "prepare-approved-summary",
+                    audience: "device-local-agent-1",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 150
+                }
+            ),
             Err(VaultError::InvalidSignature)
         );
     }
@@ -880,11 +960,33 @@ mod tests {
         let verifier =
             CapsuleVerifier::new("context-key-1".into(), signing.verifying_key_bytes()).unwrap();
         assert_eq!(
-            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 200 }),
+            verifier.verify_for(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: "task-42",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "prepare-approved-summary",
+                    audience: "device-local-agent-1",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 200
+                }
+            ),
             Err(VaultError::Expired)
         );
         assert_eq!(
-            verifier.verify_for(&capsule, CapsuleDeliveryContext { task_id: "task-42", owner_id: "owner-1", agent_id: "agent-1", purpose: "prepare-approved-summary", audience: "device-local-agent-1", audience_kind: CapsuleAudienceKind::LocalAgent, now_unix: 300 }),
+            verifier.verify_for(
+                &capsule,
+                CapsuleDeliveryContext {
+                    task_id: "task-42",
+                    owner_id: "owner-1",
+                    agent_id: "agent-1",
+                    purpose: "prepare-approved-summary",
+                    audience: "device-local-agent-1",
+                    audience_kind: CapsuleAudienceKind::LocalAgent,
+                    now_unix: 300
+                }
+            ),
             Err(VaultError::Expired)
         );
     }
