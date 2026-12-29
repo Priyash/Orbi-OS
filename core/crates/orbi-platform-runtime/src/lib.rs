@@ -379,6 +379,139 @@ pub fn sha256(input: &[u8]) -> [u8; 32] {
     digest
 }
 
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ServiceState {
+    Registered,
+    Starting,
+    Ready,
+    Degraded,
+    Stopping,
+    Stopped,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ServiceRecord {
+    pub descriptor: ServiceDescriptor,
+    pub owner_id: u64,
+    pub state: ServiceState,
+    pub generation: u64,
+}
+
+/// Fixed-capacity service lifecycle registry for early boot and constrained nodes.
+pub struct ServiceRegistry<const N: usize> {
+    records: [Option<ServiceRecord>; N],
+    len: usize,
+}
+
+impl<const N: usize> ServiceRegistry<N> {
+    pub const fn new() -> Self {
+        Self {
+            records: [None; N],
+            len: 0,
+        }
+    }
+
+    pub const fn len(&self) -> usize {
+        self.len
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    pub fn register(
+        &mut self,
+        descriptor: ServiceDescriptor,
+        owner_id: u64,
+    ) -> Result<usize, RuntimeError> {
+        let name_len = descriptor.name_len as usize;
+        if owner_id == 0
+            || descriptor.abi != ABI_VERSION
+            || name_len == 0
+            || name_len > MAX_SERVICE_NAME
+            || !descriptor.name[..name_len]
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-' || *byte == b'_')
+        {
+            return Err(RuntimeError::InvalidInput);
+        }
+        if self.records[..self.len].iter().flatten().any(|record| {
+            record.descriptor.name_len == descriptor.name_len
+                && record.descriptor.name[..name_len] == descriptor.name[..name_len]
+        }) {
+            return Err(RuntimeError::InvalidInput);
+        }
+        if self.len == N {
+            return Err(RuntimeError::CapacityExceeded);
+        }
+        let index = self.len;
+        self.records[index] = Some(ServiceRecord {
+            descriptor,
+            owner_id,
+            state: ServiceState::Registered,
+            generation: 0,
+        });
+        self.len += 1;
+        Ok(index)
+    }
+
+    pub fn get(&self, index: usize) -> Option<&ServiceRecord> {
+        self.records.get(index).and_then(Option::as_ref)
+    }
+
+    pub fn transition(
+        &mut self,
+        index: usize,
+        next: ServiceState,
+        generation: u64,
+    ) -> Result<(), RuntimeError> {
+        let record = self.records.get_mut(index)
+            .and_then(Option::as_mut)
+            .ok_or(RuntimeError::InvalidInput)?;
+        let valid = matches!(
+            (record.state, next),
+            (ServiceState::Registered, ServiceState::Starting)
+                | (ServiceState::Starting, ServiceState::Ready)
+                | (ServiceState::Starting, ServiceState::Degraded)
+                | (ServiceState::Starting, ServiceState::Failed)
+                | (ServiceState::Ready, ServiceState::Degraded)
+                | (ServiceState::Ready, ServiceState::Stopping)
+                | (ServiceState::Degraded, ServiceState::Ready)
+                | (ServiceState::Degraded, ServiceState::Stopping)
+                | (ServiceState::Degraded, ServiceState::Failed)
+                | (ServiceState::Failed, ServiceState::Starting)
+                | (ServiceState::Stopping, ServiceState::Stopped)
+                | (ServiceState::Stopped, ServiceState::Starting)
+        );
+        if !valid || generation <= record.generation {
+            return Err(RuntimeError::InvalidTransition);
+        }
+        record.state = next;
+        record.generation = generation;
+        Ok(())
+    }
+
+    pub fn required_services_ready(&self) -> bool {
+        self.records[..self.len].iter().flatten().all(|record| {
+            !record.descriptor.required || record.state == ServiceState::Ready
+        })
+    }
+
+    pub fn required_service_failed(&self) -> bool {
+        self.records[..self.len].iter().flatten().any(|record| {
+            record.descriptor.required && record.state == ServiceState::Failed
+        })
+    }
+}
+
+impl<const N: usize> Default for ServiceRegistry<N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -592,4 +725,64 @@ mod tests {
             Err(RuntimeError::IntegrityFailure)
         );
     }
+    #[test]
+    fn service_registry_enforces_capacity_identity_and_unique_names() {
+        let mut registry = ServiceRegistry::<1>::new();
+        let descriptor = ServiceDescriptor::new(b"orbi-notify", true).unwrap();
+        assert_eq!(registry.register(descriptor, 1), Ok(0));
+        assert_eq!(registry.register(descriptor, 2), Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            registry.register(ServiceDescriptor::new(b"orbi-files", false).unwrap(), 3),
+            Err(RuntimeError::CapacityExceeded)
+        );
+        assert_eq!(
+            registry.register(ServiceDescriptor::new(b"orbi-files", false).unwrap(), 0),
+            Err(RuntimeError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn required_service_gates_runtime_readiness() {
+        let mut registry = ServiceRegistry::<2>::new();
+        let required = registry.register(ServiceDescriptor::new(b"orbi-trust", true).unwrap(), 10).unwrap();
+        let optional = registry.register(ServiceDescriptor::new(b"orbi-widgets", false).unwrap(), 11).unwrap();
+        assert!(!registry.required_services_ready());
+        registry.transition(required, ServiceState::Starting, 1).unwrap();
+        registry.transition(required, ServiceState::Ready, 2).unwrap();
+        registry.transition(optional, ServiceState::Starting, 1).unwrap();
+        registry.transition(optional, ServiceState::Failed, 2).unwrap();
+        assert!(registry.required_services_ready());
+        assert!(!registry.required_service_failed());
+    }
+
+    #[test]
+    fn service_registry_rejects_stale_generations_and_invalid_transitions() {
+        let mut registry = ServiceRegistry::<1>::new();
+        let index = registry.register(ServiceDescriptor::new(b"orbi-files", true).unwrap(), 7).unwrap();
+        assert_eq!(
+            registry.transition(index, ServiceState::Ready, 1),
+            Err(RuntimeError::InvalidTransition)
+        );
+        registry.transition(index, ServiceState::Starting, 2).unwrap();
+        assert_eq!(
+            registry.transition(index, ServiceState::Ready, 2),
+            Err(RuntimeError::InvalidTransition)
+        );
+        registry.transition(index, ServiceState::Ready, 3).unwrap();
+        registry.transition(index, ServiceState::Stopping, 4).unwrap();
+        registry.transition(index, ServiceState::Stopped, 5).unwrap();
+        registry.transition(index, ServiceState::Starting, 6).unwrap();
+        assert_eq!(registry.get(index).unwrap().generation, 6);
+    }
+
+    #[test]
+    fn required_service_failure_is_reported() {
+        let mut registry = ServiceRegistry::<1>::new();
+        let index = registry.register(ServiceDescriptor::new(b"orbi-trust", true).unwrap(), 9).unwrap();
+        registry.transition(index, ServiceState::Starting, 1).unwrap();
+        registry.transition(index, ServiceState::Failed, 2).unwrap();
+        assert!(!registry.required_services_ready());
+        assert!(registry.required_service_failed());
+    }
+
 }
