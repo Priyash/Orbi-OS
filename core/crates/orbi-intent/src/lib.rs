@@ -212,13 +212,6 @@ impl IntentGraph {
             if node.max_runtime_seconds == 0 {
                 return Err(GraphError::InvalidRuntime(node.node_id.clone()));
             }
-            if node.side_effect == SideEffectClass::NonIdempotentWrite
-                && node.approval != ApprovalRequirement::ExactHumanApproval
-            {
-                return Err(GraphError::NonIdempotentWriteNeedsApproval(
-                    node.node_id.clone(),
-                ));
-            }
             if node.side_effect == SideEffectClass::IdempotentWrite
                 && node
                     .downstream_idempotency_key
@@ -260,6 +253,14 @@ impl IntentGraph {
                         node.node_id.clone(),
                     ));
                 }
+            }
+
+            if node.side_effect == SideEffectClass::NonIdempotentWrite
+                && node.approval != ApprovalRequirement::ExactHumanApproval
+            {
+                return Err(GraphError::NonIdempotentWriteNeedsApproval(
+                    node.node_id.clone(),
+                ));
             }
         }
 
@@ -520,6 +521,7 @@ mod tests {
     #[test]
     fn external_communication_capability_requires_exact_approval() {
         let mut task = node("send-message");
+        task.side_effect = SideEffectClass::NonIdempotentWrite;
         task.required_capabilities.push(CapabilityNeed {
             object_type: "message_draft".into(),
             object_id: "draft-1".into(),
