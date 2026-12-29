@@ -58,7 +58,9 @@ impl TaskStateSegment {
             return None;
         }
         let offset = 36 + index * 8;
-        Some(u64::from_le_bytes(self.bytes[offset..offset + 8].try_into().ok()?))
+        Some(u64::from_le_bytes(
+            self.bytes[offset..offset + 8].try_into().ok()?,
+        ))
     }
 
     pub const fn io_map_base(&self) -> u16 {
