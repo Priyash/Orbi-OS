@@ -19,9 +19,9 @@ def fixture(*, flags=(5, 6), entry=0x100000, bad_file_range=False,
                       EH.size, PH.size, phnum, 0, 0, 0)
     offset = EH.size + phnum * PH.size
     p1 = PH.pack(2 if dynamic else 1, flags[0], offset if not bad_file_range else 0x10000,
-                 0x100000, 0x100000, 16, 32, 0x1000)
+                 0x100000, 0x100000, 16, 32, 1)
     p2addr = 0x100010 if overlap else 0x102000
-    p2 = PH.pack(1, flags[1], offset + 16, p2addr, p2addr, 8, 16, 0x1000)
+    p2 = PH.pack(1, flags[1], offset + 16, p2addr, p2addr, 8, 16, 1)
     return headers + p1 + p2 + bytes(24)
 
 
