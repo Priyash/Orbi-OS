@@ -12,7 +12,6 @@
 #define TPM_NV_AUTHWRITE 0x00000004U
 #define TPM_NV_AUTHREAD 0x00040000U
 #define TPM_NV_NO_DA 0x02000000U
-#define TPM_NV_ORDERLY 0x04000000U
 #define TPM_NV_WRITTEN 0x20000000U
 #define TPM_RESPONSE_BYTES 128U
 
@@ -28,9 +27,6 @@ static uint64_t be64(const uint8_t *p) {
 static void put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
 static void put32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
-}
-static void put64(uint8_t *p, uint64_t v) {
-    for (size_t i = 0; i < 8; ++i) p[7 - i] = (uint8_t)(v >> (i * 8));
 }
 static int all_zero(const uint8_t *p, size_t n) {
     uint8_t value = 0;
@@ -57,7 +53,7 @@ static int read_public(ORBI_TPM2_SUBMIT submit, void *context, uint32_t index) {
     uint16_t name_alg, data_bytes;
     size_t offset;
     const uint32_t required = TPM_NV_COUNTER | TPM_NV_AUTHREAD | TPM_NV_AUTHWRITE | TPM_NV_NO_DA;
-    const uint32_t allowed = required | TPM_NV_ORDERLY | TPM_NV_WRITTEN;
+    const uint32_t allowed = required | TPM_NV_WRITTEN;
     put16(command, TPM_ST_NO_SESSIONS);
     put32(command + 2, sizeof(command));
     put32(command + 6, TPM_CC_NV_READ_PUBLIC);

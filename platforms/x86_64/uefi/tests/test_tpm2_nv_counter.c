@@ -9,6 +9,7 @@
 #define CC_NV_READ 0x14eU
 #define CC_NV_READ_PUBLIC 0x169U
 #define NV_ATTRS (0x10U | 0x00040000U | 0x00000004U | 0x02000000U | 0x20000000U)
+#define NV_ORDERLY 0x04000000U
 typedef struct {
     uint64_t counter;
     uint8_t auth[32];
@@ -60,6 +61,7 @@ int main(void){
     if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,4,&result))return 5;
     auth[0]^=0xff;if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 6;auth[0]^=0xff;
     t.attributes=NV_ATTRS|0x00000002U;if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 7;t.attributes=NV_ATTRS;
+    t.attributes=NV_ATTRS|NV_ORDERLY;if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 12;t.attributes=NV_ATTRS;
     t.malformed_public=1;if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 8;t.malformed_public=0;
     if(orbi_tpm2_nv_counter_advance(submit,&t,t.index+1,auth,3,&result))return 9;
     memset(auth,0,sizeof(auth));if(orbi_tpm2_nv_counter_advance(submit,&t,t.index,auth,3,&result))return 10;
