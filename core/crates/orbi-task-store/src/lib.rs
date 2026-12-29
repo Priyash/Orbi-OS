@@ -687,8 +687,7 @@ fn hash_lease_token(token: &str) -> String {
     digest
         .iter()
         .map(|byte| format!("{byte:02x}"))
-        .collect::<Vec<_>>()
-        .join("")
+        .collect::<String>()
 }
 
 fn hash_evidence_ref(evidence_ref: &str) -> String {
@@ -696,8 +695,7 @@ fn hash_evidence_ref(evidence_ref: &str) -> String {
     digest
         .iter()
         .map(|byte| format!("{byte:02x}"))
-        .collect::<Vec<_>>()
-        .join("")
+        .collect::<String>()
 }
 
 fn parse_state(value: &str) -> Option<TaskState> {
@@ -726,8 +724,7 @@ fn safe_code(value: &str, max_len: usize) -> String {
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .take(max_len)
-        .collect::<Vec<_>>()
-        .join("")
+        .collect::<String>()
 }
 
 #[cfg(test)]
