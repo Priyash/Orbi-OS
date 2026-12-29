@@ -22,8 +22,9 @@ Orbi must provide the expected functionality of a complete operating system, whi
 
 ## Delivered
 - Native `orbi-platform-runtime` now contains a fixed-capacity, no-allocation OS service registry with explicit device-surface and hardware-feature negotiation.
-- Sensitive operations use exact-operation grant bits and fail closed when the service is unavailable or the requested grant is absent.
-- Regression tests cover headless degradation, secure-storage/verified-boot feature dependencies, exact grants and unavailable-service denial.
+- Sensitive operations require an injected ServiceGrantVerifier adapter; the registry never accepts a caller-constructed grant bitset.
+- Native ServiceRegistry provides bounded owner-scoped lifecycle transitions, monotonic generations and required-service readiness gates.
+- Rust tests cover headless degradation, secure-storage/verified-boot feature dependencies, trusted grant-verifier decisions and unavailable-service denial.
 - `services/core/system_services.py` defines device profiles, service catalog, hardware/surface feature negotiation and explicit authorization checks for sensitive operations.
 - Headless and constrained nodes degrade gracefully; role names do not imply hardware security features.
 - Regression tests cover full-device availability, headless degradation, permission enforcement, malformed device profiles, invalid authorization inputs, unknown-service fail-closed behavior and verified-boot feature requirements.
