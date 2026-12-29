@@ -36,6 +36,8 @@ def main(src,dst,kernel_path=None):
     kernel_first=4 if kernel else 0
     clusters=math.ceil(len(payload)/SECTOR); first=4+kernel_clusters
     if kernel: root[32:64]=entry('KERNEL.ELF',0x20,kernel_first,len(kernel))
+    image[root_off:root_off+len(root)]=root
+    if kernel_clusters + clusters > (TOTAL - DATA_START): raise SystemExit('FAT12 data area capacity exceeded')
     boot_dir[64:96]=entry('BOOTX64.EFI',0x20,first,len(payload))
     image[data_off:data_off+SECTOR]=efi_dir; image[data_off+SECTOR:data_off+2*SECTOR]=boot_dir
     for i in range(kernel_clusters):
