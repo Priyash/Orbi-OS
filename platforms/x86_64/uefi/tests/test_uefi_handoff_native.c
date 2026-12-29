@@ -8,7 +8,7 @@ static UINTN get_map_calls;
 static UINTN exit_calls;
 
 static EFI_MEMORY_DESCRIPTOR mock_descriptors[2] = {
-    {7, 0, 0x100000, 0, 0x400, 0},
+    {2, 0, 0x100000, 0, 0x400, 0},
     {11, 0, 0x800000, 0, 0x100, 0},
 };
 
