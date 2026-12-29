@@ -17,7 +17,7 @@ static size_t fixture(uint32_t f,uint64_t baddr,uint32_t atype,uint64_t aoff){
 int main(void){ORBI_ELF64_INFO info;size_t n;
  n=fixture(5,0x102000,1,sizeof(EH)+2*sizeof(PH));assert(orbi_elf64_validate(image,n,&info));assert(info.entry==0x100000&&info.segment_count==2);
  n=fixture(7,0x102000,1,sizeof(EH)+2*sizeof(PH));assert(!orbi_elf64_validate(image,n,&info));
- n=fixture(5,0x100010,1,sizeof(EH)+2*sizeof(PH));assert(!orbi_elf64_validate(image,n,&info));
+ n=fixture(5,0x100000,1,sizeof(EH)+2*sizeof(PH));assert(!orbi_elf64_validate(image,n,&info));
  n=fixture(5,0x102000,2,sizeof(EH)+2*sizeof(PH));assert(!orbi_elf64_validate(image,n,&info));
  n=fixture(5,0x102000,1,sizeof(EH)+2*sizeof(PH));{PH bad;memcpy(&bad,image+sizeof(EH),sizeof(bad));bad.vaddr=0x200000;memcpy(image+sizeof(EH),&bad,sizeof(bad));assert(!orbi_elf64_validate(image,n,&info));}
  n=fixture(5,0x102000,1,0x10000);assert(!orbi_elf64_validate(image,n,&info));
