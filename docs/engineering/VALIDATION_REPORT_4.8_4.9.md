@@ -24,4 +24,4 @@
 - Rust workspace commands remain unexecuted locally because `cargo` and `rustc` are not installed. QEMU/OVMF and physical hardware boot remain untested.
 
 ## Connected GitHub repository CI status
-The engineering baseline is synchronized to the dedicated branch `milestone/4.7-5.0-native-os`. GitHub Actions run #49 (`52522452368`) passed both the trusted Rust job (formatting, workspace tests and Clippy) and the host platform/Fabric/service regression job. Work remains isolated on this branch; no pull request has been opened and nothing has been merged.
+The engineering baseline is synchronized to the dedicated branch `milestone/4.7-5.0-native-os`. GitHub Actions run #55 (`52522940729`) passed both the trusted Rust job (formatting, workspace tests and Clippy) and the host platform/Fabric/service regression job, including the bounded service lifecycle registry and physical page allocator. Work remains isolated on this branch; no pull request has been opened and nothing has been merged.
