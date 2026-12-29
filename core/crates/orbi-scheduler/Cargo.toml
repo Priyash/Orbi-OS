@@ -6,7 +6,6 @@ license.workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-orbi-types = { path = "../orbi-types" }
 
 [lints]
 workspace = true

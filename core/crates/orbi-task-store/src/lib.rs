@@ -677,8 +677,7 @@ fn generate_lease_token() -> Result<String, StoreError> {
     let token = bytes
         .iter()
         .map(|byte| format!("{byte:02x}"))
-        .collect::<Vec<_>>()
-        .join("");
+        .collect::<String>();
     bytes.zeroize();
     Ok(token)
 }

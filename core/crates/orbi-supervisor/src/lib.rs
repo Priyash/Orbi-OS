@@ -10,7 +10,7 @@ use std::fmt;
 use std::sync::{Mutex, MutexGuard};
 
 use orbi_worker_lifecycle::{
-    LifecycleError, ResetBackendError, WorkerResetBackend, WorkerSlot, WorkerState,
+    LifecycleError, WorkerResetBackend, WorkerSlot, WorkerState,
 };
 
 pub const WORKER_SLOT_COUNT: usize = 4;
@@ -190,6 +190,7 @@ fn valid_task_id(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use orbi_worker_lifecycle::ResetBackendError;
     use orbi_worker_lifecycle::ResetStage;
     use std::sync::Arc;
     use std::thread;
