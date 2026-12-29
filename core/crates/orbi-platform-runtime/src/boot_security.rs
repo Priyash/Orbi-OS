@@ -51,10 +51,18 @@ pub struct VerifiedKernelManifest {
 }
 
 impl VerifiedKernelManifest {
-    pub const fn image_size(&self) -> u64 { self.image_size }
-    pub const fn entry_offset(&self) -> u64 { self.entry_offset }
-    pub const fn rollback_index(&self) -> u64 { self.rollback_index }
-    pub const fn image_sha256(&self) -> [u8; 32] { self.image_sha256 }
+    pub const fn image_size(&self) -> u64 {
+        self.image_size
+    }
+    pub const fn entry_offset(&self) -> u64 {
+        self.entry_offset
+    }
+    pub const fn rollback_index(&self) -> u64 {
+        self.rollback_index
+    }
+    pub const fn image_sha256(&self) -> [u8; 32] {
+        self.image_sha256
+    }
 
     /// Called only after the kernel reports successful health confirmation.
     pub fn confirm_healthy_boot<R: KernelRollbackStore>(
@@ -135,12 +143,20 @@ mod tests {
 
     struct TestVerifier;
     impl KernelSignatureVerifier for TestVerifier {
-        fn verify(&self, key_id: &[u8; 32], message: &[u8], signature: &[u8; 64])
-            -> Result<bool, RuntimeError> {
-            if key_id != &[0x11; 32] { return Ok(false); }
+        fn verify(
+            &self,
+            key_id: &[u8; 32],
+            message: &[u8],
+            signature: &[u8; 64],
+        ) -> Result<bool, RuntimeError> {
+            if key_id != &[0x11; 32] {
+                return Ok(false);
+            }
             let first = sha256(message);
             let mut reversed = [0u8; KERNEL_MANIFEST_MESSAGE_BYTES];
-            for (dst, src) in reversed.iter_mut().zip(message.iter().rev()) { *dst = *src; }
+            for (dst, src) in reversed.iter_mut().zip(message.iter().rev()) {
+                *dst = *src;
+            }
             let second = sha256(&reversed);
             Ok(signature[..32] == first && signature[32..] == second)
         }
@@ -153,14 +169,20 @@ mod tests {
         confirmed: Option<u64>,
     }
     impl KernelRollbackStore for TestRollback {
-        fn accepted_floor(&self) -> Result<u64, RuntimeError> { Ok(self.floor) }
+        fn accepted_floor(&self) -> Result<u64, RuntimeError> {
+            Ok(self.floor)
+        }
         fn stage_candidate(&mut self, index: u64) -> Result<(), RuntimeError> {
-            if index < self.floor { return Err(RuntimeError::IntegrityFailure); }
+            if index < self.floor {
+                return Err(RuntimeError::IntegrityFailure);
+            }
             self.staged = Some(index);
             Ok(())
         }
         fn confirm_candidate(&mut self, index: u64) -> Result<(), RuntimeError> {
-            if self.staged != Some(index) { return Err(RuntimeError::InvalidTransition); }
+            if self.staged != Some(index) {
+                return Err(RuntimeError::InvalidTransition);
+            }
             self.floor = self.floor.max(index);
             self.confirmed = Some(index);
             self.staged = None;
@@ -182,7 +204,9 @@ mod tests {
         let message = canonical_kernel_manifest_message(&manifest);
         manifest.signature[..32].copy_from_slice(&sha256(&message));
         let mut reversed = [0u8; KERNEL_MANIFEST_MESSAGE_BYTES];
-        for (dst, src) in reversed.iter_mut().zip(message.iter().rev()) { *dst = *src; }
+        for (dst, src) in reversed.iter_mut().zip(message.iter().rev()) {
+            *dst = *src;
+        }
         manifest.signature[32..].copy_from_slice(&sha256(&reversed));
         manifest
     }
@@ -191,8 +215,12 @@ mod tests {
     fn verifies_signed_kernel_and_stages_rollback_without_confirming_it() {
         let image = [0x42u8; 128];
         let manifest = signed_manifest(&image);
-        let mut rollback = TestRollback { floor: 7, ..TestRollback::default() };
-        let verified = verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback).unwrap();
+        let mut rollback = TestRollback {
+            floor: 7,
+            ..TestRollback::default()
+        };
+        let verified =
+            verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback).unwrap();
         assert_eq!(verified.image_size(), 128);
         assert_eq!(verified.entry_offset(), 16);
         assert_eq!(verified.rollback_index(), 8);
@@ -209,9 +237,14 @@ mod tests {
         let manifest = signed_manifest(&image);
         let mut altered = image;
         altered[0] ^= 1;
-        let mut rollback = TestRollback { floor: 7, ..TestRollback::default() };
-        assert_eq!(verify_signed_kernel(&manifest, &altered, &TestVerifier, &mut rollback),
-                   Err(RuntimeError::IntegrityFailure));
+        let mut rollback = TestRollback {
+            floor: 7,
+            ..TestRollback::default()
+        };
+        assert_eq!(
+            verify_signed_kernel(&manifest, &altered, &TestVerifier, &mut rollback),
+            Err(RuntimeError::IntegrityFailure)
+        );
         assert_eq!(rollback.staged, None);
     }
 
@@ -221,8 +254,10 @@ mod tests {
         let mut manifest = signed_manifest(&image);
         manifest.signature[0] ^= 1;
         let mut rollback = TestRollback::default();
-        assert_eq!(verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback),
-                   Err(RuntimeError::IntegrityFailure));
+        assert_eq!(
+            verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback),
+            Err(RuntimeError::IntegrityFailure)
+        );
         assert_eq!(rollback.staged, None);
     }
 
@@ -230,19 +265,29 @@ mod tests {
     fn rejects_rollback_and_malformed_manifest_fields() {
         let image = [0x42u8; 128];
         let mut manifest = signed_manifest(&image);
-        let mut rollback = TestRollback { floor: 9, ..TestRollback::default() };
-        assert_eq!(verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback),
-                   Err(RuntimeError::IntegrityFailure));
+        let mut rollback = TestRollback {
+            floor: 9,
+            ..TestRollback::default()
+        };
+        assert_eq!(
+            verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback),
+            Err(RuntimeError::IntegrityFailure)
+        );
         manifest.rollback_index = 10;
         manifest.entry_offset = manifest.image_size;
-        assert_eq!(verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback),
-                   Err(RuntimeError::InvalidInput));
+        assert_eq!(
+            verify_signed_kernel(&manifest, &image, &TestVerifier, &mut rollback),
+            Err(RuntimeError::InvalidInput)
+        );
         assert_eq!(rollback.staged, None);
     }
 
     #[test]
     fn rollback_confirmation_requires_staged_candidate() {
         let mut rollback = TestRollback::default();
-        assert_eq!(rollback.confirm_candidate(2), Err(RuntimeError::InvalidTransition));
+        assert_eq!(
+            rollback.confirm_candidate(2),
+            Err(RuntimeError::InvalidTransition)
+        );
     }
 }
