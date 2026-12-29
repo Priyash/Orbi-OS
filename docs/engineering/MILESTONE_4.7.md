@@ -21,9 +21,9 @@ Orbi must provide the expected functionality of a complete operating system, whi
 - User-authored automation with budgets and approvals.
 
 ## Delivered
-- `platform/os-services/system_services.py` defines device profiles, service catalog, hardware/surface feature negotiation and explicit authorization checks for sensitive operations.
+- `services/core/system_services.py` defines device profiles, service catalog, hardware/surface feature negotiation and explicit authorization checks for sensitive operations.
 - Headless and constrained nodes degrade gracefully; role names do not imply hardware security features.
-- Five regression tests cover full-device availability, headless degradation, permission enforcement, unknown-service fail-closed behavior and verified-boot feature requirements.
+- Regression tests cover full-device availability, headless degradation, permission enforcement, malformed device profiles, invalid authorization inputs, unknown-service fail-closed behavior and verified-boot feature requirements.
 
 ## Not yet production implementations
 This milestone is a service catalog/reference contract, not finished notification daemon, window manager, package manager, filesystem, driver stack, telephony stack, app runtime, accessibility engine, update client or shell. Those require subsequent implementation milestones and target hardware.
@@ -31,3 +31,5 @@ This milestone is a service catalog/reference contract, not finished notificatio
 ## Branch continuation
 - Added signed, allowlisted device discovery contracts to Hardware Fabric, including hotplug sequence replay rejection and explicit removal/quarantine lifecycle.
 - Exposed device discovery through a capability-gated system service. This remains a host-reference contract pending real bus enumeration, driver sandboxing and hardware trust integration.
+- Added owner-scoped notification quiet-mode policy: normal interruptions are suppressed while critical notifications remain eligible; changing the mode requires explicit authorization.
+- Hardened privacy grant clock inputs, one-shot type validation and thermal-threshold configuration against NaN, infinity and boolean-as-number edge cases.
