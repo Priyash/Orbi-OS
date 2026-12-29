@@ -190,7 +190,9 @@ impl<const MAPPINGS: usize> PageTable<MAPPINGS> {
                 return Err(RuntimeError::IntegrityFailure);
             }
             table = entry & ADDRESS_MASK;
-            if table == 0 { return Err(RuntimeError::IntegrityFailure); }
+            if table == 0 {
+                return Err(RuntimeError::IntegrityFailure);
+            }
         }
         let leaf = memory.read_entry(table, indices[3])?;
         if leaf & PRESENT == 0 {
