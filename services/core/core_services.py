@@ -6,6 +6,8 @@ from pathlib import PurePosixPath
 import threading
 import time
 import math
+import hashlib
+import json
 
 class ServiceError(ValueError): pass
 class Priority(IntEnum): LOW=0; NORMAL=1; HIGH=2; CRITICAL=3
@@ -115,9 +117,68 @@ class QuickControlService:
         with self._lock:
             return self._revision.get(owner,0),dict(self._states.get(owner,{name:False for name in self.ALLOWED}))
 
+
+@dataclass(frozen=True)
+class PermissionAuditEvent:
+    sequence: int
+    subject: str
+    capability: str
+    action: str
+    allowed: bool
+    occurred_at: float
+    purpose_sha256: str
+    previous_hash: str
+    event_hash: str
+
+
 class PrivacyCenter:
     SENSITIVE=frozenset({"camera","microphone","location","contacts","files.read","files.write","network.local","network.internet"})
-    def __init__(self): self._grants={}; self._lock=threading.RLock()
+    GENESIS_HASH = "0" * 64
+
+    def __init__(self, max_audit_events: int = 4096):
+        if (not isinstance(max_audit_events, int) or isinstance(max_audit_events, bool)
+                or not 1 <= max_audit_events <= 100000):
+            raise ServiceError("invalid privacy audit capacity")
+        self._grants = {}
+        self._lock = threading.RLock()
+        self._max_audit_events = max_audit_events
+        self._events: list[PermissionAuditEvent] = []
+        self._audit_sequence = 0
+        self._audit_anchor_sequence = 0
+        self._audit_anchor_hash = self.GENESIS_HASH
+
+    @staticmethod
+    def _valid_clock(value: object) -> bool:
+        return (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and math.isfinite(value))
+
+    @staticmethod
+    def _event_digest(sequence: int, subject: str, capability: str, action: str,
+                      allowed: bool, occurred_at: float, purpose_sha256: str,
+                      previous_hash: str) -> str:
+        canonical = json.dumps({
+            "sequence": sequence, "subject": subject, "capability": capability,
+            "action": action, "allowed": allowed, "occurred_at": occurred_at,
+            "purpose_sha256": purpose_sha256, "previous_hash": previous_hash,
+        }, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        return hashlib.sha256(canonical).hexdigest()
+
+    def _record(self, subject: str, capability: str, action: str, allowed: bool,
+                occurred_at: float, purpose: str = "") -> None:
+        purpose_digest = hashlib.sha256(purpose.encode("utf-8")).hexdigest() if purpose else ""
+        previous = self._events[-1].event_hash if self._events else self._audit_anchor_hash
+        sequence = self._audit_sequence + 1
+        digest = self._event_digest(sequence, subject, capability, action, allowed,
+                                    occurred_at, purpose_digest, previous)
+        event = PermissionAuditEvent(sequence, subject, capability, action, allowed,
+                                     occurred_at, purpose_digest, previous, digest)
+        self._events.append(event)
+        self._audit_sequence = sequence
+        if len(self._events) > self._max_audit_events:
+            evicted = self._events.pop(0)
+            self._audit_anchor_sequence = evicted.sequence
+            self._audit_anchor_hash = evicted.event_hash
+
     def grant(self, grant: PermissionGrant, now: float | None=None) -> None:
         now=time.time() if now is None else now
         if (not isinstance(grant, PermissionGrant)
@@ -126,38 +187,104 @@ class PrivacyCenter:
                 or not isinstance(grant.purpose,str) or not grant.purpose or len(grant.purpose)>240
                 or not isinstance(grant.expires_at,(int,float)) or isinstance(grant.expires_at,bool)
                 or not math.isfinite(grant.expires_at) or not isinstance(grant.one_shot, bool)
-                or not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now)
+                or not self._valid_clock(now)
                 or grant.expires_at<=now or grant.expires_at>now+30*86400):
             raise ServiceError("invalid or over-broad permission grant")
-        with self._lock: self._grants[(grant.subject,grant.capability)]=grant
+        with self._lock:
+            self._grants[(grant.subject,grant.capability)] = grant
+            self._record(grant.subject, grant.capability, "grant", True, float(now), grant.purpose)
+
     def authorize(self, subject: str, capability: str, purpose: str, now: float | None=None) -> bool:
         now=time.time() if now is None else now
-        if (not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now)):
+        if not self._valid_clock(now):
             return False
         if (not isinstance(subject, str) or not subject or len(subject) > 128
                 or not isinstance(capability, str) or capability not in self.SENSITIVE
                 or not isinstance(purpose, str) or not purpose or len(purpose) > 240):
             return False
         with self._lock:
-            key=(subject,capability); grant=self._grants.get(key)
-            if grant is None: return False
-            if grant.expires_at<=now: del self._grants[key]; return False
-            if grant.purpose != purpose: return False
-            if grant.one_shot: del self._grants[key]
+            key=(subject,capability)
+            grant=self._grants.get(key)
+            if grant is None:
+                self._record(subject, capability, "deny_missing", False, float(now), purpose)
+                return False
+            if grant.expires_at<=now:
+                del self._grants[key]
+                self._record(subject, capability, "expire", False, float(now), grant.purpose)
+                return False
+            if grant.purpose != purpose:
+                self._record(subject, capability, "deny_purpose", False, float(now), purpose)
+                return False
+            if grant.one_shot:
+                del self._grants[key]
+            self._record(subject, capability, "allow_one_shot" if grant.one_shot else "allow",
+                         True, float(now), purpose)
             return True
+
     def revoke(self, subject: str, capability: str) -> bool:
         if (not isinstance(subject, str) or not subject or len(subject) > 128
                 or not isinstance(capability, str) or capability not in self.SENSITIVE):
             return False
-        with self._lock: return self._grants.pop((subject,capability),None) is not None
+        with self._lock:
+            removed = self._grants.pop((subject,capability),None) is not None
+            self._record(subject, capability, "revoke" if removed else "revoke_missing",
+                         removed, time.time())
+            return removed
+
     def audit(self, now: float | None=None) -> tuple[PermissionGrant,...]:
         now=time.time() if now is None else now
-        if not isinstance(now, (int, float)) or isinstance(now, bool) or not math.isfinite(now):
+        if not self._valid_clock(now):
             raise ServiceError("invalid audit time")
         with self._lock:
-            for key,g in list(self._grants.items()):
-                if g.expires_at<=now: del self._grants[key]
+            for key, grant in list(self._grants.items()):
+                if grant.expires_at<=now:
+                    del self._grants[key]
+                    self._record(grant.subject, grant.capability, "expire", False,
+                                 float(now), grant.purpose)
             return tuple(self._grants.values())
+
+    def audit_events(self, subject: str | None = None,
+                     after_sequence: int = 0) -> tuple[PermissionAuditEvent, ...]:
+        if (subject is not None and
+                (not isinstance(subject, str) or not subject or len(subject) > 128)):
+            raise ServiceError("invalid audit subject")
+        if (not isinstance(after_sequence, int) or isinstance(after_sequence, bool)
+                or after_sequence < 0):
+            raise ServiceError("invalid audit sequence")
+        with self._lock:
+            return tuple(event for event in self._events
+                         if event.sequence > after_sequence
+                         and (subject is None or event.subject == subject))
+
+    def audit_checkpoint(self) -> tuple[int, str]:
+        """Returns the sequence/hash anchor preceding the retained bounded event window."""
+        with self._lock:
+            return self._audit_anchor_sequence, self._audit_anchor_hash
+
+    def verify_audit_chain(self, events: tuple[PermissionAuditEvent, ...] | None = None) -> bool:
+        with self._lock:
+            selected = tuple(self._events) if events is None else events
+            if not isinstance(selected, tuple):
+                return False
+            previous = self._audit_anchor_hash
+            expected_sequence = self._audit_anchor_sequence + 1
+            for event in selected:
+                if (not isinstance(event, PermissionAuditEvent)
+                        or event.sequence != expected_sequence
+                        or event.previous_hash != previous
+                        or not isinstance(event.allowed, bool)
+                        or not self._valid_clock(event.occurred_at)
+                        or len(event.purpose_sha256) not in (0, 64)
+                        or (event.purpose_sha256 and any(c not in "0123456789abcdef" for c in event.purpose_sha256))):
+                    return False
+                digest = self._event_digest(event.sequence, event.subject, event.capability,
+                                            event.action, event.allowed, event.occurred_at,
+                                            event.purpose_sha256, event.previous_hash)
+                if digest != event.event_hash:
+                    return False
+                previous = event.event_hash
+                expected_sequence += 1
+            return True
 
 @dataclass(frozen=True)
 class Surface:
