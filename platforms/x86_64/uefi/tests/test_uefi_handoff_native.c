@@ -18,6 +18,13 @@ static EFI_STATUS mock_allocate_pool(UINT32 type, UINTN size, void **out) {
     return *out == NULL ? EFI_OUT_OF_RESOURCES : EFI_SUCCESS;
 }
 
+static EFI_STATUS mock_allocate_pool_fail(UINT32 type, UINTN size, void **out) {
+    (void)type;
+    (void)size;
+    *out = NULL;
+    return EFI_OUT_OF_RESOURCES;
+}
+
 static EFI_STATUS mock_free_pool(void *buffer) {
     free(buffer);
     return EFI_SUCCESS;
@@ -98,7 +105,18 @@ static void test_native_handoff_validation(void) {
 
 static void test_memory_map_capture_and_exit_retry(void) {
     EFI_BOOT_SERVICES services = {0};
+    EFI_BOOT_SERVICES failing_services = {0};
+    ORBI_MEMORY_MAP failed_map = {
+        mock_descriptors, 80, 80, 7, sizeof(EFI_MEMORY_DESCRIPTOR), 1
+    };
     ORBI_MEMORY_MAP map = {0};
+    failing_services.GetMemoryMap = mock_get_memory_map;
+    failing_services.AllocatePool = mock_allocate_pool_fail;
+    assert(orbi_capture_memory_map(&failing_services, &failed_map) == EFI_OUT_OF_RESOURCES);
+    assert(failed_map.Descriptors == NULL);
+    assert(failed_map.MapKey == 0);
+    assert(failed_map.BufferCapacity == 0);
+
     services.GetMemoryMap = mock_get_memory_map;
     services.AllocatePool = mock_allocate_pool;
     services.FreePool = mock_free_pool;
