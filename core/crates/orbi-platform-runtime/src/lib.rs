@@ -277,7 +277,7 @@ impl KernelHandoff {
             _ => return Err(RuntimeError::InvalidInput),
         };
         let mut previous_end = 0u64;
-        let mut kernel_is_usable = false;
+        let mut kernel_is_loader_owned = false;
         let mut framebuffer_is_reserved = framebuffer_end.is_none();
         for region in regions {
             let end = region.end_exclusive()?;
@@ -288,7 +288,7 @@ impl KernelHandoff {
                 && region.base <= self.kernel_base
                 && kernel_end <= end
             {
-                kernel_is_usable = true;
+                kernel_is_loader_owned = true;
             }
             if let Some(framebuffer_end) = framebuffer_end {
                 if region.base <= self.framebuffer_base
@@ -300,7 +300,7 @@ impl KernelHandoff {
             }
             previous_end = end;
         }
-        if !kernel_is_usable || !framebuffer_is_reserved {
+        if !kernel_is_loader_owned || !framebuffer_is_reserved {
             return Err(RuntimeError::IntegrityFailure);
         }
         if let Some(framebuffer_end) = framebuffer_end {
@@ -659,18 +659,22 @@ impl SystemServiceRegistry {
         let surfaces = self.profile.surfaces;
         let features = self.profile.features;
         match service {
-            SystemService::Notifications | SystemService::Accessibility
-            | SystemService::PowerManager | SystemService::InputAndPeripherals
-            | SystemService::NetworkManager => true,
+            SystemService::Notifications
+            | SystemService::Accessibility
+            | SystemService::PowerManager
+            | SystemService::InputAndPeripherals
+            | SystemService::NetworkManager
+            | SystemService::FilesAndSharing => true,
             SystemService::QuickControls | SystemService::SpatialAndWidgets => {
                 surfaces & capability::DISPLAY != 0
             }
-            SystemService::PrivacyDashboard | SystemService::PermissionManager
-            | SystemService::BackupRestore | SystemService::AccountAndIdentity => {
+            SystemService::PrivacyDashboard
+            | SystemService::PermissionManager
+            | SystemService::BackupRestore
+            | SystemService::AccountAndIdentity => {
                 features & capability::SECURE_STORAGE != 0
             }
             SystemService::Multitasking => features & capability::PROCESS_ISOLATION != 0,
-            SystemService::FilesAndSharing => true,
             SystemService::DeviceContinuity => features & capability::FABRIC_PEER != 0,
             SystemService::UpdateRecovery => {
                 features & (capability::VERIFIED_BOOT | capability::SECURE_STORAGE)
@@ -700,22 +704,46 @@ impl SystemServiceRegistry {
         match operation {
             ServiceOperation::Use | ServiceOperation::Inspect => Ok(()),
             ServiceOperation::GrantPermission | ServiceOperation::RevokePermission
-                if matches!(service, SystemService::PermissionManager | SystemService::PrivacyDashboard) =>
+                if matches!(
+                    service,
+                    SystemService::PermissionManager | SystemService::PrivacyDashboard
+                ) =>
             {
-                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+                if grants.contains(operation) {
+                    Ok(())
+                } else {
+                    Err(RuntimeError::IntegrityFailure)
+                }
             }
             ServiceOperation::ReadUserFile | ServiceOperation::ShareFile
                 if matches!(service, SystemService::FilesAndSharing) =>
             {
-                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+                if grants.contains(operation) {
+                    Ok(())
+                } else {
+                    Err(RuntimeError::IntegrityFailure)
+                }
             }
             ServiceOperation::EnrollDevice | ServiceOperation::AdmitDevice
-                if matches!(service, SystemService::DeviceContinuity | SystemService::DeviceDiscovery) =>
+                if matches!(
+                    service,
+                    SystemService::DeviceContinuity | SystemService::DeviceDiscovery
+                ) =>
             {
-                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+                if grants.contains(operation) {
+                    Ok(())
+                } else {
+                    Err(RuntimeError::IntegrityFailure)
+                }
             }
-            ServiceOperation::InstallUpdate if matches!(service, SystemService::UpdateRecovery) => {
-                if grants.contains(operation) { Ok(()) } else { Err(RuntimeError::IntegrityFailure) }
+            ServiceOperation::InstallUpdate
+                if matches!(service, SystemService::UpdateRecovery) =>
+            {
+                if grants.contains(operation) {
+                    Ok(())
+                } else {
+                    Err(RuntimeError::IntegrityFailure)
+                }
             }
             _ => Err(RuntimeError::InvalidInput),
         }
@@ -780,6 +808,7 @@ mod tests {
             Err(RuntimeError::IntegrityFailure)
         );
     }
+
     fn valid_handoff() -> (KernelHandoff, [MemoryRegion; 2]) {
         let handoff = KernelHandoff {
             magic: KERNEL_HANDOFF_MAGIC,
@@ -802,7 +831,7 @@ mod tests {
             MemoryRegion {
                 base: 0x10_0000,
                 length: 0x40_0000,
-                kind: MemoryKind::Usable,
+                kind: MemoryKind::Loader,
             },
             MemoryRegion {
                 base: 0x80_0000,
@@ -847,7 +876,7 @@ mod tests {
     }
 
     #[test]
-    fn kernel_handoff_requires_kernel_in_usable_memory() {
+    fn kernel_handoff_requires_kernel_in_loader_owned_memory() {
         let (handoff, mut regions) = valid_handoff();
         regions[0].kind = MemoryKind::Reserved;
         assert_eq!(
