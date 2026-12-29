@@ -1,6 +1,7 @@
 #include "kernel_image.h"
 #include <stddef.h>
-#include <string.h>
+#include <stddef.h>
+extern void *memcpy(void *destination, const void *source, size_t length);
 #define ELF_PT_LOAD 1U
 #define ELF_PT_DYNAMIC 2U
 #define ELF_PT_INTERP 3U
