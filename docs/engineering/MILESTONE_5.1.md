@@ -23,11 +23,12 @@ Verified CI run: [Orbi OS CI #298](https://github.com/Priyash/Orbi-OS/actions/ru
 - QEMU uses an explicit development-only build with `ORBI_DEV_UNSIGNED_BOOT=1`. This is not Secure Boot and is not a production trust configuration.
 - The development handoff digest is zero and is not represented as authenticated.
 - ELF structural validation and memory ownership checks do not authenticate an image.
-- The Rust signed-manifest verifier and two-phase rollback interfaces are contracts only; the test verifier is not a production cryptographic implementation.
+- A fixed 168-byte little-endian kernel-manifest v1 parser and 110-byte canonical signature-message serializer are compiled into the EFI images and covered by adversarial C host tests. See `docs/engineering/KERNEL_MANIFEST_V1.md`.
+- The manifest parser is not yet called by the active UEFI loader. The Rust signed-manifest verifier and two-phase rollback interfaces remain contracts; the test verifier is not a production cryptographic implementation.
 
 ## Remaining production P0 gates
 
-1. Integrate an audited signature implementation in the UEFI loader and a hardware-rooted trust anchor/key resolver.
+1. Wire the manifest read/parse and image digest verification into the active UEFI path; integrate an audited Ed25519 implementation and hardware-rooted trust anchor/key resolver.
 2. Implement key rotation and revocation semantics with signed trust metadata.
 3. Integrate persistent hardware-backed anti-rollback state, including power-loss and failed-boot recovery behavior.
 4. Add production-path negative boot tests for bad signature, digest mismatch, revoked key, rollback, malformed manifest and resource exhaustion; each must prove the kernel marker is never reached.
