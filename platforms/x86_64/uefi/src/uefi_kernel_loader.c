@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "kernel_image.h"
+#include "kernel_manifest.h"
+#include "sha256.h"
 
 typedef uint64_t EFI_STATUS, UINTN, EFI_PHYSICAL_ADDRESS;
 typedef void *EFI_HANDLE;
@@ -90,6 +92,7 @@ static EFI_GUID loaded_image_guid={0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0
 static EFI_GUID simple_fs_guid={0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID file_info_guid={0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static CHAR16 kernel_name[]={'K','E','R','N','E','L','.','E','L','F',0};
+static CHAR16 manifest_name[]={'K','E','R','N','E','L','.','M','A','N',0};
 static CHAR16 banner[]={'O','r','b','i',' ','U','E','F','I',' ','l','o','a','d','e','r',' ','v','1','\r','\n',0};
 #if !ORBI_DEV_UNSIGNED_BOOT
 static CHAR16 blocked[]={'P','r','o','d','u','c','t','i','o','n',' ','b','o','o','t',' ','b','l','o','c','k','e','d',':',' ','t','r','u','s','t',' ','r','o','o','t',' ','u','n','a','v','a','i','l','a','b','l','e','\r','\n',0};
@@ -108,25 +111,41 @@ static void serial_marker(void){
  }
 }
 static void *zero_alloc(EFI_BOOT_SERVICES *bs,UINTN n) { void *p=0; if(n==0||EFI_ERROR(bs->AllocatePool(EFI_LOADER_DATA,n,&p))||!p)return 0; __builtin_memset(p,0,(size_t)n); return p; }
-static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
+static EFI_STATUS read_file(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,CHAR16 *name,uint8_t **bytes,UINTN *length,UINTN maximum){
  EFI_LOADED_IMAGE *loaded=0; EFI_SIMPLE_FS *fs=0; EFI_FILE *root=0,*file=0; void *info=0; UINTN info_size=0,read_size; EFI_STATUS st;
  typedef struct { uint64_t size,file_size,physical_size; uint8_t rest[56]; } FILE_INFO_MIN;
  st=bs->HandleProtocol(image,&loaded_image_guid,(void **)&loaded); if(EFI_ERROR(st)||!loaded)return EFI_SECURITY_VIOLATION;
  st=bs->HandleProtocol(loaded->DeviceHandle,&simple_fs_guid,(void **)&fs); if(EFI_ERROR(st)||!fs||!fs->OpenVolume)return EFI_SECURITY_VIOLATION;
  st=fs->OpenVolume(fs,&root); if(EFI_ERROR(st)||!root)return st;
- st=root->Open(root,&file,kernel_name,1,0); if(EFI_ERROR(st)||!file){root->Close(root);return EFI_SECURITY_VIOLATION;}
+ st=root->Open(root,&file,name,1,0); if(EFI_ERROR(st)||!file){root->Close(root);return EFI_SECURITY_VIOLATION;}
  st=file->GetInfo(file,&file_info_guid,&info_size,0);
  if(st!=EFI_BUFFER_TOO_SMALL||info_size<sizeof(FILE_INFO_MIN)||info_size>4096){file->Close(file);root->Close(root);return EFI_SECURITY_VIOLATION;}
  info=zero_alloc(bs,info_size); if(!info){file->Close(file);root->Close(root);return EFI_OUT_OF_RESOURCES;}
  st=file->GetInfo(file,&file_info_guid,&info_size,info);
  if(EFI_ERROR(st)){bs->FreePool(info);file->Close(file);root->Close(root);return st;}
  uint64_t file_size=((FILE_INFO_MIN *)info)->file_size; bs->FreePool(info);
- if(file_size<sizeof(ELF_HDR)||file_size>MAX_KERNEL_BYTES||file_size>(uint64_t)(UINTN)-1){file->Close(file);root->Close(root);return EFI_SECURITY_VIOLATION;}
+ if(file_size==0||file_size>maximum||file_size>(uint64_t)(UINTN)-1){file->Close(file);root->Close(root);return EFI_SECURITY_VIOLATION;}
  *bytes=(uint8_t *)zero_alloc(bs,(UINTN)file_size); if(!*bytes){file->Close(file);root->Close(root);return EFI_OUT_OF_RESOURCES;}
  read_size=(UINTN)file_size; st=file->Read(file,&read_size,*bytes);
  file->Close(file);root->Close(root);
  if(EFI_ERROR(st)||read_size!=(UINTN)file_size){bs->FreePool(*bytes);*bytes=0;return EFI_SECURITY_VIOLATION;}
  *length=read_size;return EFI_SUCCESS;
+}
+static EFI_STATUS read_kernel(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
+ return read_file(bs,image,kernel_name,bytes,length,MAX_KERNEL_BYTES);
+}
+static EFI_STATUS read_manifest(EFI_BOOT_SERVICES *bs,EFI_HANDLE image,uint8_t **bytes,UINTN *length){
+ return read_file(bs,image,manifest_name,bytes,length,ORBI_KERNEL_MANIFEST_BYTES);
+}
+static int validate_manifest(const uint8_t *manifest_bytes,UINTN manifest_size,const uint8_t *kernel,UINTN kernel_size,const ORBI_ELF64_INFO *elf){
+ ORBI_KERNEL_MANIFEST m;uint8_t digest[32];uint64_t entry_offset;
+ if(!orbi_kernel_manifest_parse(manifest_bytes,(size_t)manifest_size,&m))return 0;
+ if(m.image_size!=(uint64_t)kernel_size||elf->entry<elf->minimum_address)return 0;
+ entry_offset=elf->entry-elf->minimum_address;
+ if(m.entry_offset!=entry_offset)return 0;
+ orbi_sha256(kernel,(size_t)kernel_size,digest);
+ for(size_t i=0;i<sizeof(digest);i++)if(digest[i]!=m.image_sha256[i])return 0;
+ return 1;
 }
 static EFI_STATUS load_segments(EFI_BOOT_SERVICES *bs,const uint8_t *blob,UINTN size,ORBI_ELF64_INFO *parsed){
  const ELF_HDR *h=(const ELF_HDR *)blob; uint16_t i;
@@ -194,7 +213,7 @@ static int validate_loader_allocations(const uint8_t *blob,UINTN blob_size,ORBI_
  return 1;
 }
 EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
- EFI_BOOT_SERVICES *bs; uint8_t *blob=0; UINTN blob_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st;
+ EFI_BOOT_SERVICES *bs; uint8_t *blob=0,*manifest_bytes=0; UINTN blob_size=0,manifest_size=0; ORBI_ELF64_INFO elf; EFI_STATUS st;
  EFI_PHYSICAL_ADDRESS stack=0; uint64_t stack_top; ORBI_HANDOFF *handoff;
  EFI_MEMORY_DESCRIPTOR *map=0; UINTN map_bytes=0,map_key=0,ds=0; uint32_t dv=0; UINTN i; int exited=0;
  if(!system||!system->BootServices)return EFI_INVALID_PARAMETER;bs=system->BootServices;
@@ -205,7 +224,10 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
  return EFI_SECURITY_VIOLATION;
 #endif
  st=read_kernel(bs,image,&blob,&blob_size);if(EFI_ERROR(st))return st;
- st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
+ st=read_manifest(bs,image,&manifest_bytes,&manifest_size);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
+ st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return st;}
+ if(!validate_manifest(manifest_bytes,manifest_size,blob,blob_size,&elf)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
+ bs->FreePool(manifest_bytes);
  st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
  stack_top=(stack+16*PAGE_SIZE)&~15ULL;handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff));if(!handoff)return EFI_OUT_OF_RESOURCES;
  __builtin_memcpy(handoff->magic,"ORBIHOF1",8);handoff->version=2;handoff->size=sizeof(*handoff);handoff->arch=0x8664;
