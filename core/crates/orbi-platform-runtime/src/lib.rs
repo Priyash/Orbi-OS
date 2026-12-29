@@ -464,6 +464,27 @@ impl<const N: usize> ServiceRegistry<N> {
         self.records.get(index).and_then(Option::as_ref)
     }
 
+    /// Returns a service record only to the owner that registered it.
+    pub fn get_for_owner(&self, owner_id: u64, index: usize) -> Option<&ServiceRecord> {
+        self.get(index).filter(|record| record.owner_id == owner_id)
+    }
+
+    /// Owner-scoped lifecycle transition for service managers and clients.
+    pub fn transition_for_owner(
+        &mut self,
+        owner_id: u64,
+        index: usize,
+        next: ServiceState,
+        generation: u64,
+    ) -> Result<(), RuntimeError> {
+        let record = self.records.get(index).and_then(Option::as_ref)
+            .ok_or(RuntimeError::InvalidInput)?;
+        if record.owner_id != owner_id {
+            return Err(RuntimeError::InvalidInput);
+        }
+        self.transition(index, next, generation)
+    }
+
     pub fn transition(
         &mut self,
         index: usize,
@@ -499,7 +520,7 @@ impl<const N: usize> ServiceRegistry<N> {
     }
 
     pub fn required_services_ready(&self) -> bool {
-        self.records[..self.len]
+        self.len != 0 && self.records[..self.len]
             .iter()
             .flatten()
             .all(|record| !record.descriptor.required || record.state == ServiceState::Ready)
@@ -846,4 +867,30 @@ mod tests {
         handoff.kernel_size = MAX_KERNEL_IMAGE_BYTES + 1;
         assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
     }
+    #[test]
+    fn service_registry_enforces_owner_scoped_access() {
+        let mut registry = ServiceRegistry::<1>::new();
+        let index = registry
+            .register(ServiceDescriptor::new(b"orbi-files", true).unwrap(), 42)
+            .unwrap();
+        assert!(registry.get_for_owner(41, index).is_none());
+        assert_eq!(
+            registry.transition_for_owner(41, index, ServiceState::Starting, 1),
+            Err(RuntimeError::InvalidInput)
+        );
+        registry
+            .transition_for_owner(42, index, ServiceState::Starting, 1)
+            .unwrap();
+        assert_eq!(
+            registry.get_for_owner(42, index).unwrap().state,
+            ServiceState::Starting
+        );
+    }
+
+    #[test]
+    fn empty_service_registry_is_not_ready() {
+        let registry = ServiceRegistry::<4>::new();
+        assert!(!registry.required_services_ready());
+    }
+
 }
