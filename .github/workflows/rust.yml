@@ -56,15 +56,11 @@ jobs:
     name: Trusted core — Rust
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: core
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -73,29 +69,7 @@ jobs:
           workspaces: core -> target
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y pkg-config libsqlite3-dev libseccomp-dev bubblewrap
-      - name: Generate reproducible workspace lockfile
-        if: github.event_name == 'pull_request'
-        run: cargo generate-lockfile
-      - name: Format trusted core
-        if: github.event_name == 'pull_request'
-        run: cargo fmt --all
-      - name: Commit formatter changes to the PR branch
-        if: github.event_name == 'pull_request'
-        working-directory: .
-        env:
-          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          if [[ -n "$(git status --porcelain -- core)" ]]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add core
-            git commit -m "Apply rustfmt to trusted core workspace"
-            git push origin "HEAD:${PR_BRANCH}"
-          fi
       - name: Verify formatting
-        if: github.event_name != 'pull_request'
-        run: cargo fmt --all -- --check
-      - name: Verify formatting after autoformat
         run: cargo fmt --all -- --check
       - name: Test
         run: cargo test --workspace --locked
