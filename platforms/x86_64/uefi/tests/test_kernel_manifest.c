@@ -31,7 +31,7 @@ int main(void){
     assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes)+1,&m));
     bytes[0]^=1;assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m));bytes[0]^=1;
     put16(bytes+8,2);assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m));put16(bytes+8,1);
-    put16(bytes+10,167);assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m);put16(bytes+10,168);
+    put16(bytes+10,167);assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m));put16(bytes+10,168);
     put32(bytes+12,0x14c);assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m));put32(bytes+12,0x8664);
     put64(bytes+16,0);assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m));put64(bytes+16,4096);
     put64(bytes+16,ORBI_KERNEL_MAX_IMAGE_BYTES+1);assert(!orbi_kernel_manifest_parse(bytes,sizeof(bytes),&m));put64(bytes+16,4096);
