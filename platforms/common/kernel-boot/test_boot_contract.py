@@ -42,7 +42,7 @@ class KernelBootContractTests(unittest.TestCase):
 
     def test_rejects_kernel_in_reserved_memory(self):
         bad = BootHandoff(7, 1, 48, (MemoryRange(0x100000, 0x400000, MemoryKind.RESERVED),))
-        with self.assertRaisesRegex(BootContractError, "usable"):
+        with self.assertRaisesRegex(BootContractError, "loader-owned"):
             bad.validate(self.kernel)
 
     def test_rejects_memory_map_without_firmware_key(self):
