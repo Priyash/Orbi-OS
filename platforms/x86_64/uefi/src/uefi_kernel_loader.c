@@ -225,9 +225,10 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
 #endif
  st=read_kernel(bs,image,&blob,&blob_size);if(EFI_ERROR(st))return st;
  st=read_manifest(bs,image,&manifest_bytes,&manifest_size);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
- st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return st;}
+ if(!orbi_elf64_validate(blob,blob_size,&elf)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
  if(!validate_manifest(manifest_bytes,manifest_size,blob,blob_size,&elf)){bs->FreePool(manifest_bytes);bs->FreePool(blob);return EFI_SECURITY_VIOLATION;}
  bs->FreePool(manifest_bytes);
+ st=load_segments(bs,blob,blob_size,&elf);if(EFI_ERROR(st)){bs->FreePool(blob);return st;}
  st=bs->AllocatePages(ALLOCATE_ANY_PAGES,EFI_LOADER_DATA,16,&stack);if(EFI_ERROR(st))return st;
  stack_top=(stack+16*PAGE_SIZE)&~15ULL;handoff=(ORBI_HANDOFF *)zero_alloc(bs,sizeof(*handoff));if(!handoff)return EFI_OUT_OF_RESOURCES;
  __builtin_memcpy(handoff->magic,"ORBIHOF1",8);handoff->version=2;handoff->size=sizeof(*handoff);handoff->arch=0x8664;
