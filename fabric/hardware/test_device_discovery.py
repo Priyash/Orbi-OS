@@ -77,5 +77,30 @@ class DeviceDiscoveryTests(unittest.TestCase):
         self.assertEqual(quarantined.state, DeviceState.QUARANTINED)
 
 
+    def test_quarantined_device_cannot_be_re_admitted(self):
+        self.discovery.observe(1, self.manifest)
+        self.discovery.quarantine("usb-audio-1")
+        with self.assertRaisesRegex(DiscoveryError, "quarantined"):
+            self.discovery.observe(2, self.manifest)
+
+    def test_malformed_types_fail_closed(self):
+        malformed = DeviceManifest(
+            "usb-audio-1", "audio", True, 2, "orbi-usb-driver",
+            ("audio.capture",), "platform-root", b"valid",
+        )
+        with self.assertRaisesRegex(DiscoveryError, "fields"):
+            self.discovery.observe(1, malformed)
+
+    def test_verifier_exception_fails_closed(self):
+        class BrokenVerifier:
+            def verify(self, signer_id, message, signature):
+                raise RuntimeError("keystore offline")
+        discovery = DeviceDiscovery(
+            "node-a", BrokenVerifier(), frozenset({"orbi-usb-driver"}),
+            frozenset({"audio.capture"}),
+        )
+        with self.assertRaisesRegex(DiscoveryError, "unavailable"):
+            discovery.observe(1, self.manifest)
+
 if __name__ == "__main__":
     unittest.main()
