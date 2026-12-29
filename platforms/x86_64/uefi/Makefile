@@ -49,6 +49,8 @@ host-test: | $(OUT)
 	$(OUT)/test-kernel-manifest
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/sha256.c src/kernel_trust_store.c tests/test_kernel_trust_store.c -o $(OUT)/test-kernel-trust-store
 	$(OUT)/test-kernel-trust-store
+	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/tpm2_nv_counter.c tests/test_tpm2_nv_counter.c -o $(OUT)/test-tpm2-nv-counter
+	$(OUT)/test-tpm2-nv-counter
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/sha256.c tests/test_sha256.c -o $(OUT)/test-sha256
 	$(OUT)/test-sha256
 	$(HOST_CC) -std=c11 -fshort-wchar -O2 -Wall -Wextra -Werror tests/test_uefi_handoff_native.c -o $(OUT)/test-uefi-handoff
