@@ -22,7 +22,7 @@ class Notification:
 class NotificationCenter:
     def __init__(self, per_owner_limit: int = 100):
         if not 1 <= per_owner_limit <= 10000: raise ServiceError("invalid notification limit")
-        self._limit=per_owner_limit; self._items={}; self._lock=threading.RLock()
+        self._limit=per_owner_limit; self._items={}; self._quiet_owners=set(); self._lock=threading.RLock()
     def publish(self, item: Notification) -> None:
         if (not isinstance(item.notification_id,str) or not item.notification_id or len(item.notification_id)>128
                 or not isinstance(item.owner,str) or not item.owner or len(item.owner)>128
@@ -39,6 +39,26 @@ class NotificationCenter:
                     raise ServiceError("notification capacity reserved for higher priority")
                 del self._items[victim.notification_id]
             self._items[item.notification_id]=item
+    def set_quiet_mode(self, owner: str, enabled: bool, authorized: bool) -> None:
+        if authorized is not True:
+            raise ServiceError("quiet-mode operation not authorized")
+        if not isinstance(owner, str) or not owner or len(owner) > 128 or not isinstance(enabled, bool):
+            raise ServiceError("invalid quiet-mode request")
+        with self._lock:
+            if enabled:
+                self._quiet_owners.add(owner)
+            else:
+                self._quiet_owners.discard(owner)
+    def quiet_mode_enabled(self, owner: str) -> bool:
+        if not isinstance(owner, str) or not owner:
+            return False
+        with self._lock:
+            return owner in self._quiet_owners
+    def interruption_allowed(self, owner: str, priority: Priority) -> bool:
+        if not isinstance(owner, str) or not owner or not isinstance(priority, Priority):
+            return False
+        with self._lock:
+            return owner not in self._quiet_owners or priority == Priority.CRITICAL
     def list_for(self, owner: str) -> tuple[Notification,...]:
         with self._lock: return tuple(sorted((x for x in self._items.values() if x.owner==owner),key=lambda x:(-int(x.priority),-x.created_at)))
     def dismiss(self, owner: str, notification_id: str) -> bool:
