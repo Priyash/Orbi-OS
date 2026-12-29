@@ -25,16 +25,20 @@ impl PageRange {
 
 /// Fixed-capacity physical page allocator. It owns only explicitly usable RAM;
 /// firmware, MMIO, ACPI NVS and reserved ranges are never admitted.
-pub struct PageAllocator<const N: usize> {
+pub struct PageAllocator<const N: usize, const A: usize = 1024> {
     free: [Option<PageRange>; N],
     len: usize,
+    allocated: [Option<PageRange>; A],
+    allocated_len: usize,
 }
 
-impl<const N: usize> PageAllocator<N> {
+impl<const N: usize, const A: usize> PageAllocator<N, A> {
     pub const fn new() -> Self {
         Self {
             free: [None; N],
             len: 0,
+            allocated: [None; A],
+            allocated_len: 0,
         }
     }
 
@@ -87,6 +91,9 @@ impl<const N: usize> PageAllocator<N> {
         if pages == 0 {
             return Err(RuntimeError::InvalidInput);
         }
+        if self.allocated_len == A {
+            return Err(RuntimeError::CapacityExceeded);
+        }
         let bytes = pages
             .checked_mul(PAGE_SIZE)
             .ok_or(RuntimeError::InvalidInput)?;
@@ -96,17 +103,20 @@ impl<const N: usize> PageAllocator<N> {
                 continue;
             }
             let allocated = range.base;
+            let remaining_base = range
+                .base
+                .checked_add(bytes)
+                .ok_or(RuntimeError::InvalidInput)?;
             if range.pages == pages {
                 self.remove_range(index);
             } else {
                 self.free[index] = Some(PageRange {
-                    base: range
-                        .base
-                        .checked_add(bytes)
-                        .ok_or(RuntimeError::InvalidInput)?,
+                    base: remaining_base,
                     pages: range.pages - pages,
                 });
             }
+            self.allocated[self.allocated_len] = Some(PageRange { base: allocated, pages });
+            self.allocated_len += 1;
             return Ok(allocated);
         }
         Err(RuntimeError::CapacityExceeded)
@@ -164,9 +174,69 @@ impl<const N: usize> PageAllocator<N> {
         Err(RuntimeError::InvalidInput)
     }
 
-    /// Returns one page and coalesces adjacent free ranges.
+    /// Returns one page only if it belongs to a live allocation from this allocator.
+    /// The allocation record is split when a page is released from its middle.
     pub fn release_page(&mut self, base: u64) -> Result<(), RuntimeError> {
-        self.insert_range(PageRange { base, pages: 1 })
+        let page = PageRange { base, pages: 1 };
+        let page_end = page.end_exclusive()?;
+        let index = self.allocated[..self.allocated_len]
+            .iter()
+            .position(|entry| {
+                entry.is_some_and(|range| {
+                    range.end_exclusive().is_ok_and(|end| range.base <= base && page_end <= end)
+                })
+            })
+            .ok_or(RuntimeError::InvalidInput)?;
+        let allocation = self.allocated[index].ok_or(RuntimeError::InvalidInput)?;
+        let allocation_end = allocation.end_exclusive()?;
+        let split_middle = base > allocation.base && page_end < allocation_end;
+        if split_middle && self.allocated_len == A {
+            return Err(RuntimeError::CapacityExceeded);
+        }
+
+        // Insert first so an exhausted free-range table cannot lose the allocation record.
+        self.insert_range(page)?;
+        if allocation.pages == 1 {
+            self.remove_allocation(index);
+        } else if base == allocation.base {
+            self.allocated[index] = Some(PageRange {
+                base: page_end,
+                pages: allocation.pages - 1,
+            });
+        } else if page_end == allocation_end {
+            self.allocated[index] = Some(PageRange {
+                base: allocation.base,
+                pages: allocation.pages - 1,
+            });
+        } else {
+            let left_pages = (base - allocation.base) / PAGE_SIZE;
+            let right_pages = (allocation_end - page_end) / PAGE_SIZE;
+            self.allocated[index] = Some(PageRange {
+                base: allocation.base,
+                pages: left_pages,
+            });
+            for move_index in (index + 1..=self.allocated_len).rev() {
+                self.allocated[move_index] = self.allocated[move_index - 1];
+            }
+            self.allocated[index + 1] = Some(PageRange {
+                base: page_end,
+                pages: right_pages,
+            });
+            self.allocated_len += 1;
+        }
+        Ok(())
+    }
+
+    pub const fn allocated_range_count(&self) -> usize {
+        self.allocated_len
+    }
+
+    fn remove_allocation(&mut self, index: usize) {
+        for move_index in index..self.allocated_len - 1 {
+            self.allocated[move_index] = self.allocated[move_index + 1];
+        }
+        self.allocated_len -= 1;
+        self.allocated[self.allocated_len] = None;
     }
 
     fn insert_range(&mut self, mut range: PageRange) -> Result<(), RuntimeError> {
@@ -253,7 +323,7 @@ impl<const N: usize> PageAllocator<N> {
     }
 }
 
-impl<const N: usize> Default for PageAllocator<N> {
+impl<const N: usize, const A: usize> Default for PageAllocator<N, A> {
     fn default() -> Self {
         Self::new()
     }
@@ -382,6 +452,43 @@ mod tests {
         assert_eq!(allocator.free_range_count(), before_ranges);
         assert_eq!(allocator.allocate_page(), Ok(0x1000));
         assert_eq!(allocator.allocate_page(), Ok(0x3000));
+    }
+
+    #[test]
+    fn release_rejects_unallocated_and_reserved_physical_pages() {
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x5000,
+            kind: MemoryKind::Usable,
+        }];
+        let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
+        allocator.reserve(0x3000, 1).unwrap();
+        assert_eq!(allocator.release_page(0x9000), Err(RuntimeError::InvalidInput));
+        assert_eq!(allocator.release_page(0x3000), Err(RuntimeError::InvalidInput));
+        assert_eq!(allocator.free_pages(), 4);
+    }
+
+    #[test]
+    fn release_splits_a_multi_page_allocation_and_only_releases_allocated_pages() {
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x8000,
+            kind: MemoryKind::Usable,
+        }];
+        let mut allocator = PageAllocator::<8>::from_memory_map(&regions).unwrap();
+        let base = allocator.allocate_pages(4).unwrap();
+        assert_eq!(base, 0x1000);
+        assert_eq!(allocator.allocated_range_count(), 1);
+        allocator.release_page(base + PAGE_SIZE * 2).unwrap();
+        assert_eq!(allocator.allocated_range_count(), 2);
+        assert_eq!(allocator.free_pages(), 5);
+        assert_eq!(allocator.release_page(base + PAGE_SIZE * 2), Err(RuntimeError::InvalidInput));
+        allocator.release_page(base).unwrap();
+        allocator.release_page(base + PAGE_SIZE).unwrap();
+        allocator.release_page(base + PAGE_SIZE * 3).unwrap();
+        assert_eq!(allocator.allocated_range_count(), 0);
+        assert_eq!(allocator.free_pages(), 9);
+        assert_eq!(allocator.free_range_count(), 1);
     }
 
 }
