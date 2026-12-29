@@ -1,0 +1,12 @@
+.DS_Store
+**/.DS_Store
+**/__pycache__/
+*.py[cod]
+**/build/
+!**/Makefile
+
+# Rust build output (never commit Cargo artifacts)
+**/target/
+
+# Locally compiled native supervisor helper
+platforms/linux/supervisor/native/orbi-clone3-launcher

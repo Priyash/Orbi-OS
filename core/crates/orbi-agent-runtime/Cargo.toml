@@ -1,0 +1,13 @@
+[package]
+name = "orbi-agent-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+orbi-intent = { path = "../orbi-intent" }
+orbi-types = { path = "../orbi-types" }
+
+[lints]
+workspace = true

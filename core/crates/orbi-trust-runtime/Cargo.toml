@@ -1,0 +1,17 @@
+[package]
+name = "orbi-trust-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+getrandom = "0.2"
+rusqlite = { version = "0.31", features = ["bundled"] }
+orbi-capability = { path = "../orbi-capability" }
+
+[dev-dependencies]
+orbi-types = { path = "../orbi-types" }
+
+[lints]
+workspace = true

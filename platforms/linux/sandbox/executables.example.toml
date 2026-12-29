@@ -1,0 +1,13 @@
+# Example schema only. Generate a local manifest with generate_dev_manifest.py.
+# runtime_mounts lists only the exact runtime libraries/stdlib paths required.
+format_version = 1
+
+[executables."bash"]
+path = "/usr/bin/bash"
+sha256 = "REPLACE_WITH_SHA256"
+runtime_mounts = ["/usr/lib/x86_64-linux-gnu/libc.so.6", "/usr/lib/x86_64-linux-gnu/libtinfo.so.6"]
+
+[executables."python3"]
+path = "/usr/bin/python3"
+sha256 = "REPLACE_WITH_SHA256"
+runtime_mounts = ["/usr/lib/python3.12", "/usr/lib/x86_64-linux-gnu/libc.so.6"]

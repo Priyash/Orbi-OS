@@ -1,0 +1,25 @@
+import unittest
+from system_services import DeviceProfile, Surface, SystemServiceRegistry, ServiceError
+
+class SystemServiceTests(unittest.TestCase):
+    def test_full_device_gets_full_surface_services(self):
+        p=DeviceProfile("desktop-1","full",frozenset({Surface.DISPLAY,Surface.VOICE,Surface.KEYBOARD}),frozenset({"process_isolation","fabric_peer","verified_boot","guest_runtime"}),True,True)
+        available=SystemServiceRegistry(p).available()
+        self.assertIn("multitasking",available); self.assertIn("update_recovery",available); self.assertIn("voice_assistant",available)
+    def test_headless_node_degrades_gracefully(self):
+        p=DeviceProfile("hub-1","node",frozenset({Surface.HEADLESS}),frozenset({"fabric_peer"}),False,True)
+        available=SystemServiceRegistry(p).available()
+        self.assertIn("notifications",available); self.assertNotIn("quick_controls",available); self.assertNotIn("backup_restore",available)
+    def test_privacy_operations_require_explicit_grant(self):
+        p=DeviceProfile("phone-1","full",frozenset({Surface.DISPLAY}),frozenset(),True,True)
+        r=SystemServiceRegistry(p)
+        self.assertFalse(r.authorize("permission_manager","grant",frozenset()))
+        self.assertTrue(r.authorize("permission_manager","grant",frozenset({"grant"})))
+    def test_unknown_service_fails_closed(self):
+        p=DeviceProfile("x","edge",frozenset(),frozenset(),False,False)
+        with self.assertRaises(ServiceError): SystemServiceRegistry(p).authorize("unknown","use",frozenset())
+    def test_secure_features_are_not_inferred_from_role(self):
+        p=DeviceProfile("edge","full",frozenset(),frozenset(),False,False)
+        self.assertNotIn("update_recovery",SystemServiceRegistry(p).available())
+
+if __name__ == "__main__": unittest.main()

@@ -1,0 +1,231 @@
+"""Host-reference contracts for user-facing Orbi OS core services."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from enum import IntEnum
+from pathlib import PurePosixPath
+import threading
+import time
+import math
+
+class ServiceError(ValueError): pass
+class Priority(IntEnum): LOW=0; NORMAL=1; HIGH=2; CRITICAL=3
+
+@dataclass(frozen=True)
+class Notification:
+    notification_id: str
+    owner: str
+    title: str
+    body: str
+    priority: Priority = Priority.NORMAL
+    created_at: float = field(default_factory=time.time)
+
+class NotificationCenter:
+    def __init__(self, per_owner_limit: int = 100):
+        if not 1 <= per_owner_limit <= 10000: raise ServiceError("invalid notification limit")
+        self._limit=per_owner_limit; self._items={}; self._lock=threading.RLock()
+    def publish(self, item: Notification) -> None:
+        if (not isinstance(item.notification_id,str) or not item.notification_id or len(item.notification_id)>128
+                or not isinstance(item.owner,str) or not item.owner or len(item.owner)>128
+                or not isinstance(item.title,str) or len(item.title)>160
+                or not isinstance(item.body,str) or len(item.body)>4096
+                or not isinstance(item.priority,Priority) or not isinstance(item.created_at,(int,float))
+                or isinstance(item.created_at,bool) or not math.isfinite(item.created_at)): raise ServiceError("invalid notification")
+        with self._lock:
+            owner_items=[x for x in self._items.values() if x.owner==item.owner]
+            if item.notification_id in self._items: raise ServiceError("duplicate notification")
+            if len(owner_items)>=self._limit:
+                victim=min(owner_items,key=lambda x:(int(x.priority),x.created_at))
+                if int(item.priority) < int(victim.priority):
+                    raise ServiceError("notification capacity reserved for higher priority")
+                del self._items[victim.notification_id]
+            self._items[item.notification_id]=item
+    def list_for(self, owner: str) -> tuple[Notification,...]:
+        with self._lock: return tuple(sorted((x for x in self._items.values() if x.owner==owner),key=lambda x:(-int(x.priority),-x.created_at)))
+    def dismiss(self, owner: str, notification_id: str) -> bool:
+        with self._lock:
+            item=self._items.get(notification_id)
+            if item is None or item.owner!=owner: return False
+            del self._items[notification_id]; return True
+
+@dataclass(frozen=True)
+class PermissionGrant:
+    subject: str
+    capability: str
+    purpose: str
+    expires_at: float
+    one_shot: bool = False
+
+class QuickControlService:
+    ALLOWED=frozenset({"wifi","bluetooth","do_not_disturb","battery_saver","airplane_mode"})
+    def __init__(self):
+        self._states={}; self._revision={}; self._lock=threading.RLock()
+    def set_control(self, owner: str, control: str, enabled: bool, authorized: bool) -> int:
+        if authorized is not True: raise ServiceError("quick-control operation not authorized")
+        if not isinstance(owner,str) or not owner or len(owner)>128 or not isinstance(control,str) or control not in self.ALLOWED or not isinstance(enabled,bool):
+            raise ServiceError("invalid quick-control request")
+        with self._lock:
+            state=self._states.setdefault(owner,{name:False for name in self.ALLOWED})
+            if control in ("wifi","bluetooth") and enabled and state["airplane_mode"]:
+                raise ServiceError("radio cannot be enabled while airplane mode is active")
+            if control=="airplane_mode" and enabled:
+                state["wifi"]=False; state["bluetooth"]=False
+            state[control]=enabled
+            revision=self._revision.get(owner,0)+1; self._revision[owner]=revision
+            return revision
+    def snapshot(self, owner: str) -> tuple[int,dict[str,bool]]:
+        if not isinstance(owner,str): raise ServiceError("invalid owner")
+        with self._lock:
+            return self._revision.get(owner,0),dict(self._states.get(owner,{name:False for name in self.ALLOWED}))
+
+class PrivacyCenter:
+    SENSITIVE=frozenset({"camera","microphone","location","contacts","files.read","files.write","network.local","network.internet"})
+    def __init__(self): self._grants={}; self._lock=threading.RLock()
+    def grant(self, grant: PermissionGrant, now: float | None=None) -> None:
+        now=time.time() if now is None else now
+        if (not isinstance(grant.subject,str) or not grant.subject or len(grant.subject)>128
+                or not isinstance(grant.capability,str) or grant.capability not in self.SENSITIVE
+                or not isinstance(grant.purpose,str) or not grant.purpose or len(grant.purpose)>240
+                or not isinstance(grant.expires_at,(int,float)) or isinstance(grant.expires_at,bool)
+                or not math.isfinite(grant.expires_at) or grant.expires_at<=now or grant.expires_at>now+30*86400):
+            raise ServiceError("invalid or over-broad permission grant")
+        with self._lock: self._grants[(grant.subject,grant.capability)]=grant
+    def authorize(self, subject: str, capability: str, now: float | None=None) -> bool:
+        now=time.time() if now is None else now
+        if not isinstance(subject,str) or not isinstance(capability,str): return False
+        with self._lock:
+            key=(subject,capability); grant=self._grants.get(key)
+            if grant is None: return False
+            if grant.expires_at<=now: del self._grants[key]; return False
+            if grant.one_shot: del self._grants[key]
+            return True
+    def revoke(self, subject: str, capability: str) -> bool:
+        if not isinstance(subject,str) or not isinstance(capability,str): return False
+        with self._lock: return self._grants.pop((subject,capability),None) is not None
+    def audit(self, now: float | None=None) -> tuple[PermissionGrant,...]:
+        now=time.time() if now is None else now
+        with self._lock:
+            for key,g in list(self._grants.items()):
+                if g.expires_at<=now: del self._grants[key]
+            return tuple(self._grants.values())
+
+@dataclass(frozen=True)
+class Surface:
+    surface_id: str
+    owner: str
+    app_id: str
+    x: int; y: int; width: int; height: int
+    z: int = 0
+
+class SurfaceManager:
+    def __init__(self, max_surfaces: int=64):
+        if not 1 <= max_surfaces <= 1024: raise ServiceError("invalid surface capacity")
+        self._max=max_surfaces; self._surfaces={}; self._focus=None; self._lock=threading.RLock()
+    def create(self, surface: Surface) -> None:
+        if (not isinstance(surface.surface_id,str) or not surface.surface_id or len(surface.surface_id)>128
+                or not isinstance(surface.owner,str) or not surface.owner or len(surface.owner)>128
+                or not isinstance(surface.app_id,str) or not surface.app_id or len(surface.app_id)>128
+                or any(not isinstance(v,int) or isinstance(v,bool) for v in (surface.x,surface.y,surface.width,surface.height,surface.z))
+                or not (-32768<=surface.x<=32767 and -32768<=surface.y<=32767)
+                or not (1<=surface.width<=16384 and 1<=surface.height<=16384)
+                or not (-1024<=surface.z<=1024)): raise ServiceError("invalid surface")
+        with self._lock:
+            if surface.surface_id in self._surfaces: raise ServiceError("duplicate surface")
+            if len(self._surfaces)>=self._max: raise ServiceError("surface capacity reached")
+            self._surfaces[surface.surface_id]=surface
+    def focus(self, owner: str, surface_id: str) -> bool:
+        if not isinstance(owner,str) or not isinstance(surface_id,str): return False
+        with self._lock:
+            s=self._surfaces.get(surface_id)
+            if s is None or s.owner!=owner: return False
+            self._focus=surface_id; return True
+    def close(self, owner: str, surface_id: str) -> bool:
+        if not isinstance(owner,str) or not isinstance(surface_id,str): return False
+        with self._lock:
+            s=self._surfaces.get(surface_id)
+            if s is None or s.owner!=owner: return False
+            del self._surfaces[surface_id]
+            if self._focus==surface_id: self._focus=None
+            return True
+    def focused(self) -> Surface | None:
+        with self._lock: return self._surfaces.get(self._focus)
+
+@dataclass(frozen=True)
+class AppManifest:
+    app_id: str
+    executable_digest: str
+    requested_capabilities: tuple[str,...]
+
+class ApplicationLifecycle:
+    STATES=frozenset({"installed","starting","running","suspended","stopped","quarantined"})
+    def __init__(self): self._apps={}; self._lock=threading.RLock()
+    def install(self, manifest: AppManifest, signature_verified: bool) -> None:
+        if (signature_verified is not True or not isinstance(manifest.app_id,str) or not manifest.app_id
+                or len(manifest.app_id)>128 or not isinstance(manifest.executable_digest,str)
+                or len(manifest.executable_digest)!=64
+                or any(c not in "0123456789abcdef" for c in manifest.executable_digest)):
+            raise ServiceError("untrusted application manifest")
+        if (not isinstance(manifest.requested_capabilities,tuple)
+                or any(not isinstance(cap,str) or not cap or len(cap)>128 for cap in manifest.requested_capabilities)):
+            raise ServiceError("invalid requested capabilities")
+        if len(set(manifest.requested_capabilities))!=len(manifest.requested_capabilities): raise ServiceError("duplicate capability")
+        with self._lock:
+            if manifest.app_id in self._apps: raise ServiceError("application already installed")
+            self._apps[manifest.app_id]="installed"
+    def transition(self, app_id: str, state: str) -> None:
+        allowed={"installed":{"starting","stopped"},"starting":{"running","quarantined","stopped"},"running":{"suspended","stopped","quarantined"},"suspended":{"running","stopped","quarantined"},"stopped":{"starting"},"quarantined":set()}
+        with self._lock:
+            if not isinstance(app_id,str) or not isinstance(state,str): raise ServiceError("invalid application lifecycle request")
+            current=self._apps.get(app_id)
+            if current is None or state not in allowed[current]: raise ServiceError("invalid application lifecycle transition")
+            self._apps[app_id]=state
+    def state(self, app_id: str) -> str | None:
+        if not isinstance(app_id,str): return None
+        with self._lock: return self._apps.get(app_id)
+
+class AccessibilityInput:
+    ALLOWED=frozenset({"pointer","keyboard","touch","switch","voice","screen_reader"})
+    def __init__(self, max_event_bytes: int=4096):
+        if not 1 <= max_event_bytes <= 65536: raise ServiceError("invalid input event limit")
+        self._max=max_event_bytes
+    def validate_event(self, source: str, payload: bytes) -> bytes:
+        if not isinstance(source,str) or source not in self.ALLOWED or not isinstance(payload,bytes) or not 1<=len(payload)<=self._max: raise ServiceError("invalid input event")
+        return payload
+
+@dataclass(frozen=True)
+class PowerBudget:
+    cpu_millis: int
+    memory_bytes: int
+    background_allowed: bool
+
+class PowerManager:
+    def __init__(self, thermal_limit_c: float=85.0): self._limit=thermal_limit_c; self._thermal=25.0; self._battery=100
+    def update_telemetry(self, thermal_c: float, battery_percent: int) -> None:
+        if (not isinstance(thermal_c,(int,float)) or isinstance(thermal_c,bool)
+                or not isinstance(battery_percent,int) or isinstance(battery_percent,bool)
+                or not -20<=thermal_c<=150 or not 0<=battery_percent<=100): raise ServiceError("invalid power telemetry")
+        self._thermal=thermal_c; self._battery=battery_percent
+    def budget(self, foreground: bool) -> PowerBudget:
+        if self._thermal>=self._limit: return PowerBudget(100,64*1024*1024,False)
+        if self._battery<=10: return PowerBudget(250 if foreground else 0,128*1024*1024,False)
+        return PowerBudget(2000 if foreground else 250,1024*1024*1024,foreground or self._battery>25)
+
+class ScopedFileService:
+    def __init__(self): self._objects={}; self._lock=threading.RLock()
+    @staticmethod
+    def _safe_path(path: str) -> str:
+        if not isinstance(path,str) or len(path)>1024: raise ServiceError("invalid path")
+        p=PurePosixPath(path)
+        if not path or p.is_absolute() or any(part in ("..","") for part in p.parts) or "\\" in path: raise ServiceError("unsafe path")
+        return str(p)
+    def write(self, owner: str, path: str, data: bytes, authorized: bool) -> None:
+        path=self._safe_path(path)
+        if authorized is not True: raise ServiceError("file write not authorized")
+        if not isinstance(owner,str) or not owner or len(owner)>128 or not isinstance(data,bytes) or len(data)>16*1024*1024: raise ServiceError("invalid file write")
+        with self._lock: self._objects[(owner,path)]=bytes(data)
+    def read(self, owner: str, path: str, authorized: bool) -> bytes:
+        path=self._safe_path(path)
+        if not isinstance(owner,str) or not owner or len(owner)>128: raise ServiceError("invalid owner")
+        if authorized is not True: raise ServiceError("file read not authorized")
+        with self._lock:
+            try: return self._objects[(owner,path)]
+            except KeyError as exc: raise ServiceError("file not found") from exc

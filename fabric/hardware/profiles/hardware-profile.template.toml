@@ -1,0 +1,16 @@
+# Template only. Replace placeholders with measured values from the exact board
+# revision and a reviewed BSP. Never mark Tier 1 without secure/measured boot CI.
+profile_id = "replace-with-board-revision"
+architecture = "aarch64" # x86_64 | aarch64 | riscv64
+role = "edge"             # full | edge | appliance | peripheral
+support_tier = "tier_3"   # tier_1 | tier_2 | tier_3
+boot_chain = "replace-with-verified-boot-chain"
+bsp_id = "replace-with-bsp-id"
+kernel_abi = "replace-with-pinned-kernel-abi"
+required_subsystems = ["storage", "network"]
+available_subsystems = ["storage", "network"]
+secure_boot = false
+verified_boot_measurements = false
+memory_mb = 1024
+storage_mb = 8192
+accelerator_apis = []

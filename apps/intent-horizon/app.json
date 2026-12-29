@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Orbi OS",
+    "slug": "orbi-os-preview",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.orbi.os.preview"
+    },
+    "android": {
+      "package": "com.orbi.os.preview"
+    }
+  }
+}

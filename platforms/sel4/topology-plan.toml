@@ -1,0 +1,178 @@
+# Architecture planning manifest only. Not a Microkit system description and
+# not consumable by the Microkit tool until pinned SDK/BSP memory maps exist.
+schema_version = 1
+framework = "seL4 Microkit"
+architecture = "aarch64"
+sdk_version_candidate = "2.4.0"
+board_candidate = "rpi5b_2gb"
+board_name = "Raspberry Pi 5B 2GB"
+manifest_status = "SDF-structural-draft; sdk-signature-and-bsp-pin-pending"
+worker_pool_slots = 4
+clock_source = "board-timer-irq-pending-bsp-selection"
+execution_model = "bounded-static-worker-pool"
+
+[[domains]]
+id = "root"
+trust = "bootstrap"
+role = "initialisation and static capability distribution"
+ambient_user_data = false
+
+[[domains]]
+id = "trust_authority"
+trust = "trusted-control-plane"
+role = "identity, consent, capability issuance and revocation"
+ambient_user_data = false
+
+[[domains]]
+id = "clock_service"
+trust = "trusted-platform-service"
+role = "monotonic time, deadlines, timer events and scheduled wakeups"
+ambient_user_data = false
+
+[[domains]]
+id = "context_vault"
+trust = "trusted-data-broker"
+role = "read user data sources and release minimal purpose-bound capsules"
+ambient_user_data = true
+
+[[domains]]
+id = "agent_supervisor"
+trust = "trusted-control-plane"
+role = "admission, scheduling, budgets, leases and worker lifecycle"
+ambient_user_data = false
+
+[[domains]]
+id = "worker_slot_0"
+parent = "agent_supervisor"
+trust = "untrusted-execution"
+role = "bounded agent worker slot"
+ambient_user_data = false
+
+[[domains]]
+id = "worker_slot_1"
+parent = "agent_supervisor"
+trust = "untrusted-execution"
+role = "bounded agent worker slot"
+ambient_user_data = false
+
+[[domains]]
+id = "worker_slot_2"
+parent = "agent_supervisor"
+trust = "untrusted-execution"
+role = "bounded agent worker slot"
+ambient_user_data = false
+
+[[domains]]
+id = "worker_slot_3"
+parent = "agent_supervisor"
+trust = "untrusted-execution"
+role = "bounded agent worker slot"
+ambient_user_data = false
+
+[[domains]]
+id = "model_runtime"
+trust = "untrusted-execution"
+role = "local model inference using explicitly supplied input buffers"
+ambient_user_data = false
+
+[[domains]]
+id = "network_broker"
+trust = "privileged-io-broker"
+role = "authenticated network egress under Trust Authority policy"
+ambient_user_data = false
+
+[[domains]]
+id = "experience_renderer"
+trust = "untrusted-presentation"
+role = "render intent horizon, spaces, artifacts and approval previews"
+ambient_user_data = false
+
+[[channels]]
+from = "clock_service"
+to = "agent_supervisor"
+purpose = "deliver monotonic timer, deadline and scheduled wakeup events"
+
+[[channels]]
+from = "trust_authority"
+to = "context_vault"
+purpose = "issue and revoke context-release authority"
+[[channels]]
+from = "trust_authority"
+to = "agent_supervisor"
+purpose = "validate task admission and delegated capabilities"
+[[channels]]
+from = "trust_authority"
+to = "network_broker"
+purpose = "authorize policy-mediated network egress"
+[[channels]]
+from = "experience_renderer"
+to = "agent_supervisor"
+purpose = "submit user-approved intent and receive Space state"
+[[channels]]
+from = "agent_supervisor"
+to = "worker_slot_0"
+purpose = "dispatch bounded task with attenuated grant reference"
+[[channels]]
+from = "agent_supervisor"
+to = "worker_slot_1"
+purpose = "dispatch bounded task with attenuated grant reference"
+[[channels]]
+from = "agent_supervisor"
+to = "worker_slot_2"
+purpose = "dispatch bounded task with attenuated grant reference"
+[[channels]]
+from = "agent_supervisor"
+to = "worker_slot_3"
+purpose = "dispatch bounded task with attenuated grant reference"
+[[channels]]
+from = "context_vault"
+to = "worker_slot_0"
+purpose = "release explicitly filtered Context Capsule"
+directionality = "push_only"
+[[channels]]
+from = "context_vault"
+to = "worker_slot_1"
+purpose = "release explicitly filtered Context Capsule"
+directionality = "push_only"
+[[channels]]
+from = "context_vault"
+to = "worker_slot_2"
+purpose = "release explicitly filtered Context Capsule"
+directionality = "push_only"
+[[channels]]
+from = "context_vault"
+to = "worker_slot_3"
+purpose = "release explicitly filtered Context Capsule"
+directionality = "push_only"
+[[channels]]
+from = "worker_slot_0"
+to = "network_broker"
+purpose = "request policy-mediated network operation"
+[[channels]]
+from = "worker_slot_1"
+to = "network_broker"
+purpose = "request policy-mediated network operation"
+[[channels]]
+from = "worker_slot_2"
+to = "network_broker"
+purpose = "request policy-mediated network operation"
+[[channels]]
+from = "worker_slot_3"
+to = "network_broker"
+purpose = "request policy-mediated network operation"
+[[channels]]
+from = "worker_slot_0"
+to = "model_runtime"
+purpose = "submit bounded inference payload"
+[[channels]]
+from = "worker_slot_1"
+to = "model_runtime"
+purpose = "submit bounded inference payload"
+[[channels]]
+from = "worker_slot_2"
+to = "model_runtime"
+purpose = "submit bounded inference payload"
+[[channels]]
+from = "worker_slot_3"
+to = "model_runtime"
+purpose = "submit bounded inference payload"

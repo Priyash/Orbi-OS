@@ -1,0 +1,228 @@
+<?xml version='1.0' encoding='utf-8'?>
+<system>
+    <protection_domain name="root" priority="254" stack_size="65536">
+        <program_image path="build/elf/root.elf" />
+    </protection_domain>
+    <protection_domain name="trust_authority" priority="220" stack_size="65536">
+        <program_image path="build/elf/trust_authority.elf" />
+        <map mr="mbx_trust_authority_to_context_vault" vaddr="0x60000000" perms="rw" />
+        <map mr="mbx_context_vault_to_trust_authority" vaddr="0x60010000" perms="r" />
+        <map mr="mbx_trust_authority_to_agent_supervisor" vaddr="0x60020000" perms="rw" />
+        <map mr="mbx_agent_supervisor_to_trust_authority" vaddr="0x60030000" perms="r" />
+        <map mr="mbx_trust_authority_to_network_broker" vaddr="0x60040000" perms="rw" />
+        <map mr="mbx_network_broker_to_trust_authority" vaddr="0x60050000" perms="r" />
+    </protection_domain>
+    <protection_domain name="clock_service" priority="210" stack_size="65536"><program_image path="build/elf/clock_service.elf" /><map mr="mbx_clock_service_to_agent_supervisor" vaddr="0x60000000" perms="rw" /><map mr="mbx_agent_supervisor_to_clock_service" vaddr="0x60010000" perms="r" /></protection_domain><protection_domain name="context_vault" priority="200" stack_size="65536">
+        <program_image path="build/elf/context_vault.elf" />
+        <map mr="mbx_trust_authority_to_context_vault" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_context_vault_to_trust_authority" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_0" vaddr="0x60020000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_1" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_2" vaddr="0x60040000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_3" vaddr="0x60050000" perms="rw" />
+    </protection_domain>
+    <protection_domain name="agent_supervisor" priority="190" stack_size="65536">
+        <program_image path="build/elf/agent_supervisor.elf" />
+        <map mr="mbx_trust_authority_to_agent_supervisor" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_agent_supervisor_to_trust_authority" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_experience_renderer_to_agent_supervisor" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_agent_supervisor_to_experience_renderer" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_0" vaddr="0x60040000" perms="rw" />
+        <map mr="mbx_worker_slot_0_to_agent_supervisor" vaddr="0x60050000" perms="r" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_1" vaddr="0x60060000" perms="rw" />
+        <map mr="mbx_worker_slot_1_to_agent_supervisor" vaddr="0x60070000" perms="r" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_2" vaddr="0x60080000" perms="rw" />
+        <map mr="mbx_worker_slot_2_to_agent_supervisor" vaddr="0x60090000" perms="r" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_3" vaddr="0x600a0000" perms="rw" />
+        <map mr="mbx_worker_slot_3_to_agent_supervisor" vaddr="0x600b0000" perms="r" />
+    <map mr="mbx_clock_service_to_agent_supervisor" vaddr="0x600c0000" perms="r" /><map mr="mbx_agent_supervisor_to_clock_service" vaddr="0x600d0000" perms="rw" /><protection_domain name="worker_slot_0" priority="80" stack_size="65536" id="0">
+        <program_image path="build/elf/worker.elf" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_0" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_worker_slot_0_to_agent_supervisor" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_0" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_worker_slot_0_to_network_broker" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_network_broker_to_worker_slot_0" vaddr="0x60040000" perms="r" />
+        <map mr="mbx_worker_slot_0_to_model_runtime" vaddr="0x60050000" perms="rw" />
+        <map mr="mbx_model_runtime_to_worker_slot_0" vaddr="0x60060000" perms="r" />
+    </protection_domain>
+    <protection_domain name="worker_slot_1" priority="79" stack_size="65536" id="1">
+        <program_image path="build/elf/worker.elf" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_1" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_worker_slot_1_to_agent_supervisor" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_1" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_worker_slot_1_to_network_broker" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_network_broker_to_worker_slot_1" vaddr="0x60040000" perms="r" />
+        <map mr="mbx_worker_slot_1_to_model_runtime" vaddr="0x60050000" perms="rw" />
+        <map mr="mbx_model_runtime_to_worker_slot_1" vaddr="0x60060000" perms="r" />
+    </protection_domain>
+    <protection_domain name="worker_slot_2" priority="78" stack_size="65536" id="2">
+        <program_image path="build/elf/worker.elf" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_2" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_worker_slot_2_to_agent_supervisor" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_2" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_worker_slot_2_to_network_broker" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_network_broker_to_worker_slot_2" vaddr="0x60040000" perms="r" />
+        <map mr="mbx_worker_slot_2_to_model_runtime" vaddr="0x60050000" perms="rw" />
+        <map mr="mbx_model_runtime_to_worker_slot_2" vaddr="0x60060000" perms="r" />
+    </protection_domain>
+    <protection_domain name="worker_slot_3" priority="77" stack_size="65536" id="3">
+        <program_image path="build/elf/worker.elf" />
+        <map mr="mbx_agent_supervisor_to_worker_slot_3" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_worker_slot_3_to_agent_supervisor" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_context_vault_to_worker_slot_3" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_worker_slot_3_to_network_broker" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_network_broker_to_worker_slot_3" vaddr="0x60040000" perms="r" />
+        <map mr="mbx_worker_slot_3_to_model_runtime" vaddr="0x60050000" perms="rw" />
+        <map mr="mbx_model_runtime_to_worker_slot_3" vaddr="0x60060000" perms="r" />
+    </protection_domain>
+    </protection_domain>
+    <protection_domain name="network_broker" priority="180" stack_size="65536">
+        <program_image path="build/elf/network_broker.elf" />
+        <map mr="mbx_trust_authority_to_network_broker" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_network_broker_to_trust_authority" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_worker_slot_0_to_network_broker" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_network_broker_to_worker_slot_0" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_worker_slot_1_to_network_broker" vaddr="0x60040000" perms="r" />
+        <map mr="mbx_network_broker_to_worker_slot_1" vaddr="0x60050000" perms="rw" />
+        <map mr="mbx_worker_slot_2_to_network_broker" vaddr="0x60060000" perms="r" />
+        <map mr="mbx_network_broker_to_worker_slot_2" vaddr="0x60070000" perms="rw" />
+        <map mr="mbx_worker_slot_3_to_network_broker" vaddr="0x60080000" perms="r" />
+        <map mr="mbx_network_broker_to_worker_slot_3" vaddr="0x60090000" perms="rw" />
+    </protection_domain>
+    <protection_domain name="model_runtime" priority="100" stack_size="65536">
+        <program_image path="build/elf/model_runtime.elf" />
+        <map mr="mbx_worker_slot_0_to_model_runtime" vaddr="0x60000000" perms="r" />
+        <map mr="mbx_model_runtime_to_worker_slot_0" vaddr="0x60010000" perms="rw" />
+        <map mr="mbx_worker_slot_1_to_model_runtime" vaddr="0x60020000" perms="r" />
+        <map mr="mbx_model_runtime_to_worker_slot_1" vaddr="0x60030000" perms="rw" />
+        <map mr="mbx_worker_slot_2_to_model_runtime" vaddr="0x60040000" perms="r" />
+        <map mr="mbx_model_runtime_to_worker_slot_2" vaddr="0x60050000" perms="rw" />
+        <map mr="mbx_worker_slot_3_to_model_runtime" vaddr="0x60060000" perms="r" />
+        <map mr="mbx_model_runtime_to_worker_slot_3" vaddr="0x60070000" perms="rw" />
+    </protection_domain>
+    <protection_domain name="experience_renderer" priority="60" stack_size="65536">
+        <program_image path="build/elf/experience_renderer.elf" />
+        <map mr="mbx_experience_renderer_to_agent_supervisor" vaddr="0x60000000" perms="rw" />
+        <map mr="mbx_agent_supervisor_to_experience_renderer" vaddr="0x60010000" perms="r" />
+    </protection_domain>
+    
+    <memory_region name="mbx_trust_authority_to_context_vault" size="4096" page_size="4096" />
+    <memory_region name="mbx_context_vault_to_trust_authority" size="4096" page_size="4096" />
+    <memory_region name="mbx_trust_authority_to_agent_supervisor" size="4096" page_size="4096" />
+    <memory_region name="mbx_agent_supervisor_to_trust_authority" size="4096" page_size="4096" />
+    <memory_region name="mbx_trust_authority_to_network_broker" size="4096" page_size="4096" />
+    <memory_region name="mbx_network_broker_to_trust_authority" size="4096" page_size="4096" />
+    <memory_region name="mbx_experience_renderer_to_agent_supervisor" size="4096" page_size="4096" />
+    <memory_region name="mbx_agent_supervisor_to_experience_renderer" size="4096" page_size="4096" />
+    <memory_region name="mbx_agent_supervisor_to_worker_slot_0" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_0_to_agent_supervisor" size="4096" page_size="4096" />
+    <memory_region name="mbx_agent_supervisor_to_worker_slot_1" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_1_to_agent_supervisor" size="4096" page_size="4096" />
+    <memory_region name="mbx_agent_supervisor_to_worker_slot_2" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_2_to_agent_supervisor" size="4096" page_size="4096" />
+    <memory_region name="mbx_agent_supervisor_to_worker_slot_3" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_3_to_agent_supervisor" size="4096" page_size="4096" />
+    <memory_region name="mbx_context_vault_to_worker_slot_0" size="4096" page_size="4096" />
+    <memory_region name="mbx_context_vault_to_worker_slot_1" size="4096" page_size="4096" />
+    <memory_region name="mbx_context_vault_to_worker_slot_2" size="4096" page_size="4096" />
+    <memory_region name="mbx_context_vault_to_worker_slot_3" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_0_to_network_broker" size="4096" page_size="4096" />
+    <memory_region name="mbx_network_broker_to_worker_slot_0" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_1_to_network_broker" size="4096" page_size="4096" />
+    <memory_region name="mbx_network_broker_to_worker_slot_1" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_2_to_network_broker" size="4096" page_size="4096" />
+    <memory_region name="mbx_network_broker_to_worker_slot_2" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_3_to_network_broker" size="4096" page_size="4096" />
+    <memory_region name="mbx_network_broker_to_worker_slot_3" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_0_to_model_runtime" size="4096" page_size="4096" />
+    <memory_region name="mbx_model_runtime_to_worker_slot_0" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_1_to_model_runtime" size="4096" page_size="4096" />
+    <memory_region name="mbx_model_runtime_to_worker_slot_1" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_2_to_model_runtime" size="4096" page_size="4096" />
+    <memory_region name="mbx_model_runtime_to_worker_slot_2" size="4096" page_size="4096" />
+    <memory_region name="mbx_worker_slot_3_to_model_runtime" size="4096" page_size="4096" />
+    <memory_region name="mbx_model_runtime_to_worker_slot_3" size="4096" page_size="4096" />
+    <memory_region name="mbx_clock_service_to_agent_supervisor" size="4096" page_size="4096" /><memory_region name="mbx_agent_supervisor_to_clock_service" size="4096" page_size="4096" /><channel>
+        <end pd="trust_authority" id="0" notify="true" />
+        <end pd="context_vault" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="trust_authority" id="1" notify="true" />
+        <end pd="agent_supervisor" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="trust_authority" id="2" notify="true" />
+        <end pd="network_broker" id="0" notify="true" />
+    </channel>
+    
+    <channel><end pd="clock_service" id="0" notify="true" /><end pd="agent_supervisor" id="6" notify="true" /></channel><channel>
+        <end pd="experience_renderer" id="0" notify="true" />
+        <end pd="agent_supervisor" id="1" notify="true" />
+    </channel>
+    
+    <channel>
+        <end pd="agent_supervisor" id="2" notify="true" />
+        <end pd="worker_slot_0" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="agent_supervisor" id="3" notify="true" />
+        <end pd="worker_slot_1" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="agent_supervisor" id="4" notify="true" />
+        <end pd="worker_slot_2" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="agent_supervisor" id="5" notify="true" />
+        <end pd="worker_slot_3" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="context_vault" id="1" notify="true" />
+        <end pd="worker_slot_0" id="1" notify="false" />
+    </channel>
+    <channel>
+        <end pd="context_vault" id="2" notify="true" />
+        <end pd="worker_slot_1" id="1" notify="false" />
+    </channel>
+    <channel>
+        <end pd="context_vault" id="3" notify="true" />
+        <end pd="worker_slot_2" id="1" notify="false" />
+    </channel>
+    <channel>
+        <end pd="context_vault" id="4" notify="true" />
+        <end pd="worker_slot_3" id="1" notify="false" />
+    </channel>
+    
+    <channel>
+        <end pd="worker_slot_0" id="2" notify="true" />
+        <end pd="network_broker" id="1" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_1" id="2" notify="true" />
+        <end pd="network_broker" id="2" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_2" id="2" notify="true" />
+        <end pd="network_broker" id="3" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_3" id="2" notify="true" />
+        <end pd="network_broker" id="4" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_0" id="3" notify="true" />
+        <end pd="model_runtime" id="0" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_1" id="3" notify="true" />
+        <end pd="model_runtime" id="1" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_2" id="3" notify="true" />
+        <end pd="model_runtime" id="2" notify="true" />
+    </channel>
+    <channel>
+        <end pd="worker_slot_3" id="3" notify="true" />
+        <end pd="model_runtime" id="3" notify="true" />
+    </channel>
+</system>
