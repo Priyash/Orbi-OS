@@ -24,7 +24,7 @@ Move beyond the UEFI entry-path proof by specifying and testing the boundary bet
 
 ## Security invariants
 - Firmware-provided pointers are untrusted until range-checked.
-- The kernel image must be digest-verified before handoff; digest verification alone is not signature authentication.
+- The kernel image must be digest-verified before handoff and reside in loader-owned pages; digest verification alone is not signature authentication.
 - Reserved, firmware, MMIO, ACPI NVS and usable memory remain distinct.
 - Memory-map key and descriptor version are part of the handoff evidence.
 - No kernel launch or privilege transition is authorized by this Python model.
