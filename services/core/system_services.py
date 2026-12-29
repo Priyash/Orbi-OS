@@ -47,6 +47,7 @@ SERVICES = (
     SystemService("power_manager", "system", "Battery health, adaptive power budgets, thermal policy and background limits."),
     SystemService("update_recovery", "system", "Signed updates, A/B rollback, recovery and update transparency.", required_features=frozenset({"verified_boot", "secure_storage"})),
     SystemService("app_compatibility", "compatibility", "Contained guest application runtime with brokered system APIs.", required_features=frozenset({"process_isolation", "guest_runtime"})),
+    SystemService("device_discovery", "hardware", "Signed hotplug discovery with driver and capability allowlists.", required_features=frozenset({"signed_device_manifests"}), sensitive_operations=frozenset({"admit_device", "quarantine_device"})),
     SystemService("input_and_peripherals", "hardware", "Keyboard, pointer, controller, audio, camera and peripheral routing."),
     SystemService("network_manager", "connectivity", "Wi-Fi, Ethernet, Bluetooth and per-workload network policy."),
     SystemService("account_and_identity", "identity", "Local identity, passkeys, device enrollment and account recovery.", required_features=frozenset({"secure_storage"}), sensitive_operations=frozenset({"enroll_device", "manage_identity"})),
