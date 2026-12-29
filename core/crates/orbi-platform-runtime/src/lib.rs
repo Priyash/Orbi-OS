@@ -563,10 +563,6 @@ impl<const N: usize> Default for ServiceRegistry<N> {
     }
 }
 
-pub mod boot_security;
-pub mod interrupts;
-pub mod memory;
-pub mod paging;
 pub use memory::{PageAllocator, PageRange, PAGE_SIZE};
 
 /// Device capabilities are explicit bits supplied by a verified platform adapter.
