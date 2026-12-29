@@ -74,14 +74,12 @@ mod tests {
 
     #[test]
     fn rfc8032_empty_message_vector_verifies_strictly() {
-        let public_key = decode::<32>(
-            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
-        );
-        let signature = decode::<64>(
-            "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155             5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
-                .replace(' ', "")
-                .as_str(),
-        );
+        let public_key =
+            decode::<32>("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
+        let signature = decode::<64>(concat!(
+            "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155",
+            "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+        ));
         assert!(verify_ed25519(&public_key, b"", &signature));
         let mut invalid = signature;
         invalid[0] ^= 1;
@@ -91,9 +89,7 @@ mod tests {
 
     #[test]
     fn c_abi_accepts_only_the_exact_canonical_message_signature() {
-        let seed = decode::<32>(
-            "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
-        );
+        let seed = decode::<32>("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
         let signing_key = SigningKey::from_bytes(&seed);
         let mut message = [0u8; 110];
         message[..16].copy_from_slice(b"ORBI-KERNEL-V1\0\0");
