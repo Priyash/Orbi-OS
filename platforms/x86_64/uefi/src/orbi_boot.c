@@ -266,7 +266,7 @@ EFI_STATUS orbi_exit_boot_services_retry(EFI_HANDLE image, EFI_BOOT_SERVICES *bs
     return EFI_INVALID_PARAMETER;
 }
 
-EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
+EFI_STATUS orbi_legacy_efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     (void)image;
     if (system == (EFI_SYSTEM_TABLE *)0 || system->ConOut == (void *)0 ||
         system->ConOut->OutputString == (void *)0 || system->BootServices == (void *)0) {
