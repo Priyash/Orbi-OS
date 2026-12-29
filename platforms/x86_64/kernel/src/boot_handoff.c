@@ -61,7 +61,7 @@ int orbi_validate_handoff_memory_map(const orbi_handoff_v2 *h, uint64_t current_
         h->version != 2 || h->size != ORBI_HANDOFF_V2_SIZE ||
         h->architecture != 0x8664 || h->map_key == 0 ||
         h->descriptor_version != 1 || h->descriptor_size < sizeof(efi_memory_descriptor) ||
-        h->descriptor_size > 4096 || h->region_count == 0 ||
+        h->descriptor_size > 4096 || (h->descriptor_size & 7U) != 0 || h->region_count == 0 ||
         h->region_count > ORBI_MAX_REGIONS || h->kernel_base == 0 ||
         h->kernel_size == 0 || h->kernel_size > ORBI_MAX_KERNEL ||
         !range_end(h->kernel_base, h->kernel_size, &kernel_end) ||
@@ -75,7 +75,7 @@ int orbi_validate_handoff_memory_map(const orbi_handoff_v2 *h, uint64_t current_
         h->stack_bytes < ORBI_PAGE_SIZE || h->stack_bytes > 1024ULL * 1024ULL ||
         h->stack_bytes % ORBI_PAGE_SIZE != 0 ||
         !range_end(h->stack_base, h->stack_bytes, &stack_end) ||
-        current_rsp < h->stack_base || current_rsp >= stack_end ||
+        current_rsp < h->stack_base || current_rsp > stack_end ||
         (current_rsp & 15U) != 0 || h->acpi_rsdp >= ORBI_MAX_PHYS ||
         ((h->framebuffer_base == 0) != (h->framebuffer_size == 0))) return 0;
 
