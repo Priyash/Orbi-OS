@@ -134,7 +134,7 @@ static int read_global_flag(EFI_RUNTIME_SERVICES *runtime,CHAR16 *name,uint8_t *
  return !EFI_ERROR(st)&&size==1;
 }
 static int load_authenticated_trust_store(EFI_SYSTEM_TABLE *system,EFI_BOOT_SERVICES *bs,ORBI_TRUST_STORE *store){
- EFI_RUNTIME_SERVICES *runtime;uint32_t attributes=0;UINTN size=0;EFI_STATUS st;uint8_t *bytes;
+ EFI_RUNTIME_SERVICES *runtime;uint32_t attributes=0;UINTN size=0,allocated_size=0;EFI_STATUS st;uint8_t *bytes;
  uint8_t secure_boot=0,setup_mode=1,audit_mode=1;
  if(!system||!bs||!store||!system->RuntimeServices)return 0;
  runtime=(EFI_RUNTIME_SERVICES *)system->RuntimeServices;
@@ -143,9 +143,10 @@ static int load_authenticated_trust_store(EFI_SYSTEM_TABLE *system,EFI_BOOT_SERV
     !read_global_flag(runtime,audit_mode_name,&audit_mode))return 0;
  st=runtime->GetVariable(trust_store_name,&orbi_trust_variable_guid,&attributes,&size,0);
  if(st!=EFI_BUFFER_TOO_SMALL||size<ORBI_TRUST_STORE_HEADER_BYTES||size>ORBI_TRUST_STORE_MAX_BYTES)return 0;
+ allocated_size=size;
  bytes=(uint8_t *)zero_alloc(bs,size);if(!bytes)return 0;
  st=runtime->GetVariable(trust_store_name,&orbi_trust_variable_guid,&attributes,&size,bytes);
- if(EFI_ERROR(st)||!orbi_trust_store_policy_valid(secure_boot,setup_mode,audit_mode,attributes)||
+ if(EFI_ERROR(st)||size!=allocated_size||!orbi_trust_store_policy_valid(secure_boot,setup_mode,audit_mode,attributes)||
     !orbi_trust_store_parse(bytes,(size_t)size,store)){
   bs->FreePool(bytes);return 0;
  }
@@ -302,6 +303,7 @@ EFI_STATUS efi_main(EFI_HANDLE image,EFI_SYSTEM_TABLE *system){
 #if !ORBI_DEV_UNSIGNED_BOOT
  /* TPM-backed monotonic rollback storage is not yet integrated. Never transfer
   * control to a production kernel until that final policy gate is present. */
+ bs->FreePool(blob);
  if(system->ConOut&&system->ConOut->OutputString)system->ConOut->OutputString(system->ConOut,blocked);
  return EFI_SECURITY_VIOLATION;
 #endif

@@ -98,18 +98,19 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 - [x] Define and test the fixed 168-byte kernel-manifest v1 parser and 110-byte canonical signature-message serializer; include the parser in EFI images.
 - [x] Wire manifest loading, parser, SHA-256 digest and ELF-entry correspondence checks into the development UEFI path; reject corrupted digests before kernel segment allocation.
 - [x] Link the pinned no_std Ed25519 verifier into UEFI; verify the development manifest signature before segment allocation.
-- [ ] Integrate production key resolution from a hardware-rooted trust policy and reviewed cryptographic assurance.
-- [ ] Integrate production signature verification, key rotation/revocation and persistent hardware-backed anti-rollback.
+- [x] Integrate production key resolution and revoked-key lookup through a Secure Boot authenticated UEFI variable; Secure Boot hardware qualification and keyset provisioning tooling remain open.
+- [x] Integrate production Ed25519 manifest verification using the resolved keyset.
+- [ ] Integrate persistent TPM-backed anti-rollback and complete production cryptographic review.
 - [x] Load development PT_LOAD segments into EFI LoaderCode pages, allocate the kernel stack in LoaderData, and validate all ranges.
 - [x] Integrate final memory-map capture and bounded `ExitBootServices` retry into the active UEFI entry path.
 - [x] Add a kernel entry stub that validates handoff ABI v2, the actual memory-map descriptor array and stack ownership before emitting a native serial marker.
 - [x] Require QEMU/OVMF to observe both UEFI-loader and native-kernel markers; retain serial logs and boot artifacts.
 - [x] Add adversarial host tests for malformed ELF, memory-map metadata, descriptor ordering, physical-range overflow and stack/entry provenance.
 - [x] Prove corrupted manifest digest and corrupted Ed25519 signature never reach native kernel entry in QEMU/OVMF development boots.
-- [ ] Prove production unknown/bad-key, revoked-key and rollback paths never reach kernel entry.
+- [ ] Prove production unknown/bad-key, revoked-key and rollback paths never reach kernel entry on Secure Boot + TPM test firmware.
 - [ ] Complete reproducible production signing/provenance and physical x86_64 UEFI qualification.
 
-**Development boot path verified:** [CI run #340](https://github.com/Priyash/Orbi-OS/actions/runs/52588425607). The development image is signed with a fixed public test-vector key and the loader verifies it; this is not Secure Boot or production release. Hardware-rooted key management and persistent anti-rollback remain explicit P0 gates.
+**Development boot path and trust-store host policy verified:** [CI run #344](https://github.com/Priyash/Orbi-OS/actions/runs/52590949445). The development image is signed with a fixed public test-vector key and the loader verifies it. Production source now requires the firmware-authenticated `OrbiTrustKeys` variable, but the Secure Boot variable path has not been positively qualified on hardware. TPM-backed anti-rollback remains an explicit P0 gate.
 
 See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`.
 

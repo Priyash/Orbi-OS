@@ -24,6 +24,8 @@ static int test_variable_policy(void) {
     if (orbi_trust_store_policy_valid(1, 0, 0, valid & ~ORBI_EFI_VARIABLE_TIME_BASED_AUTHENTICATED_WRITE_ACCESS)) return 5;
     if (orbi_trust_store_policy_valid(1, 0, 0, valid | ORBI_EFI_VARIABLE_AUTHENTICATED_WRITE_ACCESS)) return 6;
     if (orbi_trust_store_policy_valid(1, 0, 0, valid | ORBI_EFI_VARIABLE_ENHANCED_AUTHENTICATED_ACCESS)) return 7;
+    if (orbi_trust_store_policy_valid(1, 0, 0, valid | 0x00000040U)) return 8;
+    if (orbi_trust_store_policy_valid(1, 0, 0, valid | 0x00000008U)) return 9;
     return 0;
 }
 int main(void) {
