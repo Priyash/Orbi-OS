@@ -95,7 +95,8 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 - [x] Define a versioned x86_64 static ELF64 image/linker ABI, entry register/stack contract and explicit no-relocation policy.
 - [x] Build a separate freestanding kernel artifact with deterministic layout and bounded size.
 - [x] Implement bounded UEFI file loading for the development kernel image.
-- [ ] Load and authenticate a signed production manifest and kernel image using a hardware-rooted trust policy.
+- [x] Define and test the fixed 168-byte kernel-manifest v1 parser and 110-byte canonical signature-message serializer; include the parser in EFI images.
+- [ ] Wire manifest loading, digest verification and audited Ed25519 authentication into the active UEFI path using a hardware-rooted trust policy.
 - [ ] Integrate production signature verification, key rotation/revocation and persistent hardware-backed anti-rollback.
 - [x] Load development PT_LOAD segments into EFI LoaderCode pages, allocate the kernel stack in LoaderData, and validate all ranges.
 - [x] Integrate final memory-map capture and bounded `ExitBootServices` retry into the active UEFI entry path.
