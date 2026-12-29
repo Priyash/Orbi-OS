@@ -1,0 +1,38 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/orbi-types",
+  "crates/orbi-clock",
+  "crates/orbi-ipc",
+  "crates/orbi-worker-lifecycle",
+  "crates/orbi-policy",
+  "crates/orbi-scheduler",
+  "crates/orbi-task-store",
+  "crates/orbi-inference-router",
+  "crates/orbi-intent",
+  "crates/orbi-resource-fabric",
+  "crates/orbi-capability",
+  "crates/orbi-space-store",
+  "crates/orbi-context-vault",
+  "crates/orbi-trust-runtime",
+  "crates/orbi-execution",
+  "crates/orbi-keystore",
+  "crates/orbi-trust-client",
+  "crates/orbi-trust-service",
+  "crates/orbi-supervisor",
+  "crates/orbi-agent-runtime",
+  "crates/orbi-platform-runtime",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.85"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = "warn"

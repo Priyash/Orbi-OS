@@ -1,0 +1,28 @@
+# Milestone 5.0 — Kernel bring-up and firmware handoff contract
+
+## Objective
+Move beyond the UEFI entry-path proof by specifying and testing the boundary between firmware and a future Orbi x86_64 kernel. This milestone establishes a strict host-verifiable contract; it does **not** claim a bootable kernel.
+
+## Delivered in this increment
+- Typed reference model for x86_64 kernel image bounds, entry offset and SHA-256 integrity verification.
+- Bounded UEFI memory-map handoff model with descriptor metadata, ordered non-overlapping physical ranges and explicit memory classifications.
+- Validation that the kernel image is contained in usable RAM, and that framebuffer and ACPI pointers are within the supported physical-address width.
+- Negative tests for digest mismatch, invalid entry point, overlapping/reserved memory, malformed map metadata, range-count exhaustion, architecture mismatch and address overflow.
+
+## Required native implementation before a boot claim
+1. A real UEFI loader that opens the signed system manifest and kernel image, verifies signature and digest against a hardware-rooted trust policy, and rejects rollback.
+2. Correct PE/ELF or a deliberately selected kernel image ABI, relocation policy, page-table construction, W^X permissions and stack/guard-page setup.
+3. UEFI memory-map acquisition with the final `ExitBootServices` retry protocol; no firmware boot-service calls after successful exit.
+4. A documented register/stack handoff ABI and a kernel entry that validates the handoff block before using any pointer.
+5. Kernel-owned physical page allocator, interrupt controller and timer setup, exception handling, scheduler, and serial/console diagnostics.
+6. QEMU/OVMF boot tests plus physical x86_64 UEFI hardware evidence.
+
+## Security invariants
+- Firmware-provided pointers are untrusted until range-checked.
+- The kernel image must be digest-verified before handoff; digest verification alone is not signature authentication.
+- Reserved, firmware, MMIO, ACPI NVS and usable memory remain distinct.
+- Memory-map key and descriptor version are part of the handoff evidence.
+- No kernel launch or privilege transition is authorized by this Python model.
+
+## Validation boundary
+The Python model is a reference contract and regression suite only. No native loader, kernel ELF, page tables, `ExitBootServices`, secure boot chain, scheduler, QEMU boot or physical hardware validation is delivered by this increment.

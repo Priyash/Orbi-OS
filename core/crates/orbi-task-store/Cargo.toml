@@ -1,0 +1,17 @@
+[package]
+name = "orbi-task-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+getrandom = "0.2"
+rusqlite = { version = "0.31", features = ["bundled"] }
+serde_json = "1"
+sha2 = "0.10"
+zeroize = "1.8"
+orbi-scheduler = { path = "../orbi-scheduler" }
+orbi-clock = { path = "../orbi-clock" }
+
+[lints]
+workspace = true

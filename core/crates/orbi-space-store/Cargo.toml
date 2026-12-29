@@ -1,0 +1,13 @@
+[package]
+name = "orbi-space-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.31", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+orbi-types = { path = "../orbi-types" }
+
+[lints]
+workspace = true

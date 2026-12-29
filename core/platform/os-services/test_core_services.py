@@ -1,0 +1,47 @@
+import unittest
+from core_services import *
+class CoreServiceTests(unittest.TestCase):
+ def test_notifications_are_owner_scoped_and_bounded(self):
+  c=NotificationCenter(1); c.publish(Notification('a','u','t','b',Priority.CRITICAL))
+  with self.assertRaises(ServiceError): c.publish(Notification('b','u','t','b',Priority.LOW))
+  c.publish(Notification('c','u','t','b',Priority.CRITICAL)); self.assertEqual([x.notification_id for x in c.list_for('u')],['c']); self.assertFalse(c.dismiss('other','c'))
+ def test_quick_controls_require_authority_and_enforce_radio_policy(self):
+  q=QuickControlService()
+  with self.assertRaises(ServiceError): q.set_control('u','wifi',True,False)
+  q.set_control('u','wifi',True,True); q.set_control('u','airplane_mode',True,True)
+  revision,state=q.snapshot('u'); self.assertEqual(revision,2); self.assertFalse(state['wifi'])
+  with self.assertRaises(ServiceError): q.set_control('u','bluetooth',True,True)
+  q.set_control('u','airplane_mode',False,True); q.set_control('u','bluetooth',True,True)
+ def test_privacy_grants_expire_revoke_and_one_shot(self):
+  p=PrivacyCenter(); p.grant(PermissionGrant('app','camera','video call',20,True),now=10); self.assertTrue(p.authorize('app','camera',now=11)); self.assertFalse(p.authorize('app','camera',now=11)); p.grant(PermissionGrant('app','location','navigation',20),now=10); self.assertTrue(p.revoke('app','location')); self.assertFalse(p.authorize('app','location',now=11))
+ def test_permission_rejects_long_lived_or_unknown_capability(self):
+  p=PrivacyCenter()
+  with self.assertRaises(ServiceError): p.grant(PermissionGrant('a','root','x',20),now=1)
+  with self.assertRaises(ServiceError): p.grant(PermissionGrant('a','camera','x',31*86400),now=1)
+ def test_surface_focus_is_owner_scoped_and_close_clears_focus(self):
+  m=SurfaceManager(1); m.create(Surface('s','u','app',0,0,640,480)); self.assertFalse(m.focus('other','s')); self.assertTrue(m.focus('u','s')); self.assertTrue(m.close('u','s')); self.assertIsNone(m.focused())
+ def test_surface_bounds_and_capacity(self):
+  m=SurfaceManager(1); m.create(Surface('s','u','app',0,0,640,480))
+  with self.assertRaises(ServiceError): m.create(Surface('x','u','app',0,0,0,1))
+  with self.assertRaises(ServiceError): m.create(Surface('x','u','app',0,0,1,1))
+  with self.assertRaises(ServiceError): SurfaceManager(0)
+  with self.assertRaises(ServiceError): m.create(Surface('y','u','app',99999,0,1,1))
+ def test_app_lifecycle_requires_signature_and_valid_transitions(self):
+  a=ApplicationLifecycle(); manifest=AppManifest('app','a'*64,('camera',))
+  with self.assertRaises(ServiceError): a.install(manifest,False)
+  a.install(manifest,True); a.transition('app','starting'); a.transition('app','running'); a.transition('app','suspended'); a.transition('app','stopped')
+  with self.assertRaises(ServiceError): a.transition('app','running')
+ def test_quarantine_is_terminal(self):
+  a=ApplicationLifecycle(); a.install(AppManifest('app','b'*64,()),True); a.transition('app','starting'); a.transition('app','quarantined')
+  with self.assertRaises(ServiceError): a.transition('app','running')
+ def test_accessibility_input_is_bounded(self):
+  a=AccessibilityInput(4); self.assertEqual(a.validate_event('switch',b'go'),b'go')
+  with self.assertRaises(ServiceError): a.validate_event('unknown',b'x')
+  with self.assertRaises(ServiceError): a.validate_event('voice',b'12345')
+ def test_power_thermal_and_battery_degrade_background(self):
+  p=PowerManager(); p.update_telemetry(90,80); self.assertFalse(p.budget(False).background_allowed); p.update_telemetry(30,5); self.assertFalse(p.budget(False).background_allowed); self.assertEqual(p.budget(False).cpu_millis,0)
+ def test_scoped_files_reject_traversal_and_require_authority(self):
+  f=ScopedFileService(); f.write('u','docs/a.txt',b'hello',True); self.assertEqual(f.read('u','docs/a.txt',True),b'hello')
+  with self.assertRaises(ServiceError): f.write('u','../escape',b'x',True)
+  with self.assertRaises(ServiceError): f.read('u','docs/a.txt',False)
+if __name__=='__main__': unittest.main()

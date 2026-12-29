@@ -1,0 +1,12 @@
+[package]
+name = "orbi-supervisor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+orbi-worker-lifecycle = { path = "../orbi-worker-lifecycle" }
+
+[lints]
+workspace = true

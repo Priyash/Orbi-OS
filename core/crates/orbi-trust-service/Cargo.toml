@@ -1,0 +1,14 @@
+[package]
+name = "orbi-trust-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+orbi-capability = { path = "../orbi-capability" }
+orbi-ipc = { path = "../orbi-ipc" }
+orbi-types = { path = "../orbi-types" }
+
+[lints]
+workspace = true
