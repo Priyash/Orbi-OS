@@ -1,4 +1,6 @@
-use crate::{MemoryKind, MemoryRegion, RuntimeError, MAX_X86_64_PHYSICAL_ADDRESS};
+use crate::{
+    KernelHandoff, MemoryKind, MemoryRegion, RuntimeError, MAX_X86_64_PHYSICAL_ADDRESS,
+};
 
 pub const PAGE_SIZE: u64 = 4096;
 
@@ -40,6 +42,28 @@ impl<const N: usize, const A: usize> PageAllocator<N, A> {
             allocated: [None; A],
             allocated_len: 0,
         }
+    }
+
+    /// Builds the free-page set from a validated kernel handoff and excludes
+    /// every page occupied by the kernel image before the allocator is exposed.
+    pub fn from_kernel_handoff(
+        regions: &[MemoryRegion],
+        handoff: &KernelHandoff,
+    ) -> Result<Self, RuntimeError> {
+        handoff.validate(regions)?;
+        let mut allocator = Self::from_memory_map(regions)?;
+        let kernel_end = handoff
+            .kernel_base
+            .checked_add(handoff.kernel_size)
+            .ok_or(RuntimeError::InvalidInput)?;
+        let reserved_base = handoff.kernel_base & !(PAGE_SIZE - 1);
+        let reserved_end = kernel_end
+            .checked_add(PAGE_SIZE - 1)
+            .ok_or(RuntimeError::InvalidInput)?
+            & !(PAGE_SIZE - 1);
+        let reserved_pages = (reserved_end - reserved_base) / PAGE_SIZE;
+        allocator.reserve(reserved_base, reserved_pages)?;
+        Ok(allocator)
     }
 
     pub fn from_memory_map(regions: &[MemoryRegion]) -> Result<Self, RuntimeError> {
@@ -504,4 +528,73 @@ mod tests {
         assert_eq!(allocator.free_pages(), 8);
         assert_eq!(allocator.free_range_count(), 1);
     }
+    #[test]
+    fn allocator_excludes_kernel_image_pages_from_usable_ram() {
+        let regions = [
+            MemoryRegion {
+                base: 0x1000,
+                length: 0x8000,
+                kind: MemoryKind::Usable,
+            },
+            MemoryRegion {
+                base: 0x9000,
+                length: 0x1000,
+                kind: MemoryKind::Mmio,
+            },
+        ];
+        let handoff = KernelHandoff {
+            magic: crate::KERNEL_HANDOFF_MAGIC,
+            version: crate::KERNEL_HANDOFF_VERSION,
+            structure_size: core::mem::size_of::<KernelHandoff>() as u16,
+            architecture: 0x8664,
+            memory_map_key: 1,
+            descriptor_version: crate::UEFI_MEMORY_DESCRIPTOR_VERSION,
+            descriptor_size: 48,
+            kernel_base: 0x2000,
+            kernel_size: 0x2000,
+            kernel_entry: 0x2100,
+            kernel_sha256: [0x5a; 32],
+            framebuffer_base: 0x9000,
+            framebuffer_size: 0x1000,
+            acpi_rsdp: 0,
+            memory_region_count: 2,
+        };
+        let mut allocator = PageAllocator::<8>::from_kernel_handoff(&regions, &handoff).unwrap();
+        assert_eq!(allocator.free_pages(), 6);
+        assert_eq!(allocator.allocate_page(), Ok(0x1000));
+        assert_eq!(allocator.allocate_page(), Ok(0x4000));
+        assert_eq!(allocator.allocate_page(), Ok(0x5000));
+    }
+
+    #[test]
+    fn allocator_rejects_invalid_handoff_before_exposing_memory() {
+        let regions = [MemoryRegion {
+            base: 0x1000,
+            length: 0x8000,
+            kind: MemoryKind::Usable,
+        }];
+        let mut handoff = KernelHandoff {
+            magic: crate::KERNEL_HANDOFF_MAGIC,
+            version: crate::KERNEL_HANDOFF_VERSION,
+            structure_size: core::mem::size_of::<KernelHandoff>() as u16,
+            architecture: 0x8664,
+            memory_map_key: 1,
+            descriptor_version: crate::UEFI_MEMORY_DESCRIPTOR_VERSION,
+            descriptor_size: 48,
+            kernel_base: 0x2000,
+            kernel_size: 0x1000,
+            kernel_entry: 0x2100,
+            kernel_sha256: [0x5a; 32],
+            framebuffer_base: 0,
+            framebuffer_size: 0,
+            acpi_rsdp: 0,
+            memory_region_count: 1,
+        };
+        handoff.memory_map_key = 0;
+        assert_eq!(
+            PageAllocator::<8>::from_kernel_handoff(&regions, &handoff).err(),
+            Some(RuntimeError::InvalidInput)
+        );
+    }
+
 }
