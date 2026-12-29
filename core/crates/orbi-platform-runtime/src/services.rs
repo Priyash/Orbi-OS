@@ -124,7 +124,8 @@ impl<const N: usize> NotificationCenter<N> {
                 }
             }
         }
-        if owner_count >= MAX_NOTIFICATIONS_PER_OWNER {
+        let free_slot = self.items.iter().position(Option::is_none);
+        if owner_count >= MAX_NOTIFICATIONS_PER_OWNER || free_slot.is_none() {
             let index = victim.ok_or(RuntimeError::CapacityExceeded)?;
             let existing = self.items[index].ok_or(RuntimeError::InvalidTransition)?;
             if notification.priority < existing.priority {
@@ -133,11 +134,7 @@ impl<const N: usize> NotificationCenter<N> {
             self.items[index] = Some(notification);
             return Ok(());
         }
-        let index = self
-            .items
-            .iter()
-            .position(Option::is_none)
-            .ok_or(RuntimeError::CapacityExceeded)?;
+        let index = free_slot.ok_or(RuntimeError::CapacityExceeded)?;
         self.items[index] = Some(notification);
         Ok(())
     }
