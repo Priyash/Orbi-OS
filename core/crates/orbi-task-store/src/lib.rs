@@ -440,7 +440,11 @@ impl TaskStore {
             lease_token,
             monotonic_now,
             calendar_now,
-            TaskFinishState { state: "completed", event: "task_completed", detail: "" },
+            TaskFinishState {
+                state: "completed",
+                event: "task_completed",
+                detail: "",
+            },
         )
     }
 
@@ -457,7 +461,11 @@ impl TaskStore {
             lease_token,
             monotonic_now,
             calendar_now,
-            TaskFinishState { state: "failed", event: "task_failed", detail: &safe_code(reason_code, 64) },
+            TaskFinishState {
+                state: "failed",
+                event: "task_failed",
+                detail: &safe_code(reason_code, 64),
+            },
         )
     }
 
@@ -469,7 +477,11 @@ impl TaskStore {
         calendar_now: CalendarInstant,
         finish: TaskFinishState<'_>,
     ) -> Result<(), StoreError> {
-        let TaskFinishState { state, event, detail } = finish;
+        let TaskFinishState {
+            state,
+            event,
+            detail,
+        } = finish;
         let calendar_seconds = calendar_now.unix_seconds();
         let _ = calendar_now.is_due(0)?;
         let token_hash = hash_lease_token(lease_token);
