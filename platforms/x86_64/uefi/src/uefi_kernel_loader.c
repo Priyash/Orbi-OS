@@ -97,7 +97,7 @@ static CHAR16 blocked[]={'P','r','o','d','u','c','t','i','o','n',' ','b','o','o'
 static void serial_out(uint16_t port,uint8_t value){__asm__ volatile("outb %0,%1"::"a"(value),"Nd"(port));}
 static uint8_t serial_in(uint16_t port){uint8_t value;__asm__ volatile("inb %1,%0":"=a"(value):"Nd"(port));return value;}
 static void serial_marker(void){
- static const char marker[]="ORBI_UEFI_LOADER_ENTRY_V1\\r\\n";
+ static const char marker[]="ORBI_UEFI_LOADER_ENTRY_V1\r\n";
  uint32_t i,j;
  serial_out(0x3f9,0);serial_out(0x3fb,0x80);serial_out(0x3f8,1);serial_out(0x3f9,0);
  serial_out(0x3fb,3);serial_out(0x3fa,0xc7);serial_out(0x3fc,0x0b);
