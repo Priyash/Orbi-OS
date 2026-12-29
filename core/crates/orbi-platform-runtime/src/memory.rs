@@ -87,7 +87,9 @@ impl<const N: usize> PageAllocator<N> {
         if pages == 0 {
             return Err(RuntimeError::InvalidInput);
         }
-        let bytes = pages.checked_mul(PAGE_SIZE).ok_or(RuntimeError::InvalidInput)?;
+        let bytes = pages
+            .checked_mul(PAGE_SIZE)
+            .ok_or(RuntimeError::InvalidInput)?;
         for index in 0..self.len {
             let range = self.free[index].ok_or(RuntimeError::InvalidInput)?;
             if range.pages < pages {
@@ -98,7 +100,10 @@ impl<const N: usize> PageAllocator<N> {
                 self.remove_range(index);
             } else {
                 self.free[index] = Some(PageRange {
-                    base: range.base.checked_add(bytes).ok_or(RuntimeError::InvalidInput)?,
+                    base: range
+                        .base
+                        .checked_add(bytes)
+                        .ok_or(RuntimeError::InvalidInput)?,
                     pages: range.pages - pages,
                 });
             }
@@ -316,7 +321,10 @@ mod tests {
         let mut allocator = PageAllocator::<4>::from_memory_map(&regions).unwrap();
         assert_eq!(allocator.allocate_pages(3), Ok(0x1000));
         assert_eq!(allocator.free_pages(), 5);
-        assert_eq!(allocator.allocate_pages(6), Err(RuntimeError::CapacityExceeded));
+        assert_eq!(
+            allocator.allocate_pages(6),
+            Err(RuntimeError::CapacityExceeded)
+        );
         assert_eq!(allocator.allocate_pages(0), Err(RuntimeError::InvalidInput));
     }
 
