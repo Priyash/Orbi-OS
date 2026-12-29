@@ -22,6 +22,7 @@ class BootContractError(ValueError):
 
 class MemoryKind(str, Enum):
     USABLE = "usable"
+    LOADER = "loader"
     RESERVED = "reserved"
     FIRMWARE = "firmware"
     MMIO = "mmio"
@@ -95,10 +96,10 @@ class BootHandoff:
                 raise BootContractError("memory ranges overlap")
             previous_end = region.end
             if region.base <= kernel.physical_base and kernel_end <= region.end:
-                if region.kind is MemoryKind.USABLE:
+                if region.kind is MemoryKind.LOADER:
                     kernel_covered = True
         if not kernel_covered:
-            raise BootContractError("kernel image is not covered by a usable memory range")
+            raise BootContractError("kernel image is not covered by loader-owned memory")
         if self.framebuffer_base is None and self.framebuffer_bytes != 0:
             raise BootContractError("framebuffer size without base")
         if self.framebuffer_base is not None:

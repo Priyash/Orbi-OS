@@ -289,6 +289,22 @@ if durable_fabric_tests.is_file():
 check((ROOT.parent / "docs/engineering/MILESTONE_4.5.md").is_file(), "missing Milestone 4.5 documentation")
 check((ROOT.parent / "docs/engineering/VALIDATION_REPORT_4.5.md").is_file(), "missing Milestone 4.5 validation report")
 
+
+# Signed device discovery: hotplug events cannot inject unsigned drivers or capabilities.
+device_discovery = ROOT.parent / "fabric/hardware/device_discovery.py"
+device_discovery_tests = ROOT.parent / "fabric/hardware/undefined"
+for path in (device_discovery, device_discovery_tests):
+    check(path.is_file(), f"missing signed device discovery component: {path}")
+if device_discovery.is_file():
+    discovery_text = device_discovery.read_text()
+    for phrase in ("class DeviceDiscovery", "class ManifestVerifier", "canonical_manifest",
+                   "replayed or out-of-order", "allowed_driver_packages", "allowed_capabilities",
+                   "DeviceState.QUARANTINED"):
+        check(phrase in discovery_text, f"device discovery invariant missing: {phrase}")
+if device_discovery_tests.is_file():
+    check(device_discovery_tests.read_text().count("def test_") >= 9,
+          "device discovery requires six adversarial regression tests")
+
 # Milestone 5.0: kernel image and firmware handoff reference contract.
 boot_contract = ROOT.parent / "platforms/common/kernel-boot/boot_contract.py"
 boot_contract_tests = ROOT.parent / "platforms/common/kernel-boot/test_boot_contract.py"
@@ -303,6 +319,32 @@ if boot_contract.is_file():
 if boot_contract_tests.is_file():
     check(boot_contract_tests.read_text().count("def test_") >= 10,
           "kernel boot contract requires at least ten regression tests")
+platform_runtime_rust = ROOT / "crates/orbi-platform-runtime/src/lib.rs"
+check(platform_runtime_rust.is_file(), "missing native platform runtime")
+if platform_runtime_rust.is_file():
+    native_boot_text = platform_runtime_rust.read_text()
+    for phrase in ("pub struct KernelHandoff", "pub enum MemoryKind", "MAX_BOOT_MEMORY_REGIONS",
+                   "pub fn sha256", "verify_kernel_image", "kernel_handoff_rejects_overlapping_and_unsorted_regions",
+                   "sha256_matches_standard_vectors", "pub struct ServiceRegistry",
+                   "pub enum ServiceState", "required_services_ready",
+                   "service_registry_enforces_capacity_identity_and_unique_names"):
+
+
+        check(phrase in native_boot_text, f"native kernel handoff invariant missing: {phrase}")
+    check(native_boot_text.count("#[test]") >= 22,
+          "native platform runtime requires at least twenty-two regression tests")
+memory_allocator = ROOT / "crates/orbi-platform-runtime/src/memory.rs"
+check(memory_allocator.is_file(), "missing native physical page allocator")
+if memory_allocator.is_file():
+    memory_text = memory_allocator.read_text()
+    for phrase in ("pub struct PageAllocator", "from_memory_map", "pub fn reserve",
+                   "pub fn allocate_page", "pub fn release_page",
+                   "only_aligned_usable_ram_enters_the_allocator",
+                   "reserve_splits_a_range_without_releasing_reserved_pages",
+                   "contiguous_allocation_returns_exact_page_run"):
+        check(phrase in memory_text, f"physical page allocator invariant missing: {phrase}")
+    check(memory_text.count("#[test]") >= 5,
+          "physical page allocator requires at least five regression tests")
 check((ROOT.parent / "docs/engineering/MILESTONE_5.0.md").is_file(), "missing Milestone 5.0 documentation")
 
 # Milestone 4.6/4.7 host-reference invariants.
@@ -323,3 +365,18 @@ print(f"Orbi structural validation: PASS ({checks} checks)")
 print("Scope: manifests, path dependencies, JSON, XML and selected contract invariants only.")
 print("Not covered: Rust compilation/tests, formatting, Clippy, seL4 validation, sandbox or hardware tests.")
 
+
+# UEFI bootstrap smoke-test runner.
+check((ROOT.parent / "platforms/x86_64/uefi/scripts/qemu_boot_smoke.sh").is_file(), "missing QEMU/OVMF UEFI smoke test")
+
+# Native x86_64 kernel handoff support modules are part of the compiled workspace crate.
+platform_runtime_root = ROOT / "crates/orbi-platform-runtime/src"
+for module in ("boot_security.rs", "gdt.rs", "interrupts.rs", "kernel.rs", "memory.rs", "paging.rs", "services.rs"):
+    check((platform_runtime_root / module).is_file(), f"missing native platform runtime module: {module}")
+if (platform_runtime_root / "lib.rs").is_file():
+    runtime_lib = (platform_runtime_root / "lib.rs").read_text()
+    for module in ("pub mod boot_security;", "pub mod gdt;", "pub mod interrupts;", "pub mod kernel;", "pub mod memory;", "pub mod paging;", "pub mod services;"):
+        check(module in runtime_lib, f"native platform runtime module is not compiled: {module}")
+    for phrase in ("pub struct KernelHandoff", "pub fn sha256", "pub struct SystemServiceRegistry",
+                   "kernel_entry", "MAX_BOOT_MEMORY_REGIONS"):
+        check(phrase in runtime_lib, f"native platform runtime invariant missing: {phrase}")

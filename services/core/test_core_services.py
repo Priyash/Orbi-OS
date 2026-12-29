@@ -13,7 +13,7 @@ class CoreServiceTests(unittest.TestCase):
   with self.assertRaises(ServiceError): q.set_control('u','bluetooth',True,True)
   q.set_control('u','airplane_mode',False,True); q.set_control('u','bluetooth',True,True)
  def test_privacy_grants_expire_revoke_and_one_shot(self):
-  p=PrivacyCenter(); p.grant(PermissionGrant('app','camera','video call',20,True),now=10); self.assertTrue(p.authorize('app','camera',now=11)); self.assertFalse(p.authorize('app','camera',now=11)); p.grant(PermissionGrant('app','location','navigation',20),now=10); self.assertTrue(p.revoke('app','location')); self.assertFalse(p.authorize('app','location',now=11))
+  p=PrivacyCenter(); p.grant(PermissionGrant('app','camera','video call',20,True),now=10); self.assertTrue(p.authorize('app','camera','video call',now=11)); self.assertFalse(p.authorize('app','camera','video call',now=11)); p.grant(PermissionGrant('app','location','navigation',20),now=10); self.assertTrue(p.revoke('app','location')); self.assertFalse(p.authorize('app','location','navigation',now=11))
  def test_permission_rejects_long_lived_or_unknown_capability(self):
   p=PrivacyCenter()
   with self.assertRaises(ServiceError): p.grant(PermissionGrant('a','root','x',20),now=1)
@@ -44,4 +44,115 @@ class CoreServiceTests(unittest.TestCase):
   f=ScopedFileService(); f.write('u','docs/a.txt',b'hello',True); self.assertEqual(f.read('u','docs/a.txt',True),b'hello')
   with self.assertRaises(ServiceError): f.write('u','../escape',b'x',True)
   with self.assertRaises(ServiceError): f.read('u','docs/a.txt',False)
+
+ def test_privacy_authority_rejects_invalid_clock_and_one_shot_types(self):
+  p=PrivacyCenter()
+  with self.assertRaises(ServiceError):
+   p.grant(PermissionGrant('app','camera','capture',20,1),now=10)
+  with self.assertRaises(ServiceError):
+   p.grant(PermissionGrant('app','camera','capture',20),now=float('nan'))
+  p.grant(PermissionGrant('app','camera','capture',20),now=10)
+  self.assertFalse(p.authorize('app','camera','capture',now=float('nan')))
+  with self.assertRaises(ServiceError):
+   p.audit(now=float('inf'))
+
+ def test_power_manager_rejects_invalid_thermal_threshold(self):
+  for threshold in (float('nan'), float('inf'), -21, 151, True):
+   with self.assertRaises(ServiceError):
+    PowerManager(threshold)
+
+
+ def test_notification_quiet_mode_is_owner_scoped_and_preserves_critical(self):
+  center=NotificationCenter()
+  with self.assertRaises(ServiceError):
+   center.set_quiet_mode('u',True,False)
+  center.set_quiet_mode('u',True,True)
+  self.assertTrue(center.quiet_mode_enabled('u'))
+  self.assertFalse(center.interruption_allowed('u',Priority.NORMAL))
+  self.assertTrue(center.interruption_allowed('u',Priority.CRITICAL))
+  self.assertTrue(center.interruption_allowed('other',Priority.NORMAL))
+  center.set_quiet_mode('u',False,True)
+  self.assertTrue(center.interruption_allowed('u',Priority.NORMAL))
+
+
+ def test_notification_center_enforces_global_and_quiet_owner_bounds(self):
+  center=NotificationCenter(per_owner_limit=1,max_total=2,max_quiet_owners=1)
+  center.publish(Notification('a','u1','t','b'))
+  center.publish(Notification('b','u2','t','b'))
+  with self.assertRaises(ServiceError):
+   center.publish(Notification('c','u3','t','b'))
+  center.publish(Notification('d','u1','t','b',Priority.HIGH))
+  self.assertEqual(len(center.list_for('u1')),1)
+  center.set_quiet_mode('u1',True,True)
+  with self.assertRaises(ServiceError):
+   center.set_quiet_mode('u2',True,True)
+  center.set_quiet_mode('u1',False,True)
+  center.set_quiet_mode('u2',True,True)
+
+
+ def test_core_services_reject_untrusted_owner_and_workload_shapes(self):
+  center=NotificationCenter()
+  self.assertFalse(center.dismiss('u',[]))
+  privacy=PrivacyCenter()
+  self.assertFalse(privacy.authorize([], 'camera', 'capture', now=1))
+  self.assertFalse(privacy.revoke('app','root'))
+  power=PowerManager()
+  with self.assertRaises(ServiceError):
+   power.budget('foreground')
+
+ def test_privacy_audit_records_grants_denials_and_revocations_with_hash_chain(self):
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','camera','video call',100,False),now=10)
+  self.assertFalse(p.authorize('app','camera','photo capture',now=11))
+  self.assertTrue(p.authorize('app','camera','video call',now=12))
+  self.assertTrue(p.revoke('app','camera'))
+  events=p.audit_events(subject='app')
+  self.assertEqual([e.action for e in events],['grant','deny_purpose','allow','revoke'])
+  self.assertTrue(p.verify_audit_chain())
+  self.assertEqual(len(events[0].purpose_sha256),64)
+  self.assertNotEqual(events[0].purpose_sha256,'video call')
+
+ def test_privacy_audit_is_bounded_and_exposes_checkpoint(self):
+  p=PrivacyCenter(max_audit_events=2)
+  p.grant(PermissionGrant('app','camera','capture',100),now=1)
+  p.authorize('app','camera','capture',now=2)
+  p.revoke('app','camera')
+  events=p.audit_events()
+  self.assertEqual(len(events),2)
+  sequence, anchor=p.audit_checkpoint()
+  self.assertEqual(sequence,1)
+  self.assertEqual(anchor,events[0].previous_hash)
+  self.assertTrue(p.verify_audit_chain())
+
+ def test_privacy_audit_chain_detects_tampering_and_rejects_bad_queries(self):
+  from dataclasses import replace
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','microphone','meeting',100),now=1)
+  events=p.audit_events()
+  altered=(replace(events[0], action='unlogged_access'),)
+  self.assertFalse(p.verify_audit_chain(altered))
+  with self.assertRaises(ServiceError):
+   p.audit_events(subject=[],after_sequence=0)
+  with self.assertRaises(ServiceError):
+   p.audit_events(after_sequence=True)
+
+ def test_privacy_audit_logs_expiration_without_retaining_expired_grant(self):
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','location','navigation',5),now=1)
+  self.assertEqual(p.audit(now=6),())
+  self.assertEqual(p.audit_events()[-1].action,'expire')
+  self.assertTrue(p.verify_audit_chain())
+
+ def test_multiple_purpose_grants_for_one_capability_coexist_and_revoke_together(self):
+  p=PrivacyCenter()
+  p.grant(PermissionGrant('app','camera','video call',100,False),now=1)
+  p.grant(PermissionGrant('app','camera','photo capture',100,False),now=1)
+  self.assertEqual(len(p.audit(now=2)),2)
+  self.assertTrue(p.authorize('app','camera','video call',now=3))
+  self.assertTrue(p.authorize('app','camera','photo capture',now=4))
+  self.assertTrue(p.revoke('app','camera'))
+  self.assertEqual(p.audit(now=5),())
+  self.assertFalse(p.authorize('app','camera','video call',now=6))
+  self.assertTrue(p.verify_audit_chain())
+
 if __name__=='__main__': unittest.main()

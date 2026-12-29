@@ -90,6 +90,20 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 - [ ] Production encrypted context handoff and task continuation across devices.
 - [ ] DMA/IOMMU and accelerator assurance; GPU/NPU adapter path.
 
+## Milestone 5.1 — Native UEFI kernel loader and first kernel entry
+
+- [ ] Define a versioned x86_64 kernel image/linker ABI, entry register/stack contract and explicit relocation policy.
+- [ ] Build a separate freestanding kernel artifact with deterministic layout and bounded size.
+- [ ] Implement bounded UEFI file loading for the kernel and signed manifest.
+- [ ] Integrate production signature verification, trusted key resolution and persistent anti-rollback; test verifiers remain test-only.
+- [ ] Load the authenticated image into EFI LoaderCode/LoaderData pages and validate all ranges.
+- [ ] Integrate final memory-map capture and bounded `ExitBootServices` retry into the real UEFI entry path.
+- [ ] Add a kernel entry stub that validates the handoff before dereferencing firmware pointers and emits a native serial marker.
+- [ ] Require QEMU/OVMF to observe both firmware and native-kernel markers; retain serial logs and artifact hashes.
+- [ ] Prove invalid signature, digest, rollback, malformed image and memory exhaustion paths never reach kernel entry.
+
+See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`. This is a QEMU boot-path milestone, not physical-hardware qualification or production release.
+
 ## Milestone 6 — Compatibility and ecosystem
 
 - [ ] Signed skill manifest and capability contract.
@@ -284,6 +298,8 @@ See `docs/MILESTONE_4.5.md` and `docs/VALIDATION_REPORT_4.5.md`. The host refere
 - [x] Add bounded accessibility/input event contract for pointer, keyboard, touch, switch, voice and screen-reader sources.
 - [x] Add thermal/battery-aware CPU, memory and background-work budgets.
 - [x] Add owner-scoped file service with path traversal rejection and authorization gates.
+- [x] Add fixed-capacity no_std Rust notification, privacy, surface, accessibility-input, workload-budget and scoped-file contracts with injected authorization verifiers.
+- [x] Add priority-ordered notification retrieval/eviction and purpose-bound, expiring, one-shot privacy grants with authorized revocation.
 - [ ] Integrate compositor, input drivers, notification daemon, persistent permission ledger, filesystem/VFS, package manager and app sandbox as native OS services.
 - [ ] Complete screen-reader speech, captions, magnification, switch scanning, localization and hardware input validation.
 - [ ] Validate power/thermal policies against real battery, thermal and suspend/resume hardware.
@@ -306,8 +322,24 @@ See `docs/PLATFORM_CAPABILITY_SALVAGE.md` for the adoption portfolio drawn from 
 - [x] Define and test a bounded x86_64 kernel image and UEFI handoff reference contract.
 - [x] Validate kernel bounds, entry offset, digest, memory-map ranges and key metadata.
 - [x] Reject overlapping/reserved memory, address overflow, invalid framebuffer and malformed architecture metadata.
-- [ ] Implement native signed kernel loading and UEFI `ExitBootServices` retry protocol.
-- [ ] Implement x86_64 page tables, physical allocator, exception/interrupt handling and timer.
-- [ ] Boot under QEMU/OVMF and validate on physical reference hardware.
+- [x] Add domain-separated signed-kernel manifest, digest, signature-verifier and two-phase anti-rollback contracts.
+- [x] Add native x86_64 handoff ABI, loader-owned memory classification, fixed-capacity physical allocator and bounded four-level W^X page-table builder.
+- [x] Add GDT/TSS and IDT descriptor contracts, CPU-feature gate and ordered kernel bring-up state machine including firmware ExitBootServices completion.
+- [ ] Implement the actual UEFI signed kernel loader, load GDT/IDT and CR3, configure APIC/PIC/timer hardware, install exception stubs and start the scheduler.
+- [ ] Boot the kernel under QEMU/OVMF and validate on physical reference hardware.
 
 This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.md`.
+
+
+## Milestone 4.7 — Native OS capability foundation
+- [x] Add fixed-capacity, device-aware Rust service availability and operation authorization contracts.
+- [x] Require injected Trust Authority grant verification for sensitive operations.
+- [x] Add owner-scoped service lifecycle state and readiness gates with monotonic generations.
+- [x] Validate feature negotiation, headless degradation, service ownership and fail-closed authorization in Rust CI.
+- [ ] Implement the actual native notification, compositor, VFS, accessibility, update and device daemons and bind them to production Trust Authority IPC.
+
+## Milestone 4.8 — x86_64 UEFI bootstrap
+- [x] Build PE32+ UEFI application and FAT12 removable-media image.
+- [x] Exercise native memory-map validation and stale-key `ExitBootServices` retry through a host-compiled C harness.
+- [x] Boot the image under QEMU/OVMF and observe the firmware-entry marker in CI.
+- [ ] Integrate signed kernel loading, call `ExitBootServices` with a final validated handoff, and boot a real kernel on physical hardware.

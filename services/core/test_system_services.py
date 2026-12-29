@@ -22,4 +22,66 @@ class SystemServiceTests(unittest.TestCase):
         p=DeviceProfile("edge","full",frozenset(),frozenset(),False,False)
         self.assertNotIn("update_recovery",SystemServiceRegistry(p).available())
 
+
+    def test_signed_device_discovery_requires_platform_feature_and_grant(self):
+        profile = DeviceProfile(
+            "node", "full", frozenset(), frozenset({"signed_device_manifests"}),
+            True, True,
+        )
+        registry = SystemServiceRegistry(profile)
+        self.assertIn("device_discovery", registry.available())
+        self.assertFalse(registry.authorize("device_discovery", "admit_device", frozenset()))
+        self.assertTrue(registry.authorize("device_discovery", "admit_device", frozenset({"admit_device"})))
+
+
+    def test_invalid_device_profile_fails_closed(self):
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("", "full", frozenset(), frozenset(), False, False))
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("node", "full", frozenset({"display"}), frozenset(), False, False))
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("node", "full", frozenset(), frozenset({"bad feature"}), False, False))
+        with self.assertRaises(ServiceError):
+            SystemServiceRegistry(DeviceProfile("node", "full", frozenset(), frozenset(), 1, False))
+
+    def test_invalid_authorization_shapes_fail_closed(self):
+        profile = DeviceProfile("node", "full", frozenset(), frozenset(), False, False)
+        registry = SystemServiceRegistry(profile)
+        with self.assertRaises(ServiceError):
+            registry.authorize("permission_manager", "grant", None)
+        with self.assertRaises(ServiceError):
+            registry.authorize("permission_manager", "", frozenset())
+        with self.assertRaises(ServiceError):
+            registry.authorize([], "grant", frozenset())
+
+    def test_privacy_services_require_secure_storage_even_with_explicit_grants(self):
+        profile = DeviceProfile("headless", "node", frozenset({Surface.HEADLESS}),
+                                frozenset(), False, True)
+        registry = SystemServiceRegistry(profile)
+        self.assertNotIn("privacy_dashboard", registry.available())
+        self.assertNotIn("permission_manager", registry.available())
+        with self.assertRaises(ServiceError):
+            registry.authorize("permission_manager", "grant", frozenset({"grant"}))
+
+    def test_declared_feature_cannot_override_missing_platform_capability(self):
+        profile = DeviceProfile(
+            "untrusted", "full", frozenset({Surface.DISPLAY}),
+            frozenset({"secure_storage", "background_execution", "verified_boot"}),
+            False, False,
+        )
+        registry = SystemServiceRegistry(profile)
+        self.assertNotIn("backup_restore", registry.available())
+        self.assertNotIn("update_recovery", registry.available())
+        self.assertNotIn("automation", registry.available())
+        with self.assertRaises(ServiceError):
+            registry.authorize("privacy_dashboard", "inspect_sensor_history",
+                               frozenset({"inspect_sensor_history"}))
+
+    def test_unavailable_surface_service_cannot_be_authorized(self):
+        profile = DeviceProfile("headless", "node", frozenset({Surface.HEADLESS}),
+                                frozenset(), True, True)
+        registry = SystemServiceRegistry(profile)
+        with self.assertRaises(ServiceError):
+            registry.authorize("voice_assistant", "use", frozenset())
+
 if __name__ == "__main__": unittest.main()
