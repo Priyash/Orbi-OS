@@ -41,10 +41,17 @@ _start:
     movq 40(%rdi), %rax
     cmpq $0x20000000, %rax
     ja .Lhalt
+    movabsq $0x000fffffffffffff, %rdx
+    cmpq %rdx, 32(%rdi)
+    ja .Lhalt
     movq 32(%rdi), %rax
     movq 40(%rdi), %rcx
+    decq %rcx
     addq %rcx, %rax
     jc .Lhalt
+    cmpq %rdx, %rax
+    ja .Lhalt
+    addq $1, %rax
     movq 48(%rdi), %rcx
     cmpq 32(%rdi), %rcx
     jb .Lhalt
@@ -63,6 +70,9 @@ _start:
     jz .Lhalt
     addq %rcx, %rax
     jc .Lhalt
+    movabsq $0x000fffffffffffff, %rdx
+    cmpq %rdx, %rax
+    ja .Lhalt
     jmp .Lframebuffer_checked
 .Lno_framebuffer:
     testq %rcx, %rcx
