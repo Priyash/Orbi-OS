@@ -728,7 +728,9 @@ mod tests {
             center.set_quiet_mode(10, true, &DenyNotificationPolicy),
             Err(RuntimeError::IntegrityFailure)
         );
-        center.set_quiet_mode(10, true, &AllowNotificationPolicy).unwrap();
+        center
+            .set_quiet_mode(10, true, &AllowNotificationPolicy)
+            .unwrap();
         assert!(!center.interruption_allowed(10, NotificationPriority::High));
         assert!(center.interruption_allowed(10, NotificationPriority::Critical));
         assert!(center.dismiss(10, 1));
@@ -770,15 +772,57 @@ mod tests {
         let digest = sha256(purpose.as_bytes());
         let grant =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, true).unwrap();
-        privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: true }).unwrap();
-        assert!(!privacy.authorize(5, SensitiveCapability::Camera, sha256(b"other"), 20, &TestPrivacyAuthority { allowed: true }).unwrap());
-        assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 20, &TestPrivacyAuthority { allowed: true }).unwrap());
-        assert!(!privacy.authorize(5, SensitiveCapability::Camera, digest, 20, &TestPrivacyAuthority { allowed: true }).unwrap());
+        privacy
+            .grant(grant, 10, &TestPrivacyAuthority { allowed: true })
+            .unwrap();
+        assert!(!privacy
+            .authorize(
+                5,
+                SensitiveCapability::Camera,
+                sha256(b"other"),
+                20,
+                &TestPrivacyAuthority { allowed: true }
+            )
+            .unwrap());
+        assert!(privacy
+            .authorize(
+                5,
+                SensitiveCapability::Camera,
+                digest,
+                20,
+                &TestPrivacyAuthority { allowed: true }
+            )
+            .unwrap());
+        assert!(!privacy
+            .authorize(
+                5,
+                SensitiveCapability::Camera,
+                digest,
+                20,
+                &TestPrivacyAuthority { allowed: true }
+            )
+            .unwrap());
         let persistent =
             PrivacyGrant::for_purpose(5, SensitiveCapability::Camera, purpose, 100, false).unwrap();
-        privacy.grant(persistent, 20, &TestPrivacyAuthority { allowed: true }).unwrap();
-        assert!(privacy.authorize(5, SensitiveCapability::Camera, digest, 30, &TestPrivacyAuthority { allowed: true }).unwrap());
-        assert!(privacy.revoke(5, SensitiveCapability::Camera, &TestPrivacyAuthority { allowed: true }).unwrap());
+        privacy
+            .grant(persistent, 20, &TestPrivacyAuthority { allowed: true })
+            .unwrap();
+        assert!(privacy
+            .authorize(
+                5,
+                SensitiveCapability::Camera,
+                digest,
+                30,
+                &TestPrivacyAuthority { allowed: true }
+            )
+            .unwrap());
+        assert!(privacy
+            .revoke(
+                5,
+                SensitiveCapability::Camera,
+                &TestPrivacyAuthority { allowed: true }
+            )
+            .unwrap());
         assert_eq!(privacy.active_grant_count(), 0);
     }
 
@@ -813,7 +857,15 @@ mod tests {
             PrivacyGrant::for_purpose(5, SensitiveCapability::Microphone, "dictation", 50, false)
                 .unwrap();
         privacy.grant(grant, 10, &TestPrivacyAuthority { allowed: true }).unwrap();
-        assert!(!privacy.authorize(5, SensitiveCapability::Microphone, sha256(b"dictation"), 50, &TestPrivacyAuthority { allowed: true }).unwrap());
+        assert!(!privacy
+            .authorize(
+                5,
+                SensitiveCapability::Microphone,
+                sha256(b"dictation"),
+                50,
+                &TestPrivacyAuthority { allowed: true }
+            )
+            .unwrap());
         assert_eq!(privacy.active_grant_count(), 0);
     }
 
