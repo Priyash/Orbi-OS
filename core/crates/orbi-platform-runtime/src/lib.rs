@@ -158,6 +158,111 @@ pub fn validate_ipc_frame(frame: &[u8]) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+
+pub const MAX_BOOT_MEMORY_REGIONS: usize = 256;
+pub const MAX_X86_64_PHYSICAL_ADDRESS: u64 = (1u64 << 52) - 1;
+pub const KERNEL_HANDOFF_MAGIC: [u8; 8] = *b"ORBIHOF1";
+pub const KERNEL_HANDOFF_VERSION: u16 = 1;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum MemoryKind {
+    Usable = 1, Reserved = 2, Firmware = 3, Mmio = 4,
+    AcpiReclaimable = 5, AcpiNvs = 6,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(C)]
+pub struct MemoryRegion {
+    pub base: u64,
+    pub length: u64,
+    pub kind: MemoryKind,
+}
+
+impl MemoryRegion {
+    pub fn end_exclusive(self) -> Result<u64, RuntimeError> {
+        if self.length == 0 { return Err(RuntimeError::InvalidInput); }
+        self.base.checked_add(self.length).ok_or(RuntimeError::InvalidInput)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(C)]
+pub struct KernelHandoff {
+    pub magic: [u8; 8],
+    pub version: u16,
+    pub structure_size: u16,
+    pub architecture: u32,
+    pub memory_map_key: u64,
+    pub descriptor_version: u32,
+    pub descriptor_size: u32,
+    pub kernel_base: u64,
+    pub kernel_size: u64,
+    pub kernel_entry: u64,
+    pub kernel_sha256: [u8; 32],
+    pub framebuffer_base: u64,
+    pub framebuffer_size: u64,
+    pub acpi_rsdp: u64,
+    pub memory_region_count: u32,
+}
+
+impl KernelHandoff {
+    /// Validates the native handoff boundary. The loader must separately authenticate
+    /// a signed manifest and calculate the image digest; this structure is not proof
+    /// that a signature was checked.
+    pub fn validate(&self, regions: &[MemoryRegion]) -> Result<(), RuntimeError> {
+        if self.magic != KERNEL_HANDOFF_MAGIC
+            || self.version != KERNEL_HANDOFF_VERSION
+            || self.structure_size as usize != core::mem::size_of::<Self>()
+            || self.architecture != 0x8664
+            || self.memory_map_key == 0
+            || self.descriptor_version == 0
+            || self.descriptor_size < 40
+            || self.memory_region_count as usize != regions.len()
+            || regions.is_empty()
+            || regions.len() > MAX_BOOT_MEMORY_REGIONS
+            || self.kernel_size == 0
+            || self.kernel_base == 0
+        { return Err(RuntimeError::InvalidInput); }
+
+        let kernel_end = self.kernel_base.checked_add(self.kernel_size)
+            .ok_or(RuntimeError::InvalidInput)?;
+        if self.kernel_entry < self.kernel_base || self.kernel_entry >= kernel_end
+            || kernel_end - 1 > MAX_X86_64_PHYSICAL_ADDRESS
+            || self.kernel_sha256.iter().all(|byte| *byte == 0)
+        { return Err(RuntimeError::IntegrityFailure); }
+
+        let mut previous_end = 0u64;
+        let mut kernel_is_usable = false;
+        for region in regions {
+            let end = region.end_exclusive()?;
+            if region.base < previous_end || end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
+                return Err(RuntimeError::InvalidInput);
+            }
+            if region.kind == MemoryKind::Usable
+                && region.base <= self.kernel_base && kernel_end <= end
+            { kernel_is_usable = true; }
+            previous_end = end;
+        }
+        if !kernel_is_usable { return Err(RuntimeError::IntegrityFailure); }
+
+        match (self.framebuffer_base, self.framebuffer_size) {
+            (0, 0) => {}
+            (base, size) if base != 0 && size != 0 => {
+                let end = base.checked_add(size).ok_or(RuntimeError::InvalidInput)?;
+                if end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
+                    return Err(RuntimeError::InvalidInput);
+                }
+            }
+            _ => return Err(RuntimeError::InvalidInput),
+        }
+        if self.acpi_rsdp > MAX_X86_64_PHYSICAL_ADDRESS {
+            return Err(RuntimeError::InvalidInput);
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,4 +321,83 @@ mod tests {
             Err(RuntimeError::IntegrityFailure)
         );
     }
+    fn valid_handoff() -> (KernelHandoff, [MemoryRegion; 2]) {
+        let handoff = KernelHandoff {
+            magic: KERNEL_HANDOFF_MAGIC, version: KERNEL_HANDOFF_VERSION,
+            structure_size: core::mem::size_of::<KernelHandoff>() as u16,
+            architecture: 0x8664, memory_map_key: 7, descriptor_version: 1,
+            descriptor_size: 48, kernel_base: 0x20_0000, kernel_size: 0x20_000,
+            kernel_entry: 0x20_1000, kernel_sha256: [0x5a; 32],
+            framebuffer_base: 0x80_0000, framebuffer_size: 0x10_0000,
+            acpi_rsdp: 0x90_000, memory_region_count: 2,
+        };
+        let regions = [
+            MemoryRegion { base: 0x10_0000, length: 0x40_0000, kind: MemoryKind::Usable },
+            MemoryRegion { base: 0x80_0000, length: 0x10_0000, kind: MemoryKind::Mmio },
+        ];
+        (handoff, regions)
+    }
+
+    #[test]
+    fn kernel_handoff_accepts_valid_ordered_map() {
+        let (handoff, regions) = valid_handoff();
+        assert_eq!(handoff.validate(&regions), Ok(()));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_bad_magic_and_abi() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.magic = *b"NOTORBI!";
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+        handoff.magic = KERNEL_HANDOFF_MAGIC;
+        handoff.version += 1;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_entry_outside_image() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.kernel_entry = handoff.kernel_base + handoff.kernel_size;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_overlapping_and_unsorted_regions() {
+        let (handoff, mut regions) = valid_handoff();
+        regions[1].base = 0x30_0000;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+    }
+
+    #[test]
+    fn kernel_handoff_requires_kernel_in_usable_memory() {
+        let (handoff, mut regions) = valid_handoff();
+        regions[0].kind = MemoryKind::Reserved;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_memory_map_count_mismatch() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.memory_region_count = 1;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_overflow_and_bad_framebuffer() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.kernel_base = u64::MAX - 8;
+        handoff.kernel_size = 64;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+        let (mut handoff, regions) = valid_handoff();
+        handoff.framebuffer_base = 0;
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::InvalidInput));
+    }
+
+    #[test]
+    fn kernel_handoff_rejects_empty_digest() {
+        let (mut handoff, regions) = valid_handoff();
+        handoff.kernel_sha256 = [0; 32];
+        assert_eq!(handoff.validate(&regions), Err(RuntimeError::IntegrityFailure));
+    }
+
 }
