@@ -757,6 +757,9 @@ impl<A: ExecutionAuthorizer, B: SandboxBackend, C: TrustedClock> ExecutionHarnes
                     .len()
                     .checked_add(*max_output_bytes)
                     .ok_or(HarnessError::ResourceLimit)?;
+                // Copy the immutable grant data before authorization mutably borrows self.
+                // This also keeps the authorized image identity stable through execution.
+                let image_id = executable_grant.image_id.clone();
                 self.authorize(
                     &request,
                     trusted_now,
@@ -768,7 +771,7 @@ impl<A: ExecutionAuthorizer, B: SandboxBackend, C: TrustedClock> ExecutionHarnes
                     .backend
                     .execute(
                         &request.workspace_id,
-                        &executable_grant.image_id,
+                        &image_id,
                         args,
                         stdin,
                         *timeout_ms,
