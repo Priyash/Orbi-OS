@@ -90,6 +90,20 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 - [ ] Production encrypted context handoff and task continuation across devices.
 - [ ] DMA/IOMMU and accelerator assurance; GPU/NPU adapter path.
 
+## Milestone 5.1 — Native UEFI kernel loader and first kernel entry
+
+- [ ] Define a versioned x86_64 kernel image/linker ABI, entry register/stack contract and explicit relocation policy.
+- [ ] Build a separate freestanding kernel artifact with deterministic layout and bounded size.
+- [ ] Implement bounded UEFI file loading for the kernel and signed manifest.
+- [ ] Integrate production signature verification, trusted key resolution and persistent anti-rollback; test verifiers remain test-only.
+- [ ] Load the authenticated image into EFI LoaderCode/LoaderData pages and validate all ranges.
+- [ ] Integrate final memory-map capture and bounded `ExitBootServices` retry into the real UEFI entry path.
+- [ ] Add a kernel entry stub that validates the handoff before dereferencing firmware pointers and emits a native serial marker.
+- [ ] Require QEMU/OVMF to observe both firmware and native-kernel markers; retain serial logs and artifact hashes.
+- [ ] Prove invalid signature, digest, rollback, malformed image and memory exhaustion paths never reach kernel entry.
+
+See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`. This is a QEMU boot-path milestone, not physical-hardware qualification or production release.
+
 ## Milestone 6 — Compatibility and ecosystem
 
 - [ ] Signed skill manifest and capability contract.
