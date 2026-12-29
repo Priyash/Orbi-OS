@@ -25,4 +25,4 @@
 - Added executable host-C tests for the C/Rust handoff layout, bounded memory-map capture, stale-key retry behavior, allocation failure and reserved/MMIO range checks. The firmware entry point still refuses to exit boot services without an authenticated kernel image and finalized handoff.
 
 ## Explicit non-claims
-The UEFI app is a firmware entry proof, not a kernel. Kernel, scheduler, page tables, drivers, VFS, compositor, secure boot measurements and physical hardware boot remain outstanding.
+The UEFI app is a firmware entry proof, not a kernel. The tested `ExitBootServices` retry primitive and handoff validator are not invoked by `efi_main` until a signed kernel loader is integrated. Kernel, scheduler, page tables, drivers, VFS, compositor, secure boot measurements and physical hardware boot remain outstanding.
