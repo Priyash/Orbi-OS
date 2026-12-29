@@ -379,6 +379,7 @@ impl<const N: usize> SurfaceManager<N> {
         if owner == 0 || id == 0 || self.surfaces.iter().flatten().any(|s| s.id == id) {
             return Err(RuntimeError::InvalidInput);
         }
+        let next_z = self.next_z.checked_add(1).ok_or(RuntimeError::CapacityExceeded)?;
         let slot = self
             .surfaces
             .iter_mut()
@@ -391,7 +392,7 @@ impl<const N: usize> SurfaceManager<N> {
             visible: true,
             focused: false,
         });
-        self.next_z = self.next_z.checked_add(1).ok_or(RuntimeError::CapacityExceeded)?;
+        self.next_z = next_z;
         Ok(())
     }
 
@@ -401,6 +402,7 @@ impl<const N: usize> SurfaceManager<N> {
             .iter()
             .position(|entry| entry.is_some_and(|s| s.owner == owner && s.id == id))
             .ok_or(RuntimeError::InvalidInput)?;
+        let next_z = self.next_z.checked_add(1).ok_or(RuntimeError::CapacityExceeded)?;
         for surface in self.surfaces.iter_mut().flatten() {
             if surface.owner == owner {
                 surface.focused = false;
@@ -410,7 +412,7 @@ impl<const N: usize> SurfaceManager<N> {
         surface.focused = true;
         surface.visible = true;
         surface.z_order = self.next_z;
-        self.next_z = self.next_z.checked_add(1).ok_or(RuntimeError::CapacityExceeded)?;
+        self.next_z = next_z;
         Ok(())
     }
 
