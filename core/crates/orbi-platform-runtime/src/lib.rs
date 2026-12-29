@@ -259,9 +259,20 @@ impl KernelHandoff {
             return Err(RuntimeError::IntegrityFailure);
         }
 
+        let framebuffer_end = match (self.framebuffer_base, self.framebuffer_size) {
+            (0, 0) => None,
+            (base, size) if base != 0 && size != 0 => {
+                let end = base.checked_add(size).ok_or(RuntimeError::InvalidInput)?;
+                if end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
+                    return Err(RuntimeError::InvalidInput);
+                }
+                Some(end)
+            }
+            _ => return Err(RuntimeError::InvalidInput),
+        };
         let mut previous_end = 0u64;
         let mut kernel_is_usable = false;
-        let mut framebuffer_is_reserved = self.framebuffer_size == 0;
+        let mut framebuffer_is_reserved = framebuffer_end.is_none();
         for region in regions {
             let end = region.end_exclusive()?;
             if region.base < previous_end || end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
@@ -273,21 +284,23 @@ impl KernelHandoff {
             {
                 kernel_is_usable = true;
             }
-            previous_end = end;
-        }
-        if !kernel_is_usable {
-            return Err(RuntimeError::IntegrityFailure);
-        }
-
-        match (self.framebuffer_base, self.framebuffer_size) {
-            (0, 0) => {}
-            (base, size) if base != 0 && size != 0 => {
-                let end = base.checked_add(size).ok_or(RuntimeError::InvalidInput)?;
-                if end - 1 > MAX_X86_64_PHYSICAL_ADDRESS {
-                    return Err(RuntimeError::InvalidInput);
+            if let Some(framebuffer_end) = framebuffer_end {
+                if region.base <= self.framebuffer_base
+                    && framebuffer_end <= end
+                    && matches!(region.kind, MemoryKind::Mmio | MemoryKind::Reserved)
+                {
+                    framebuffer_is_reserved = true;
                 }
             }
-            _ => return Err(RuntimeError::InvalidInput),
+            previous_end = end;
+        }
+        if !kernel_is_usable || !framebuffer_is_reserved {
+            return Err(RuntimeError::IntegrityFailure);
+        }
+        if let Some(framebuffer_end) = framebuffer_end {
+            if self.framebuffer_base < kernel_end && self.kernel_base < framebuffer_end {
+                return Err(RuntimeError::IntegrityFailure);
+            }
         }
         if self.acpi_rsdp > MAX_X86_64_PHYSICAL_ADDRESS {
             return Err(RuntimeError::InvalidInput);
