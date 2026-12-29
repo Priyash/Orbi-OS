@@ -101,7 +101,9 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_kernel_image_format.py' -v
       - name: Build and test UEFI image validator
         working-directory: platforms/x86_64/uefi
-        run: make host-test
+        run: |
+          make host-test
+          make all
       - name: Run QEMU/OVMF native kernel boot test
         working-directory: platforms/x86_64/uefi
         env:
