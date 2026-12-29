@@ -1,6 +1,5 @@
 #include "kernel_image.h"
 #include <stddef.h>
-#include <stddef.h>
 extern void *memcpy(void *destination, const void *source, size_t length);
 #define ELF_PT_LOAD 1U
 #define ELF_PT_DYNAMIC 2U
@@ -17,6 +16,9 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
  uint32_t type,flags; uint64_t offset,vaddr,paddr,filesz,memsz,align;
 } ELF64_PROGRAM_HEADER;
+typedef struct __attribute__((packed)) {
+ uint32_t name,type; uint64_t flags,addr,offset,size; uint32_t link,info; uint64_t addralign,entsize;
+} ELF64_SECTION_HEADER;
 typedef struct { uint64_t start,end; } LOAD_RANGE;
 int orbi_elf64_validate(const void *image,uint64_t image_size,ORBI_ELF64_INFO *info) {
  const uint8_t *bytes=(const uint8_t *)image; const ELF64_HEADER *h;
@@ -28,6 +30,16 @@ int orbi_elf64_validate(const void *image,uint64_t image_size,ORBI_ELF64_INFO *i
  h->ident[4]!=2||h->ident[5]!=1||h->ident[6]!=1||h->type!=2||h->machine!=0x3e||
  h->version!=1||h->ehsize!=sizeof(ELF64_HEADER)||h->phentsize!=sizeof(ELF64_PROGRAM_HEADER)||
  h->phnum==0||h->phnum>64)return 0;
+ if(h->shnum!=0){
+  if(h->shentsize!=sizeof(ELF64_SECTION_HEADER)||h->shoff<sizeof(ELF64_HEADER)||h->shoff>image_size||
+     h->shnum>4096||(uint64_t)h->shnum>(image_size-h->shoff)/sizeof(ELF64_SECTION_HEADER))return 0;
+  for(i=0;i<h->shnum;i++){
+   ELF64_SECTION_HEADER sh;
+   memcpy(&sh,bytes+h->shoff+(uint64_t)i*sizeof(sh),sizeof(sh));
+   if(sh.type==4||sh.type==6||sh.type==9)return 0;
+   if(sh.type!=8&&(sh.offset>image_size||sh.size>image_size-sh.offset))return 0;
+  }
+ }else if(h->shoff!=0)return 0;
  if(h->phoff<sizeof(ELF64_HEADER)||h->phoff>image_size||
  (uint64_t)h->phnum>(image_size-h->phoff)/sizeof(ELF64_PROGRAM_HEADER))return 0;
  for(i=0;i<h->phnum;i++){
