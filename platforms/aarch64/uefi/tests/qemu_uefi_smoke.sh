@@ -16,10 +16,16 @@ done
 [[ -s "$KERNEL" && -s "$EFI" ]] || { echo "AArch64 kernel or EFI loader artifact missing" >&2; exit 2; }
 
 CODE=""
+VARS_TEMPLATE=""
 for candidate in /usr/share/AAVMF/AAVMF_CODE.fd /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/edk2/aarch64/QEMU_EFI.fd; do
   if [[ -s "$candidate" ]]; then CODE="$candidate"; break; fi
 done
-[[ -n "$CODE" ]] || { echo "AArch64 UEFI firmware image not found" >&2; exit 2; }
+for candidate in /usr/share/AAVMF/AAVMF_VARS.fd /usr/share/qemu-efi-aarch64/QEMU_VARS.fd /usr/share/edk2/aarch64/QEMU_VARS.fd; do
+  if [[ -s "$candidate" ]]; then VARS_TEMPLATE="$candidate"; break; fi
+done
+[[ -n "$CODE" && -n "$VARS_TEMPLATE" ]] || { echo "AArch64 UEFI CODE/VARS firmware images not found" >&2; exit 2; }
+VARS="$WORK/uefi-vars.fd"
+cp "$VARS_TEMPLATE" "$VARS"
 
 dd if=/dev/zero of="$IMAGE" bs=1M count=64 status=none
 mkfs.vfat "$IMAGE" >/dev/null
