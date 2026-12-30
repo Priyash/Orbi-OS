@@ -1,6 +1,6 @@
 # Orbi AArch64 kernel bootstrap foundation
 
-This directory contains a freestanding AArch64 ELF artifact and host-tested boot contracts. It is not yet a bootable OS: an AArch64 UEFI application, firmware-to-kernel transfer, page-table activation, GICv3, timer, PSCI and QEMU boot proof remain outstanding.
+This directory contains a freestanding AArch64 ELF artifact and host-tested boot contracts. It is not yet a bootable OS: the AArch64 UEFI application is smoke-tested under QEMU, but firmware-to-kernel transfer, page-table activation, GICv3, timer, PSCI and QEMU kernel boot proof remain outstanding.
 
 ## Build and test
 
@@ -13,7 +13,7 @@ Entry contract: x0 points to the 80-byte \`ORBIAR64\` handoff, x1 is its exact l
 
 ## FDT and memory-map validation
 
-The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for kernel segments and the stack. A shared capacity helper bounds the map buffer to 4096 descriptors and checks arithmetic overflow. These components are host-tested and consumed by the development-only AArch64 UEFI loader.
+The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for kernel segments and the stack. A shared capacity helper bounds the map buffer to 4096 descriptors and checks arithmetic overflow. These components are host-tested. The UEFI transfer path invokes the ownership checks, but that path remains compile-time disabled and has not yet been exercised by the QEMU smoke test.
 
 ## AArch64 ELF64 image validation
 
@@ -24,7 +24,7 @@ overlap, executable entry containment, alignment and W^X policy. Dynamic,
 interpreter and relocation-bearing images are rejected. Validation is separate from authentication. A callback-driven PT_LOAD loader now
 reserves each segment at its linked physical address, copies file bytes, clears
 the BSS tail and rolls back earlier reservations if a later allocation fails.
-The UEFI file-discovery and development-only ELF loading path now validates PT_LOAD and stack ownership against the final memory map, then carries the map metadata in handoff ABI v2. Signature verification, a proven MMU transition, and production platform integration remain open.
+The UEFI source contains the PT_LOAD allocation and final memory-map ownership path, then carries map metadata in handoff ABI v2. That transfer path remains compile-time disabled; the current QEMU test exercises file discovery and ELF validation only. Signature verification, a proven MMU transition, and production platform integration remain open.
 
 ## AArch64 UEFI loader status
 
@@ -42,7 +42,7 @@ is explicitly compiled only for this validation target. Kernel transfer is
 compile-time disabled until the AArch64 UEFI MMU/identity-mapping handoff is
 specified and tested. Signed manifest/trust-store verification, release
 rollback enforcement, final memory-map ownership checks and QEMU AArch64
-firmware boot evidence remain mandatory before enabling transfer.
+runtime memory-map/ExitBootServices handoff evidence and kernel transfer under QEMU remain mandatory before enabling transfer.
 
 ## AArch64 translation-table builder
 
