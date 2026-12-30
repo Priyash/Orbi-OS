@@ -7,7 +7,7 @@ static int valid_range(uint64_t base, uint64_t size, uint64_t *end) {
     return 1;
 }
 
-int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v1 *h,
+int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v2 *h,
                                   size_t bytes, uint64_t current_sp) {
     static const uint8_t magic[8] = {'O','R','B','I','A','R','6','4'};
     uint64_t kernel_end, stack_end, dtb_end, map_end;
