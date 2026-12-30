@@ -1,0 +1,79 @@
+#include "../src/mmu.h"
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint64_t storage[64U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+    __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+
+int main(void) {
+    orbi_aarch64_mmu_context context;
+    uint64_t physical = 0, descriptor = 0;
+    assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
+    assert(orbi_aarch64_mmu_root_physical(&context) == 0x100000);
+    assert(orbi_aarch64_mmu_mair_value() == 0xff);
+    assert(context.page_used == 1);
+
+    assert(orbi_aarch64_mmu_map_page(&context, 0x40080000, 0x40080000,
+                                     ORBI_MMU_READ | ORBI_MMU_EXECUTE));
+    assert(orbi_aarch64_mmu_translate(&context, 0x40080088, &physical, &descriptor));
+    assert(physical == 0x40080088);
+    assert((descriptor & (1ULL << 53)) == 0); /* EL1 executable */
+    assert((descriptor & (1ULL << 54)) != 0); /* EL0 execute-never */
+    assert((descriptor & (1ULL << 7)) != 0);  /* read-only */
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x40080000, 0x40080000,
+                                      ORBI_MMU_READ | ORBI_MMU_WRITE));
+
+    assert(orbi_aarch64_mmu_map_page(&context, 0x41000000, 0x41000000,
+                                     ORBI_MMU_READ | ORBI_MMU_WRITE));
+    assert(orbi_aarch64_mmu_translate(&context, 0x41000fff, &physical, &descriptor));
+    assert(physical == 0x41000fff);
+    assert((descriptor & (1ULL << 7)) == 0);
+    assert((descriptor & (1ULL << 53)) != 0);
+    assert((descriptor & (1ULL << 54)) != 0);
+
+    assert(orbi_aarch64_mmu_map_page(&context, 0x42000000, 0x42000000,
+                                     ORBI_MMU_READ | ORBI_MMU_DEVICE));
+    assert(orbi_aarch64_mmu_translate(&context, 0x42000000, &physical, &descriptor));
+    assert(((descriptor >> 2) & 7U) == 1U);
+    assert(((descriptor >> 8) & 3U) == 0U);
+
+    assert(orbi_aarch64_mmu_map_page(&context, 0x43000000, 0x43000000,
+                                     ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_USER));
+    assert(orbi_aarch64_mmu_translate(&context, 0x43000000, &physical, &descriptor));
+    assert((descriptor & (1ULL << 6)) != 0);
+
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000000,
+                                      ORBI_MMU_WRITE));
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000000,
+                                      ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_EXECUTE));
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x44000001, 0x44000000,
+                                      ORBI_MMU_READ));
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000001,
+                                      ORBI_MMU_READ));
+    assert(!orbi_aarch64_mmu_map_page(&context, ORBI_AARCH64_MMU_MAX_PHYS, 0,
+                                      ORBI_MMU_READ));
+    assert(!orbi_aarch64_mmu_translate(&context, 0x45000000, &physical, &descriptor));
+
+    {
+        orbi_aarch64_mmu_context small;
+        uint64_t small_storage[3U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+            __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+        assert(orbi_aarch64_mmu_init(&small, small_storage, 0x200000, 3));
+        assert(!orbi_aarch64_mmu_map_page(&small, 0x80000000, 0x80000000,
+                                          ORBI_MMU_READ | ORBI_MMU_WRITE));
+        assert(small.page_used == 1);
+        assert(small_storage[2] == 0);
+    }
+    {
+        orbi_aarch64_mmu_context invalid;
+        assert(!orbi_aarch64_mmu_init(&invalid, storage + 1, 0x300000, 4));
+        assert(!orbi_aarch64_mmu_init(&invalid, storage, 0x300001, 4));
+        assert(!orbi_aarch64_mmu_init(&invalid, storage, ORBI_AARCH64_MMU_MAX_PHYS, 4));
+        assert(!orbi_aarch64_mmu_init(&invalid, storage, 0x300000, 0));
+    }
+
+    puts("AArch64 4KB page-table construction and adversarial tests: PASS");
+    return 0;
+}
