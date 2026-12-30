@@ -82,6 +82,7 @@ orbi_aarch64_mmu_activate_el1:
 .Lmmu_fail:
     mov     x0, #0
     ret
+    .size orbi_aarch64_mmu_activate_el1, .-orbi_aarch64_mmu_activate_el1
     .p2align 2
 .Lpa_bits:
     .byte   32, 36, 40, 42, 44, 48
@@ -94,4 +95,4 @@ orbi_aarch64_mmu_get_hardware_parange:
     ret
     .size orbi_aarch64_mmu_get_hardware_parange, .-orbi_aarch64_mmu_get_hardware_parange
 
-    .size orbi_aarch64_mmu_activate_el1, .-orbi_aarch64_mmu_activate_el1
+
