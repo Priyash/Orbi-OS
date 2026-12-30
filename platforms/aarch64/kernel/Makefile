@@ -10,7 +10,9 @@ $(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -DORBI_AARCH64_DEV_UNSIGNED_BOOT=1 -DORBI_AARCH64_IDENTITY_MAP_HANDOFF=0 -c $< -o $@
 $(OUT)/kernel_image_uefi.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/BOOTAA64-DEV.EFI: $(OUT)/bootaa64.obj $(OUT)/kernel_image_uefi.obj
+$(OUT)/memory_map_uefi.obj: src/memory_map.c src/memory_map.h | $(OUT)
+	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/BOOTAA64-DEV.EFI: $(OUT)/bootaa64.obj $(OUT)/kernel_image_uefi.obj $(OUT)/memory_map_uefi.obj
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
 $(OUT):
 	mkdir -p $(OUT)
