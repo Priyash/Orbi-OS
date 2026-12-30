@@ -175,8 +175,10 @@ static int allocate_at(void *context, uint64_t base, uint64_t bytes) {
     (void)context;
     if (bytes == 0 || (bytes & (EFI_PAGE_BYTES - 1U)) != 0) return 0;
     pages = (EFI_UINTN)(bytes / EFI_PAGE_BYTES);
-    return !EFI_ERROR(g_bs->AllocatePages(EFI_ALLOCATE_ADDRESS, EFI_LOADER_CODE, pages, &address)) &&
-           address == base;
+    EFI_STATUS status = g_bs->AllocatePages(EFI_ALLOCATE_ADDRESS, EFI_LOADER_CODE, pages, &address);
+    if (EFI_ERROR(status)) return 0;
+    if (address != base) { (void)g_bs->FreePages(address, pages); return 0; }
+    return 1;
 }
 static void release_at(void *context, uint64_t base, uint64_t bytes) {
     (void)context;
@@ -195,13 +197,14 @@ static void zero_physical(void *context, uint64_t destination, uint64_t bytes) {
     for (uint64_t i = 0; i < bytes; ++i) dst[i] = 0;
 }
 static void synchronize_instruction_cache(uint64_t start, uint64_t bytes) {
-    uint64_t ctr, line_bytes, address, end = start + bytes;
+    uint64_t ctr, data_line_bytes, instruction_line_bytes, address, end = start + bytes;
     __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
-    line_bytes = 4ULL << ((ctr >> 16) & 0xfU);
-    for (address = start & ~(line_bytes - 1U); address < end; address += line_bytes)
+    data_line_bytes = 4ULL << ((ctr >> 16) & 0xfU);
+    instruction_line_bytes = 4ULL << (ctr & 0xfU);
+    for (address = start & ~(data_line_bytes - 1U); address < end; address += data_line_bytes)
         __asm__ volatile("dc cvau, %0" :: "r"(address) : "memory");
     __asm__ volatile("dsb ish" ::: "memory");
-    for (address = start & ~63ULL; address < end; address += 64ULL)
+    for (address = start & ~(instruction_line_bytes - 1U); address < end; address += instruction_line_bytes)
         __asm__ volatile("ic ivau, %0" :: "r"(address) : "memory");
     __asm__ volatile("dsb ish; isb" ::: "memory");
 }
@@ -294,6 +297,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     handoff->machine = ORBI_AARCH64_MACHINE;
     handoff->kernel_base = elf.minimum_address;
     handoff->kernel_size = elf.maximum_address - elf.minimum_address;
+    if (handoff->kernel_size > ORBI_AARCH64_MAX_KERNEL ||
+        (stack_base < elf.maximum_address && elf.minimum_address < stack_base + 16U * EFI_PAGE_BYTES))
+        return EFI_SECURITY_VIOLATION;
     handoff->kernel_entry = elf.entry;
     handoff->stack_base = stack_base;
     handoff->stack_size = 16U * EFI_PAGE_BYTES;
