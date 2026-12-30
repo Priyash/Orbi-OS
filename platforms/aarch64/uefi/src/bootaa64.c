@@ -110,10 +110,18 @@ typedef struct {
 
 typedef struct {
     uint64_t Size;
+    uint64_t FileSize;
+    uint64_t PhysicalSize;
     uint8_t CreateTime[16], LastAccessTime[16], ModificationTime[16];
-    uint64_t Attribute, FileSize, PhysicalSize;
+    uint64_t Attribute;
     EFI_CHAR16 FileName[1];
 } EFI_FILE_INFO;
+
+_Static_assert(offsetof(EFI_FILE_INFO, FileSize) == 8U, "EFI_FILE_INFO FileSize offset");
+_Static_assert(offsetof(EFI_FILE_INFO, PhysicalSize) == 16U, "EFI_FILE_INFO PhysicalSize offset");
+_Static_assert(offsetof(EFI_FILE_INFO, CreateTime) == 24U, "EFI_FILE_INFO CreateTime offset");
+_Static_assert(offsetof(EFI_FILE_INFO, Attribute) == 72U, "EFI_FILE_INFO Attribute offset");
+_Static_assert(offsetof(EFI_FILE_INFO, FileName) == 80U, "EFI_FILE_INFO FileName offset");
 
 static EFI_GUID loaded_image_guid = {0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID simple_fs_guid = {0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
