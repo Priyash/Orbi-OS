@@ -51,7 +51,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 ### Kernel runtime and platform bring-up
 - [ ] Establish EL1/EL2 entry policy and exception-level validation.
 - [x] Implement the host-tested translation-table construction primitive with W^X mappings, user non-global mappings, device execute denial and allocation rollback.
-- [ ] Integrate physical page allocation, program MAIR_EL1/TCR_EL1/TTBR0_EL1/SCTLR_EL1, enable MMU, add guard pages, TLB maintenance and per-CPU stacks.
+- [x] Define and host-test EL1 MAIR/TCR/SCTLR policy for 4KB granules, lower 48-bit VA and 48-bit PA.
+- [ ] Integrate physical page allocation and live table mappings; program MAIR_EL1/TCR_EL1/TTBR0_EL1/SCTLR_EL1, enable MMU, add guard pages, TLB maintenance and per-CPU stacks.
 - [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
   timer initialization.
 - [ ] Add SMP, interrupt dispatch, timer tick and exception negative-path tests.
