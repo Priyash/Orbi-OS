@@ -56,9 +56,11 @@ pool is exhausted or a mapping conflicts, newly created parent links are
 rolled back. Host tests cover translations, offsets, permission bits, duplicate
 maps, invalid addresses and allocation exhaustion.
 
-This builds page tables only; it does not program MAIR_EL1, TCR_EL1, TTBR0_EL1
-or SCTLR_EL1, invalidate TLBs, or switch the live firmware address space. The
-builder is not yet used by the UEFI handoff path.
+The register-policy helper now produces and host-tests MAIR_EL1, TCR_EL1 and
+SCTLR_EL1 masks for 4KB granules, a lower 48-bit VA space and 48-bit physical
+addresses. This is a policy description only: it does not write MAIR_EL1,
+TCR_EL1, TTBR0_EL1 or SCTLR_EL1, invalidate TLBs, or switch the live firmware
+address space. The builder is not yet used by the UEFI handoff path.
 
 ## Exception vectors
 
