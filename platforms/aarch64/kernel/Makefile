@@ -6,7 +6,7 @@ OUT := build
 .PHONY: all host-test clean uefi
 all: $(OUT)/orbi-kernel-aarch64.elf uefi
 uefi: $(OUT)/BOOTAA64-DEV.EFI
-$(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.h | $(OUT)
+$(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.h src/memory_map.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -DORBI_AARCH64_DEV_UNSIGNED_BOOT=1 -DORBI_AARCH64_IDENTITY_MAP_HANDOFF=0 -c $< -o $@
 $(OUT)/kernel_image_uefi.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
