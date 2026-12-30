@@ -47,7 +47,7 @@ host-test: | $(OUT)
 	$(OUT)/test-memory-map
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/kernel_image.c tests/test_kernel_image.c -o $(OUT)/test-kernel-image
 	$(OUT)/test-kernel-image
-	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/mmu.c tests/test_mmu.c -o $(OUT)/test-mmu
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c src/mmu.c tests/test_mmu.c -o $(OUT)/test-mmu
 	$(OUT)/test-mmu
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c tests/test_physical_allocator.c -o $(OUT)/test-physical-allocator
 	$(OUT)/test-physical-allocator
