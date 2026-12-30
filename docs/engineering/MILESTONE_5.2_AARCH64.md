@@ -6,7 +6,7 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 
 ## Implemented foundation
 
-- [x] Versioned 80-byte AArch64 kernel handoff ABI and adversarial host tests.
+- [x] Versioned 104-byte AArch64 kernel handoff ABI v2 and adversarial host tests.
 - [x] Bounded FDT v17 validation and adversarial host tests.
 - [x] UEFI memory-map descriptor validation, range ownership checks and tests.
 - [x] EL1 vector table with 16 aligned slots and fail-stop exception diagnostics.
@@ -20,12 +20,13 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] UEFI-side ELF validation before allocation; executable cache synchronization support is implemented for the gated transfer path.
 - [x] Versioned handoff ABI v2 carries the final UEFI memory-map address, byte length, descriptor stride and version.
 - [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack, revalidates ownership after stale-key retries, and avoids intervening allocation on the fast path.
+- [ ] CI confirmation for handoff ABI v2, bounded map sizing and MMU permission hardening.
 - [x] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem (CI #437 passed).
 
 ## Remaining implementation
 
 ### Architecture-neutral kernel interfaces
-- [x] Add a bounded AArch64 4-level, 4KB page-table construction API with MAIR attribute policy, access permissions and W^X enforcement.
+- [x] Add a bounded AArch64 4-level, 4KB page-table construction API with MAIR attribute policy, access permissions, W^X enforcement and transactional allocation rollback.
 - [ ] Define stable interfaces for physical/virtual memory, interrupt controllers, timers, SMP, atomics, context switching and cache maintenance.
 - [ ] Separate shared kernel policy from x86_64 and AArch64 machine backends.
 - [ ] Define cross-architecture ABI and manifest tests, including rejection of
@@ -47,7 +48,7 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 
 ### Kernel runtime and platform bring-up
 - [ ] Establish EL1/EL2 entry policy and exception-level validation.
-- [x] Implement the host-tested translation-table construction primitive with W^X mappings and allocation rollback.
+- [x] Implement the host-tested translation-table construction primitive with W^X mappings, user non-global mappings, device execute denial and allocation rollback.
 - [ ] Integrate physical page allocation, program MAIR_EL1/TCR_EL1/TTBR0_EL1/SCTLR_EL1, enable MMU, add guard pages, TLB maintenance and per-CPU stacks.
 - [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
   timer initialization.
