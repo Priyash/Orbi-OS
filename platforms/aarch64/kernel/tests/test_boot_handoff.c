@@ -68,6 +68,8 @@ int main(void) {
     prepare(); h.memory_descriptor_version = 2; REJECT();
     prepare(); h.memory_map_size = 40U * 4097U; REJECT();
     prepare(); h.memory_map_address = ORBI_AARCH64_MAX_PHYS - 16; REJECT();
+    prepare(); h.memory_map_address = h.kernel_base; REJECT();
+    prepare(); h.memory_map_address = h.stack_base; REJECT();
     puts("AArch64 handoff v2 memory-map and adversarial tests: PASS");
     return 0;
 }
