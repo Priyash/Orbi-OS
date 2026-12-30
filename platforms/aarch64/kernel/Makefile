@@ -13,7 +13,7 @@ $(OUT)/boot_handoff.o: src/boot_handoff.c src/boot_handoff.h | $(OUT)
 $(OUT)/dtb.o: src/dtb.c src/dtb.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/boot_handoff.o $(OUT)/dtb.o linker.ld
-	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/boot_handoff.o
+	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/boot_handoff.o $(OUT)/dtb.o
 host-test: | $(OUT)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
