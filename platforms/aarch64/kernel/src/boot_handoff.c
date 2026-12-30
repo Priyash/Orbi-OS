@@ -31,7 +31,9 @@ int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v1 *h,
         return 0;
     if ((h->dtb_address == 0) != (h->dtb_size == 0)) return 0;
     if (h->dtb_size != 0 &&
-        !valid_range(h->dtb_address, h->dtb_size, &dtb_end)) return 0;
+        ((h->dtb_address & 7U) != 0 || h->dtb_size < 40U ||
+         !valid_range(h->dtb_address, h->dtb_size, &dtb_end))) return 0;
+    if ((h->kernel_entry & 3U) != 0) return 0;
     if ((h->stack_base < kernel_end && h->kernel_base < stack_end) ||
         (h->dtb_size && h->dtb_address < kernel_end && h->kernel_base < dtb_end) ||
         (h->dtb_size && h->dtb_address < stack_end && h->stack_base < dtb_end))
