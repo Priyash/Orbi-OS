@@ -14,6 +14,17 @@
 #define ORBI_MMU_DEVICE     (1U << 4)
 
 typedef struct {
+    uint64_t mair_el1;
+    uint64_t tcr_el1;
+    uint64_t sctlr_el1_set_mask;
+} orbi_aarch64_mmu_register_config;
+
+/* Return a lower-48-bit VA, 48-bit PA, 4KB-granule EL1 register policy.
+ * This describes the required register values; it does not activate the MMU.
+ */
+int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *config);
+
+typedef struct {
     uint64_t *storage;
     uint64_t physical_base;
     uint32_t page_capacity;
