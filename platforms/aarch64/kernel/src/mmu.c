@@ -53,6 +53,12 @@ int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *confi
     return orbi_aarch64_mmu_get_register_config_for_parange(5U, config);
 }
 
+uint64_t orbi_aarch64_mmu_physical_address_limit(uint8_t parange_encoding) {
+    static const uint8_t physical_bits[7] = {32U, 36U, 40U, 42U, 44U, 48U, 48U};
+    if (parange_encoding > 6U) return 0;
+    return 1ULL << physical_bits[parange_encoding];
+}
+
 static int valid_context(const orbi_aarch64_mmu_context *context) {
     uint64_t bytes;
     if (!context || !context->storage || context->page_capacity == 0 ||
