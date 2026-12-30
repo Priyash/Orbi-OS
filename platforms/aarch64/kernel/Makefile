@@ -32,6 +32,8 @@ $(OUT)/kernel_image.o: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/mmu.o: src/mmu.c src/mmu.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/mmu_enable.o: src/mmu_enable.S | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/physical_allocator.o: src/physical_allocator.c src/physical_allocator.h src/memory_map.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/physical_allocator.o linker.ld
