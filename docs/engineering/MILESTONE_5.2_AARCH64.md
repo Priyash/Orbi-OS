@@ -53,8 +53,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [ ] Establish EL1/EL2 entry policy and exception-level validation.
 - [x] Implement the host-tested translation-table construction primitive with W^X mappings, user non-global mappings, device execute denial and allocation rollback.
 - [x] Define and host-test EL1 MAIR/TCR/SCTLR policy for 4KB granules, lower 48-bit VA and 48-bit PA.
-- [x] Add guarded EL1 MMU activation assembly: EL1-only, aligned 48-bit root validation, disjoint SCTLR set/clear masks, barrier/TLBI ordering; linked but not called (CI pending).
-- [ ] Integrate the conventional-memory allocator with translation-table page allocation and reserve the kernel, stack, handoff, DTB and memory-map buffer.
+- [x] Add guarded EL1 MMU activation assembly: EL1-only, 4KB-granule and PARange checks, IPS-width root validation, disjoint SCTLR set/clear masks, barrier/TLBI ordering; linked but not called (CI pending).
+- [ ] Integrate the conventional-memory allocator with translation-table page allocation using the detected physical-address ceiling, and reserve the kernel, stack, handoff, DTB and memory-map buffer.
 - [ ] Prove that the new tables map the executing kernel, active stack, return path and all live handoff data at unchanged virtual addresses; only then call the guarded activation routine, enable MMU and add guard pages/per-CPU stacks.
 - [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
   timer initialization.
