@@ -17,16 +17,13 @@ done
 
 CODE=""
 VARS_TEMPLATE=""
-for candidate in /usr/share/AAVMF/AAVMF_CODE.no-secboot.fd /usr/share/AAVMF/AAVMF_CODE.fd; do
-  if [[ -s "$candidate" ]]; then CODE="$candidate"; break; fi
-done
-for candidate in /usr/share/AAVMF/AAVMF_VARS.fd; do
-  if [[ -s "$candidate" ]]; then VARS_TEMPLATE="$candidate"; break; fi
-done
-[[ -n "$CODE" && -n "$VARS_TEMPLATE" ]] || {
-  echo "AArch64 non-Secure-Boot firmware CODE/VARS pair not found" >&2
+CODE="/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd"
+VARS_TEMPLATE="/usr/share/AAVMF/AAVMF_VARS.fd"
+[[ -s "$CODE" && -s "$VARS_TEMPLATE" ]] || {
+  echo "AArch64 non-Secure-Boot firmware CODE/VARS pair not found: $CODE / $VARS_TEMPLATE" >&2
   exit 2
 }
+echo "AArch64 QEMU firmware: $CODE (non-Secure-Boot); vars template: $VARS_TEMPLATE"
 VARS="$WORK/uefi-vars.fd"
 cp "$VARS_TEMPLATE" "$VARS"
 
