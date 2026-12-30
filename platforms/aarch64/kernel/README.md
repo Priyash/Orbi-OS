@@ -27,6 +27,22 @@ the BSS tail and rolls back earlier reservations if a later allocation fails.
 The UEFI file-loading path, signature verification and platform integration
 remain open.
 
+## AArch64 UEFI loader status
+
+The separate `platforms/aarch64/uefi` target builds an ARM64 PE32+ UEFI
+application. Its development-only path discovers the boot volume through
+Loaded Image and Simple File System protocols, reads
+`\\EFI\\ORBI\\KERNEL.ELF`, and applies the strict AArch64 ELF validator.
+The image format is checked in CI for PE32+, ARM64 machine type and EFI
+Application subsystem.
+
+**This is not yet a bootable or production loader.** Unsigned development mode
+is explicitly compiled only for this validation target. Kernel transfer is
+compile-time disabled until the AArch64 UEFI MMU/identity-mapping handoff is
+specified and tested. Signed manifest/trust-store verification, release
+rollback enforcement, final memory-map ownership checks and QEMU AArch64
+firmware boot evidence remain mandatory before enabling transfer.
+
 ## Exception vectors
 
 The kernel now links a 2 KiB-aligned EL1 vector table with sixteen 128-byte slots. Entry installs VBAR_EL1 after validating the handoff. All synchronous, IRQ, FIQ and SError slots currently route to a fail-stop handler that records ESR_EL1, ELR_EL1, FAR_EL1 and SPSR_EL1 before waiting. This is diagnostic containment only; it does not provide interrupt dispatch, context switching or recovery. The loader must guarantee entry at EL1 with a valid stack before this code is used.
