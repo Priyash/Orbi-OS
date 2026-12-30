@@ -140,3 +140,62 @@ int orbi_aarch64_elf64_validate(const void *image, uint64_t image_bytes,
     info->segment_count = segment_count;
     return 1;
 }
+
+int orbi_aarch64_elf64_load(const void *image, uint64_t image_bytes,
+                            const orbi_aarch64_elf64_info *info,
+                            const orbi_aarch64_elf64_load_ops *ops) {
+    const uint8_t *bytes = (const uint8_t *)image;
+    orbi_aarch64_elf64_info verified;
+    uint64_t allocated_base[ORBI_AARCH64_ELF_MAX_SEGMENTS];
+    uint64_t allocated_bytes[ORBI_AARCH64_ELF_MAX_SEGMENTS];
+    uint16_t allocated_count = 0;
+    uint16_t program_count;
+    uint64_t program_offset;
+
+    if (!info || !ops || !ops->allocate_at || !ops->release ||
+        !ops->copy_to_physical || !ops->zero_physical ||
+        !orbi_aarch64_elf64_validate(image, image_bytes, &verified) ||
+        info->entry != verified.entry ||
+        info->minimum_address != verified.minimum_address ||
+        info->maximum_address != verified.maximum_address ||
+        info->segment_count != verified.segment_count) return 0;
+
+    program_count = read_le16(bytes + 56);
+    program_offset = read_le64(bytes + 32);
+    for (uint16_t i = 0; i < program_count; ++i) {
+        const uint8_t *program = bytes + program_offset +
+                                 (uint64_t)i * ELF_PROGRAM_HEADER_BYTES;
+        uint64_t base, file_bytes, memory_bytes, allocation_bytes;
+        uint64_t offset;
+        if (read_le32(program) != ELF_PT_LOAD) continue;
+        offset = read_le64(program + 8);
+        base = read_le64(program + 24);
+        file_bytes = read_le64(program + 32);
+        memory_bytes = read_le64(program + 40);
+        if (memory_bytes > UINT64_MAX - 4095U) goto rollback;
+        allocation_bytes = (memory_bytes + 4095U) & ~4095ULL;
+        if (allocation_bytes == 0 ||
+            base >= ORBI_AARCH64_ELF_MAX_PHYS ||
+            allocation_bytes > ORBI_AARCH64_ELF_MAX_PHYS - base)
+            goto rollback;
+        if (!ops->allocate_at(ops->context, base, allocation_bytes))
+            goto rollback;
+        allocated_base[allocated_count] = base;
+        allocated_bytes[allocated_count] = allocation_bytes;
+        ++allocated_count;
+        if (file_bytes != 0)
+            ops->copy_to_physical(ops->context, base, bytes + offset, file_bytes);
+        if (memory_bytes > file_bytes)
+            ops->zero_physical(ops->context, base + file_bytes,
+                               memory_bytes - file_bytes);
+    }
+    return allocated_count == verified.segment_count;
+
+rollback:
+    while (allocated_count != 0) {
+        --allocated_count;
+        ops->release(ops->context, allocated_base[allocated_count],
+                     allocated_bytes[allocated_count]);
+    }
+    return 0;
+}
