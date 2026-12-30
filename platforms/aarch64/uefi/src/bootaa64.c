@@ -123,6 +123,18 @@ static EFI_GUID file_info_guid = {0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,
 static EFI_CHAR16 kernel_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K','E','R','N','E','L','.','E','L','F',0};
 
 static EFI_BOOT_SERVICES *g_bs;
+static EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *g_console;
+static EFI_CHAR16 msg_loaded[] = {'O','r','b','i',':',' ','L','o','a','d','e','d','I','m','a','g','e',' ','O','K','\\r','\\n',0};
+static EFI_CHAR16 msg_fs[] = {'O','r','b','i',':',' ','S','i','m','p','l','e','F','S',' ','O','K','\\r','\\n',0};
+static EFI_CHAR16 msg_root[] = {'O','r','b','i',':',' ','r','o','o','t',' ','v','o','l','u','m','e',' ','O','K','\\r','\\n',0};
+static EFI_CHAR16 msg_file[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','o','p','e','n','e','d','\\r','\\n',0};
+static EFI_CHAR16 msg_info[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','i','n','f','o',' ','O','K','\\r','\\n',0};
+static EFI_CHAR16 msg_read[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','O','K','\\r','\\n',0};
+static EFI_CHAR16 msg_read_error[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','f','a','i','l','e','d','\\r','\\n',0};
+
+static void console_write(EFI_CHAR16 *message) {
+    if (g_console && g_console->OutputString) (void)g_console->OutputString(g_console, message);
+}
 
 static void *zero_alloc(EFI_UINTN bytes) {
     void *result = 0;
@@ -141,12 +153,16 @@ static EFI_STATUS read_kernel(EFI_HANDLE image, uint8_t **buffer, EFI_UINTN *len
 
     status = g_bs->HandleProtocol(image, &loaded_image_guid, (void **)&loaded);
     if (EFI_ERROR(status) || !loaded || !loaded->DeviceHandle) return EFI_SECURITY_VIOLATION;
+    console_write(msg_loaded);
     status = g_bs->HandleProtocol(loaded->DeviceHandle, &simple_fs_guid, (void **)&filesystem);
     if (EFI_ERROR(status) || !filesystem || !filesystem->OpenVolume) return EFI_SECURITY_VIOLATION;
+    console_write(msg_fs);
     status = filesystem->OpenVolume(filesystem, &root);
     if (EFI_ERROR(status) || !root) return status;
+    console_write(msg_root);
     status = root->Open(root, &file, kernel_path, EFI_FILE_MODE_READ, 0);
     if (EFI_ERROR(status) || !file) { root->Close(root); return EFI_SECURITY_VIOLATION; }
+    console_write(msg_file);
 
     status = file->GetInfo(file, &file_info_guid, &info_bytes, 0);
     if (status != EFI_BUFFER_TOO_SMALL || info_bytes < 82 || info_bytes > 4096) {
@@ -161,6 +177,7 @@ static EFI_STATUS read_kernel(EFI_HANDLE image, uint8_t **buffer, EFI_UINTN *len
         g_bs->FreePool(info); file->Close(file); root->Close(root); return EFI_SECURITY_VIOLATION;
     }
     *length = (EFI_UINTN)info->FileSize;
+    console_write(msg_info);
     g_bs->FreePool(info);
     *buffer = (uint8_t *)zero_alloc(*length);
     if (!*buffer) { file->Close(file); root->Close(root); return EFI_OUT_OF_RESOURCES; }
@@ -169,8 +186,10 @@ static EFI_STATUS read_kernel(EFI_HANDLE image, uint8_t **buffer, EFI_UINTN *len
     file->Close(file);
     root->Close(root);
     if (EFI_ERROR(status) || read_bytes != *length) {
+        console_write(msg_read_error);
         g_bs->FreePool(*buffer); *buffer = 0; return EFI_SECURITY_VIOLATION;
     }
+    console_write(msg_read);
     return EFI_SUCCESS;
 }
 
@@ -368,12 +387,13 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
 
     if (!system || !system->BootServices) return EFI_INVALID_PARAMETER;
     g_bs = system->BootServices;
+    g_console = system->ConOut;
     if (!g_bs->HandleProtocol || !g_bs->AllocatePool || !g_bs->FreePool ||
         !g_bs->AllocatePages || !g_bs->FreePages || !g_bs->GetMemoryMap ||
         !g_bs->ExitBootServices) return EFI_UNSUPPORTED;
 
     status = read_kernel(image, &kernel, &kernel_bytes);
-    if (EFI_ERROR(status)) return status;
+    if (EFI_ERROR(status)) { console_write(msg_read_error); return status; }
     if (!orbi_aarch64_elf64_validate(kernel, kernel_bytes, &elf)) {
         if (system->ConOut && system->ConOut->OutputString) system->ConOut->OutputString(system->ConOut, invalid_message);
         g_bs->FreePool(kernel); return EFI_SECURITY_VIOLATION;
