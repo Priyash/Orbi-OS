@@ -29,6 +29,12 @@ int main(void) {
         assert((config.sctlr_el1_set_mask & ((1ULL << 24) | (1ULL << 25))) == 0);
         assert(config.sctlr_el1_clear_mask == ((1ULL << 24) | (1ULL << 25)));
         assert(!orbi_aarch64_mmu_get_register_config(NULL));
+        for (uint8_t parange = 0; parange <= 6; ++parange) {
+            assert(orbi_aarch64_mmu_get_register_config_for_parange(parange, &config));
+            assert(((config.tcr_el1 >> 32) & 7U) == (parange > 5 ? 5U : parange));
+        }
+        assert(!orbi_aarch64_mmu_get_register_config_for_parange(7, &config));
+        assert(!orbi_aarch64_mmu_get_register_config_for_parange(2, NULL));
     }
     uint64_t physical = 0, descriptor = 0;
     assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
