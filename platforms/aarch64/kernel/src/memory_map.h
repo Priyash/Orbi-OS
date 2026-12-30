@@ -14,6 +14,9 @@
  * optional DTB are owned by the expected loader allocation types. The map
  * must be the exact byte range returned by GetMemoryMap before ExitBootServices.
  */
+int orbi_aarch64_memory_map_capacity(size_t required_bytes, size_t descriptor_bytes,
+                                      size_t slack_descriptors, size_t *capacity_bytes);
+
 int orbi_aarch64_validate_memory_map(const void *map, size_t map_bytes,
                                      size_t descriptor_bytes, uint32_t descriptor_version,
                                      uint64_t kernel_base, uint64_t kernel_size,
