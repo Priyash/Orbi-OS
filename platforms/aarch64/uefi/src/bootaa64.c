@@ -25,7 +25,12 @@
 #define EFI_FILE_MODE_READ 1ULL
 #define EFI_MAP_BUFFER_BYTES (128U * 1024U)
 #define EFI_MAX_EXIT_ATTEMPTS 4U
-#define ORBI_DEV_UNSIGNED_BOOT 1
+#ifndef ORBI_AARCH64_DEV_UNSIGNED_BOOT
+#define ORBI_AARCH64_DEV_UNSIGNED_BOOT 0
+#endif
+#ifndef ORBI_AARCH64_IDENTITY_MAP_HANDOFF
+#define ORBI_AARCH64_IDENTITY_MAP_HANDOFF 0
+#endif
 
 typedef uint64_t EFI_STATUS;
 typedef uint64_t EFI_UINTN;
@@ -112,7 +117,6 @@ static EFI_GUID simple_fs_guid = {0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,
 static EFI_GUID file_info_guid = {0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_CHAR16 kernel_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K','E','R','N','E','L','.','E','L','F',0};
 
-static void *g_image;
 static EFI_BOOT_SERVICES *g_bs;
 
 static void *zero_alloc(EFI_UINTN bytes) {
@@ -216,12 +220,8 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
     return EFI_SUCCESS;
 }
 
-static void halt_forever(void) {
-    for (;;) __asm__ volatile("wfe");
-}
-
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
-#if !ORBI_DEV_UNSIGNED_BOOT
+#if !ORBI_AARCH64_DEV_UNSIGNED_BOOT
     (void)image; (void)system;
     return EFI_SECURITY_VIOLATION;
 #else
@@ -239,7 +239,6 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     int exited = 0;
 
     if (!system || !system->BootServices) return EFI_INVALID_PARAMETER;
-    g_image = image;
     g_bs = system->BootServices;
     if (!g_bs->HandleProtocol || !g_bs->AllocatePool || !g_bs->FreePool ||
         !g_bs->AllocatePages || !g_bs->FreePages || !g_bs->GetMemoryMap ||
@@ -250,6 +249,13 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     if (!orbi_aarch64_elf64_validate(kernel, kernel_bytes, &elf)) {
         g_bs->FreePool(kernel); return EFI_SECURITY_VIOLATION;
     }
+#if !ORBI_AARCH64_IDENTITY_MAP_HANDOFF
+    /* PE/COFF discovery, file I/O and ELF validation are implemented. Do not
+       transfer control until the ARM64 UEFI translation regime has a proven,
+       architecture-correct handoff contract. */
+    g_bs->FreePool(kernel);
+    return EFI_UNSUPPORTED;
+#endif
     if (!orbi_aarch64_elf64_load(kernel, kernel_bytes, &elf, &load_ops)) {
         g_bs->FreePool(kernel); return EFI_OUT_OF_RESOURCES;
     }
