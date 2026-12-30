@@ -116,6 +116,17 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
     return 1;
 }
 
+int orbi_aarch64_mmu_init_for_parange(orbi_aarch64_mmu_context *context,
+                                      void *storage, uint64_t physical_base,
+                                      uint32_t page_capacity,
+                                      uint8_t parange_encoding) {
+    uint64_t limit = orbi_aarch64_mmu_physical_address_limit(parange_encoding);
+    uint64_t bytes = (uint64_t)page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
+    if (limit == 0 || physical_base >= limit || bytes > limit - physical_base)
+        return 0;
+    return orbi_aarch64_mmu_init(context, storage, physical_base, page_capacity);
+}
+
 uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context) {
     return valid_context(context) ? context->physical_base : 0;
 }
