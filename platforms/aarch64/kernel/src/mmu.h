@@ -17,6 +17,7 @@ typedef struct {
     uint64_t mair_el1;
     uint64_t tcr_el1;
     uint64_t sctlr_el1_set_mask;
+    uint64_t sctlr_el1_clear_mask;
 } orbi_aarch64_mmu_register_config;
 
 /* Return a lower-48-bit VA, 48-bit PA, 4KB-granule EL1 register policy.
