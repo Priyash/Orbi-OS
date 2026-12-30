@@ -82,7 +82,6 @@ orbi_aarch64_mmu_activate_el1:
 .Lmmu_fail:
     mov     x0, #0
     ret
-
     .p2align 2
 .Lpa_bits:
     .byte   32, 36, 40, 42, 44, 48
