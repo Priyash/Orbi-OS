@@ -63,6 +63,18 @@ int main(void) {
     assert(orbi_aarch64_physical_free_pages(&allocator, 0x106000, 1));
     assert(orbi_aarch64_physical_available_pages(&allocator) == 93);
 
+    /* Failed reinitialization must not leave stale free extents usable. */
+    assert(!orbi_aarch64_physical_allocator_init(&allocator, map, sizeof(map),
+                                                  DESC_BYTES + 1U,
+                                                  ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION,
+                                                  reserved, 2));
+    assert(orbi_aarch64_physical_available_pages(&allocator) == 0);
+    assert(orbi_aarch64_physical_allocator_init(&allocator, map, sizeof(map),
+                                                DESC_BYTES,
+                                                ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION,
+                                                reserved, 2));
+    assert(orbi_aarch64_physical_available_pages(&allocator) == 93);
+
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 0, 1, 0, &base));
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 0, 0, &base));
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 3, 0, &base));
