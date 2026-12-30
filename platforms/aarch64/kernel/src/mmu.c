@@ -45,8 +45,7 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
     if (!context || !storage || page_capacity == 0 ||
         ((uintptr_t)storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         (physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
-        physical_base >= ORBI_AARCH64_MMU_MAX_PHYS ||
-        page_capacity == 0) return 0;
+        physical_base >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
     bytes = (uint64_t)page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
     if (bytes > ORBI_AARCH64_MMU_MAX_PHYS - physical_base) return 0;
     context->storage = (uint64_t *)storage;
@@ -78,7 +77,8 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
     uint32_t initial_used;
     uint64_t *table;
 
-    if (!context || !context->storage ||
+    if (!context || !context->storage || context->page_used == 0 ||
+        context->page_used > context->page_capacity ||
         virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
         physical_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
         (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
@@ -148,6 +148,7 @@ int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
     static const unsigned shifts[4] = {39U, 30U, 21U, 12U};
     const uint64_t *table;
     if (!context || !context->storage || !physical_address ||
+        context->page_used == 0 || context->page_used > context->page_capacity ||
         virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
     table = context->storage;
     for (unsigned level = 0; level < 4; ++level) {
