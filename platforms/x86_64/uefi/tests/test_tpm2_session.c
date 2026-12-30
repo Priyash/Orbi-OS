@@ -56,7 +56,7 @@ int main(void) {
     response[0] = 0x80; response[1] = 0x02;
     if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
                                                &session_handle, parsed_nonce)) return 13;
-    response[0] = 0x80; response[1] = 0x01; response[13] = 0x01;
+    response[0] = 0x80; response[1] = 0x01; response[10] = 0x03;
     if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
                                                &session_handle, parsed_nonce)) return 14;
     response[13] = 0x02; response[15] = 31;
