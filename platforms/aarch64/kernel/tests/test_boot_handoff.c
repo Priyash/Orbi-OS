@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static orbi_aarch64_handoff_v1 h __attribute__((aligned(16)));
+static orbi_aarch64_handoff_v2 h __attribute__((aligned(16)));
 static void prepare(void) {
     memset(&h, 0, sizeof(h));
     memcpy(h.magic, "ORBIAR64", 8);
