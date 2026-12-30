@@ -32,8 +32,10 @@ $(OUT)/kernel_image.o: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/mmu.o: src/mmu.c src/mmu.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o linker.ld
-	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o
+$(OUT)/physical_allocator.o: src/physical_allocator.c src/physical_allocator.h src/memory_map.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/physical_allocator.o linker.ld
+	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/physical_allocator.o
 host-test: | $(OUT)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
@@ -45,5 +47,7 @@ host-test: | $(OUT)
 	$(OUT)/test-kernel-image
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/mmu.c tests/test_mmu.c -o $(OUT)/test-mmu
 	$(OUT)/test-mmu
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c tests/test_physical_allocator.c -o $(OUT)/test-physical-allocator
+	$(OUT)/test-physical-allocator
 clean:
 	rm -rf $(OUT)
