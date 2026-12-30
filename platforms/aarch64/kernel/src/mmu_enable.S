@@ -22,9 +22,35 @@ orbi_aarch64_mmu_activate_el1:
     cmp     x5, #4
     b.ne    .Lmmu_fail
 
+    cbz     x0, .Lmmu_fail
     tst     x0, #0xfff
     b.ne    .Lmmu_fail
     lsr     x5, x0, #48
+    cbnz    x5, .Lmmu_fail
+
+    /* This kernel uses TTBR0, 4KB granules and a lower 48-bit VA. */
+    and     x5, x2, #0x3f
+    cmp     x5, #16
+    b.ne    .Lmmu_fail
+    ubfx    x5, x2, #14, #2
+    cbnz    x5, .Lmmu_fail
+    tbz     x2, #23, .Lmmu_fail
+
+    /* Validate the requested IPS against the CPU PARange and 4KB support. */
+    ubfx    x6, x2, #32, #3
+    cmp     x6, #5
+    b.hi    .Lmmu_fail
+    mrs     x5, id_aa64mmfr0_el1
+    and     x7, x5, #0xf
+    cmp     x7, #6
+    b.hi    .Lmmu_fail
+    cmp     x6, x7
+    b.hi    .Lmmu_fail
+    ubfx    x7, x5, #28, #4
+    cbnz    x7, .Lmmu_fail
+    adr     x5, .Lpa_bits
+    ldrb    w7, [x5, x6]
+    lsr     x5, x0, x7
     cbnz    x5, .Lmmu_fail
 
     and     x5, x3, x4
@@ -56,5 +82,17 @@ orbi_aarch64_mmu_activate_el1:
 .Lmmu_fail:
     mov     x0, #0
     ret
+
+    .p2align 2
+.Lpa_bits:
+    .byte   32, 36, 40, 42, 44, 48
+
+    .global orbi_aarch64_mmu_get_hardware_parange
+    .type orbi_aarch64_mmu_get_hardware_parange, %function
+orbi_aarch64_mmu_get_hardware_parange:
+    mrs     x0, id_aa64mmfr0_el1
+    and     x0, x0, #0xf
+    ret
+    .size orbi_aarch64_mmu_get_hardware_parange, .-orbi_aarch64_mmu_get_hardware_parange
 
     .size orbi_aarch64_mmu_activate_el1, .-orbi_aarch64_mmu_activate_el1
