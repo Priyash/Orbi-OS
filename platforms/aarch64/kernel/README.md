@@ -34,7 +34,9 @@ application. Its development-only path discovers the boot volume through
 Loaded Image and Simple File System protocols, reads
 `\\EFI\\ORBI\\KERNEL.ELF`, and applies the strict AArch64 ELF validator.
 The image format is checked in CI for PE32+, ARM64 machine type and EFI
-Application subsystem.
+Application subsystem. The development loader sizes the final memory-map buffer
+from the firmware-reported requirement, reserves descriptor slack, and carries
+the final map metadata in handoff ABI v2 across ExitBootServices retries.
 
 **This is not yet a bootable or production loader.** Unsigned development mode
 is explicitly compiled only for this validation target. Kernel transfer is
