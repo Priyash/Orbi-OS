@@ -101,6 +101,7 @@ jobs:
           make clean all
           make host-test
           python3 tests/test_exception_vectors.py build/orbi-kernel-aarch64.elf
+          python3 ../uefi/tests/test_uefi_pe.py build/BOOTAA64-DEV.EFI
       - name: Build and validate freestanding x86_64 kernel artifact
         working-directory: platforms/x86_64/kernel
         run: |
