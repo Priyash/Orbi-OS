@@ -71,6 +71,7 @@ int main(void) {
     prepare(); h.memory_map_address = h.kernel_base; REJECT();
     prepare(); h.memory_map_address = h.stack_base; REJECT();
     prepare(); h.memory_map_address = h.dtb_address; REJECT();
+    prepare(); h.memory_map_address = (uint64_t)(uintptr_t)&h; REJECT();
     puts("AArch64 handoff v2 memory-map and adversarial tests: PASS");
     return 0;
 }
