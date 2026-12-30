@@ -15,12 +15,12 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
   and W^X checks.
 - [x] Callback-driven PT_LOAD loading primitive: fixed-address reservation,
   file-byte copy, BSS zeroing and rollback of prior allocations after failure.
-- [ ] CI confirmation for the new ELF validator/loader tests.
+- [x] CI confirmation for the ELF validator/loader tests (CI #437 passed).
 - [x] ARM64 PE32+ UEFI application build target and Loaded Image/Simple FS kernel-file discovery.
 - [x] UEFI-side ELF validation before allocation; executable cache synchronization support is implemented for the gated transfer path.
 - [x] Versioned handoff ABI v2 carries the final UEFI memory-map address, byte length, descriptor stride and version.
-- [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack and handles stale-key retries without intervening allocation on the fast path.
-- [ ] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem.
+- [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack, revalidates ownership after stale-key retries, and avoids intervening allocation on the fast path.
+- [x] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem (CI #437 passed).
 
 ## Remaining implementation
 
