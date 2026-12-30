@@ -6,6 +6,7 @@
 #define DESC_ATTR_INDEX_SHIFT 2U
 #define DESC_AP_USER (1ULL << 6)
 #define DESC_AP_READ_ONLY (1ULL << 7)
+#define DESC_SH_OUTER (2ULL << 8)
 #define DESC_SH_INNER (3ULL << 8)
 #define DESC_ACCESS_FLAG (1ULL << 10)
 #define DESC_NOT_GLOBAL (1ULL << 11)
@@ -128,7 +129,7 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
         if ((permissions & ORBI_MMU_USER) != 0)
             descriptor |= DESC_AP_USER | DESC_NOT_GLOBAL;
         if ((permissions & ORBI_MMU_WRITE) == 0) descriptor |= DESC_AP_READ_ONLY;
-        if ((permissions & ORBI_MMU_DEVICE) == 0) descriptor |= DESC_SH_INNER;
+        descriptor |= (permissions & ORBI_MMU_DEVICE) ? DESC_SH_OUTER : DESC_SH_INNER;
         if ((permissions & ORBI_MMU_EXECUTE) == 0) {
             descriptor |= DESC_PXN | DESC_UXN;
         } else if ((permissions & ORBI_MMU_USER) != 0) {
