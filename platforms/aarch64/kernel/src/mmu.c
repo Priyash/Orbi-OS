@@ -8,6 +8,7 @@
 #define DESC_AP_READ_ONLY (1ULL << 7)
 #define DESC_SH_INNER (3ULL << 8)
 #define DESC_ACCESS_FLAG (1ULL << 10)
+#define DESC_NOT_GLOBAL (1ULL << 11)
 #define DESC_PXN (1ULL << 53)
 #define DESC_UXN (1ULL << 54)
 
@@ -87,7 +88,9 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
         (permissions & ~(ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_EXECUTE |
                          ORBI_MMU_USER | ORBI_MMU_DEVICE)) != 0 ||
         (permissions & (ORBI_MMU_WRITE | ORBI_MMU_EXECUTE)) ==
-            (ORBI_MMU_WRITE | ORBI_MMU_EXECUTE)) return 0;
+            (ORBI_MMU_WRITE | ORBI_MMU_EXECUTE) ||
+        ((permissions & ORBI_MMU_DEVICE) != 0 &&
+         (permissions & (ORBI_MMU_EXECUTE | ORBI_MMU_USER)) != 0)) return 0;
 
     initial_used = context->page_used;
     table = context->storage;
@@ -122,7 +125,8 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
                      DESC_VALID | DESC_TABLE_OR_PAGE | DESC_ACCESS_FLAG;
         descriptor |= (uint64_t)((permissions & ORBI_MMU_DEVICE) ? 1U : 0U)
                       << DESC_ATTR_INDEX_SHIFT;
-        if ((permissions & ORBI_MMU_USER) != 0) descriptor |= DESC_AP_USER;
+        if ((permissions & ORBI_MMU_USER) != 0)
+            descriptor |= DESC_AP_USER | DESC_NOT_GLOBAL;
         if ((permissions & ORBI_MMU_WRITE) == 0) descriptor |= DESC_AP_READ_ONLY;
         if ((permissions & ORBI_MMU_DEVICE) == 0) descriptor |= DESC_SH_INNER;
         if ((permissions & ORBI_MMU_EXECUTE) == 0) {
