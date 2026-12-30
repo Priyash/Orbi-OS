@@ -15,6 +15,16 @@ Entry contract: x0 points to the 80-byte \`ORBIAR64\` handoff, x1 is its exact l
 
 The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for the kernel, stack and optional DTB. These are host-tested validation components, not yet consumed by an AArch64 UEFI loader.
 
+## AArch64 ELF64 image validation
+
+A bounded host/target validator now checks little-endian ELF64 identity,
+AArch64 machine type, static executable layout, program/section table bounds,
+PT_LOAD ranges, file-versus-memory sizes, physical-address limits, segment
+overlap, executable entry containment, alignment and W^X policy. Dynamic,
+interpreter and relocation-bearing images are rejected. This is structural
+validation only; signature verification, segment allocation/copy, BSS clearing
+and the UEFI file-loading path remain open.
+
 ## Exception vectors
 
 The kernel now links a 2 KiB-aligned EL1 vector table with sixteen 128-byte slots. Entry installs VBAR_EL1 after validating the handoff. All synchronous, IRQ, FIQ and SError slots currently route to a fail-stop handler that records ESR_EL1, ELR_EL1, FAR_EL1 and SPSR_EL1 before waiting. This is diagnostic containment only; it does not provide interrupt dispatch, context switching or recovery. The loader must guarantee entry at EL1 with a valid stack before this code is used.
