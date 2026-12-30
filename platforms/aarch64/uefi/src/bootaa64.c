@@ -214,16 +214,55 @@ static void synchronize_instruction_cache(uint64_t start, uint64_t bytes) {
 }
 
 static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map_bytes,
-                                     EFI_UINTN *map_key, EFI_UINTN *descriptor_bytes,
+                                     EFI_UINTN *map_capacity, EFI_UINTN *map_key,
+                                     EFI_UINTN *descriptor_bytes,
                                      uint32_t *descriptor_version) {
     EFI_STATUS status;
-    *map_bytes = EFI_MAP_BUFFER_BYTES;
-    *map = (EFI_MEMORY_DESCRIPTOR *)zero_alloc(*map_bytes);
-    if (!*map) return EFI_OUT_OF_RESOURCES;
-    status = g_bs->GetMemoryMap(map_bytes, *map, map_key, descriptor_bytes, descriptor_version);
-    if (EFI_ERROR(status) || *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-        *descriptor_bytes > 256 || *map_bytes == 0 || *map_bytes % *descriptor_bytes != 0)
+    EFI_UINTN required_bytes = 0;
+    EFI_UINTN query_key = 0;
+    EFI_UINTN slack_bytes;
+
+    *map = 0;
+    *map_bytes = 0;
+    *map_capacity = 0;
+    *descriptor_bytes = 0;
+    *descriptor_version = 0;
+    status = g_bs->GetMemoryMap(&required_bytes, 0, &query_key,
+                                descriptor_bytes, descriptor_version);
+    if (status != EFI_BUFFER_TOO_SMALL ||
+        *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
+        *descriptor_bytes > 256 || required_bytes == 0)
         return EFI_SECURITY_VIOLATION;
+    if (*descriptor_bytes > ((EFI_UINTN)-1) / 16U)
+        return EFI_OUT_OF_RESOURCES;
+    slack_bytes = *descriptor_bytes * 16U;
+    if (required_bytes > (EFI_UINTN)-1 - slack_bytes)
+        return EFI_OUT_OF_RESOURCES;
+    *map_capacity = required_bytes + slack_bytes;
+    *map = (EFI_MEMORY_DESCRIPTOR *)zero_alloc(*map_capacity);
+    if (!*map) {
+        *map_capacity = 0;
+        return EFI_OUT_OF_RESOURCES;
+    }
+    *map_bytes = *map_capacity;
+    status = g_bs->GetMemoryMap(map_bytes, *map, map_key,
+                                descriptor_bytes, descriptor_version);
+    if (status == EFI_BUFFER_TOO_SMALL) {
+        g_bs->FreePool(*map);
+        *map = 0;
+        *map_bytes = 0;
+        *map_capacity = 0;
+        return EFI_BUFFER_TOO_SMALL;
+    }
+    if (EFI_ERROR(status) || *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
+        *descriptor_bytes > 256 || *map_bytes == 0 ||
+        *map_bytes > *map_capacity || *map_bytes % *descriptor_bytes != 0) {
+        g_bs->FreePool(*map);
+        *map = 0;
+        *map_bytes = 0;
+        *map_capacity = 0;
+        return EFI_SECURITY_VIOLATION;
+    }
     return EFI_SUCCESS;
 }
 
@@ -238,7 +277,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     orbi_aarch64_elf64_load_ops load_ops = {0, allocate_at, release_at, copy_to_physical, zero_physical};
     EFI_PHYSICAL_ADDRESS stack_base = 0;
     EFI_MEMORY_DESCRIPTOR *memory_map = 0;
-    EFI_UINTN map_bytes = 0, map_key = 0, descriptor_bytes = 0;
+    EFI_UINTN map_bytes = 0, map_capacity = 0, map_key = 0, descriptor_bytes = 0;
     uint32_t descriptor_version = 0;
     orbi_aarch64_handoff_v1 *handoff;
     uint64_t stack_top;
@@ -311,18 +350,25 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     handoff->stack_size = 16U * EFI_PAGE_BYTES;
     stack_top = (stack_base + handoff->stack_size) & ~15ULL;
 
-    status = capture_memory_map(&memory_map, &map_bytes, &map_key,
+    status = capture_memory_map(&memory_map, &map_bytes, &map_capacity, &map_key,
                                 &descriptor_bytes, &descriptor_version);
     if (EFI_ERROR(status)) return status;
     for (unsigned attempt = 0; attempt < EFI_MAX_EXIT_ATTEMPTS; ++attempt) {
         status = g_bs->ExitBootServices(image, map_key);
         if (!EFI_ERROR(status)) { exited = 1; break; }
         if (status != EFI_INVALID_PARAMETER) return status;
-        map_bytes = EFI_MAP_BUFFER_BYTES;
+        map_bytes = map_capacity;
         status = g_bs->GetMemoryMap(&map_bytes, memory_map, &map_key,
                                     &descriptor_bytes, &descriptor_version);
+        if (status == EFI_BUFFER_TOO_SMALL) {
+            g_bs->FreePool(memory_map);
+            memory_map = 0;
+            status = capture_memory_map(&memory_map, &map_bytes, &map_capacity,
+                                        &map_key, &descriptor_bytes, &descriptor_version);
+        }
         if (EFI_ERROR(status) || descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-            descriptor_bytes > 256 || map_bytes == 0 || map_bytes % descriptor_bytes != 0)
+            descriptor_bytes > 256 || map_bytes == 0 || map_bytes > map_capacity ||
+            map_bytes % descriptor_bytes != 0)
             return EFI_SECURITY_VIOLATION;
     }
     if (!exited) return EFI_INVALID_PARAMETER;
