@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include "../../kernel/src/kernel_image.h"
 #include "../../kernel/src/boot_handoff.h"
+#include "../../kernel/src/memory_map.h"
 
 #define EFIAPI
 #define EFI_ERROR(s) (((int64_t)(s)) < 0)
@@ -213,6 +214,45 @@ static void synchronize_instruction_cache(uint64_t start, uint64_t bytes) {
     __asm__ volatile("dsb ish; isb" ::: "memory");
 }
 
+static uint16_t read_le16(const uint8_t *p) {
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+static uint32_t read_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+static uint64_t read_le64(const uint8_t *p) {
+    uint64_t value = 0;
+    for (unsigned i = 0; i < 8; ++i) value |= (uint64_t)p[i] << (i * 8U);
+    return value;
+}
+static int validate_allocated_segments(const uint8_t *kernel, EFI_UINTN kernel_bytes,
+                                       const orbi_aarch64_elf64_info *elf,
+                                       const EFI_MEMORY_DESCRIPTOR *map,
+                                       EFI_UINTN map_bytes, EFI_UINTN descriptor_bytes,
+                                       uint32_t descriptor_version,
+                                       uint64_t stack_base, uint64_t stack_size) {
+    uint64_t phoff = read_le64(kernel + 32);
+    uint16_t phnum = read_le16(kernel + 56);
+    uint16_t validated = 0;
+    if (phoff > kernel_bytes ||
+        (uint64_t)phnum > ((uint64_t)kernel_bytes - phoff) / 56U) return 0;
+    for (uint16_t i = 0; i < phnum; ++i) {
+        const uint8_t *ph = kernel + phoff + (uint64_t)i * 56U;
+        uint64_t base, memory_bytes, rounded_bytes;
+        if (read_le32(ph) != 1U) continue;
+        base = read_le64(ph + 24);
+        memory_bytes = read_le64(ph + 40);
+        if (memory_bytes > UINT64_MAX - (EFI_PAGE_BYTES - 1U)) return 0;
+        rounded_bytes = (memory_bytes + EFI_PAGE_BYTES - 1U) & ~(EFI_PAGE_BYTES - 1U);
+        if (!orbi_aarch64_validate_memory_map(map, map_bytes, descriptor_bytes,
+                                              descriptor_version, base, rounded_bytes,
+                                              stack_base, stack_size, 0, 0)) return 0;
+        ++validated;
+    }
+    return validated == elf->segment_count;
+}
+
 static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map_bytes,
                                      EFI_UINTN *map_capacity, EFI_UINTN *map_key,
                                      EFI_UINTN *descriptor_bytes,
@@ -353,6 +393,12 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     status = capture_memory_map(&memory_map, &map_bytes, &map_capacity, &map_key,
                                 &descriptor_bytes, &descriptor_version);
     if (EFI_ERROR(status)) return status;
+    if (!validate_allocated_segments(kernel, kernel_bytes, &elf, memory_map,
+                                     map_bytes, descriptor_bytes, descriptor_version,
+                                     stack_base, handoff->stack_size)) {
+        g_bs->FreePool(memory_map);
+        return EFI_SECURITY_VIOLATION;
+    }
     for (unsigned attempt = 0; attempt < EFI_MAX_EXIT_ATTEMPTS; ++attempt) {
         handoff->memory_map_address = (uint64_t)(uintptr_t)memory_map;
         handoff->memory_map_size = map_bytes;
