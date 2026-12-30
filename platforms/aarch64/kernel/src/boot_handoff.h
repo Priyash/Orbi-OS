@@ -29,13 +29,13 @@ typedef struct {
     uint64_t memory_map_size;
     uint32_t memory_descriptor_size;
     uint32_t memory_descriptor_version;
-} orbi_aarch64_handoff_v1;
+} orbi_aarch64_handoff_v2;
 
-_Static_assert(sizeof(orbi_aarch64_handoff_v1) == ORBI_AARCH64_HANDOFF_BYTES,
+_Static_assert(sizeof(orbi_aarch64_handoff_v2) == ORBI_AARCH64_HANDOFF_BYTES,
                "AArch64 handoff ABI v1 size");
-_Static_assert(offsetof(orbi_aarch64_handoff_v1, kernel_base) == 24,
+_Static_assert(offsetof(orbi_aarch64_handoff_v2, kernel_base) == 24,
                "AArch64 handoff kernel offset");
 
-int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v1 *handoff,
+int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v2 *handoff,
                                   size_t bytes, uint64_t current_sp);
 #endif
