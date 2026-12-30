@@ -47,7 +47,7 @@ static void valid_image(void) {
     put32(64, 1); put32(68, 5);
     put64(72, 120); put64(80, 0x40080000ULL);
     put64(88, 0x40080000ULL); put64(96, 4); put64(104, 8);
-    put64(112, 4096);
+    put64(112, 1);
     image[120] = 0xaa; image[121] = 0xbb; image[122] = 0xcc; image[123] = 0xdd;
 }
 
@@ -57,7 +57,7 @@ static void two_segment_image(void) {
     put64(72, 176);
     put32(120, 1); put32(124, 5); put64(128, 180);
     put64(136, 0x40081000ULL); put64(144, 0x40081000ULL);
-    put64(152, 4); put64(160, 4); put64(168, 4096);
+    put64(152, 4); put64(160, 4); put64(168, 1);
     image[176] = 0x11; image[177] = 0x22; image[178] = 0x33; image[179] = 0x44;
     image[180] = 0x55; image[181] = 0x66; image[182] = 0x77; image[183] = 0x88;
 }
@@ -96,7 +96,7 @@ int main(void) {
     valid_image(); put16(56, 2); put64(104, 0x2000); put64(72, 176);
     put32(120, 1); put32(124, 5); put64(128, 180);
     put64(136, 0x40081000ULL); put64(144, 0x40081000ULL);
-    put64(152, 4); put64(160, 4); put64(168, 4096);
+    put64(152, 4); put64(160, 4); put64(168, 1);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) { fprintf(stderr, "AArch64 ELF test failed at case 14\n"); return 14; }
     valid_image(); put16(60, 1); put16(58, 64); put64(40, 128); put32(132, 4);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) { fprintf(stderr, "AArch64 ELF test failed at case 15\n"); return 15; }
