@@ -9,6 +9,26 @@ static uint64_t storage[64U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
 
 int main(void) {
     orbi_aarch64_mmu_context context;
+    {
+        orbi_aarch64_mmu_register_config config;
+        assert(orbi_aarch64_mmu_get_register_config(&config));
+        assert(config.mair_el1 == 0x00000000000000ffULL);
+        assert((config.tcr_el1 & 0x3fU) == 16U); /* T0SZ: 48-bit VA */
+        assert(((config.tcr_el1 >> 8) & 3U) == 1U); /* IRGN0 WBWA */
+        assert(((config.tcr_el1 >> 10) & 3U) == 1U); /* ORGN0 WBWA */
+        assert(((config.tcr_el1 >> 12) & 3U) == 3U); /* SH0 inner-shareable */
+        assert(((config.tcr_el1 >> 14) & 3U) == 0U); /* TG0 4KB */
+        assert(((config.tcr_el1 >> 16) & 0x3fU) == 16U); /* T1SZ */
+        assert(((config.tcr_el1 >> 23) & 1U) == 1U); /* EPD1 */
+        assert(((config.tcr_el1 >> 30) & 3U) == 2U); /* TG1 4KB */
+        assert(((config.tcr_el1 >> 32) & 7U) == 5U); /* IPS 48-bit PA */
+        assert((config.sctlr_el1_set_mask & ((1ULL << 0) | (1ULL << 2) |
+               (1ULL << 3) | (1ULL << 4) | (1ULL << 12) | (1ULL << 19))) ==
+               ((1ULL << 0) | (1ULL << 2) | (1ULL << 3) |
+                (1ULL << 4) | (1ULL << 12) | (1ULL << 19)));
+        assert((config.sctlr_el1_set_mask & ((1ULL << 24) | (1ULL << 25))) == 0);
+        assert(!orbi_aarch64_mmu_get_register_config(NULL));
+    }
     uint64_t physical = 0, descriptor = 0;
     assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
     assert(orbi_aarch64_mmu_root_physical(&context) == 0x100000);
