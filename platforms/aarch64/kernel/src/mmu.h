@@ -20,8 +20,9 @@ typedef struct {
     uint64_t sctlr_el1_clear_mask;
 } orbi_aarch64_mmu_register_config;
 
-/* Return a lower-48-bit VA, 48-bit PA, 4KB-granule EL1 register policy.
- * This describes the required register values; it does not activate the MMU.
+/* Return a lower-48-bit VA, 4KB-granule EL1 policy with IPS selected from
+ * the CPU PARange. The page-table implementation caps physical addresses at
+ * 48 bits even when the CPU supports a wider range. This does not activate MMU.
  */
 int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *config);
 /* parange_encoding is ID_AA64MMFR0_EL1.PARange (0..6). The current page
