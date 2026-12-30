@@ -102,7 +102,12 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
                           void *storage, uint64_t physical_base,
                           uint32_t page_capacity) {
     uint64_t bytes;
-    if (!context || !storage || page_capacity == 0 ||
+    if (!context) return 0;
+    context->storage = 0;
+    context->physical_base = 0;
+    context->page_capacity = 0;
+    context->page_used = 0;
+    if (!storage || page_capacity == 0 ||
         ((uintptr_t)storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         (physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         physical_base == 0 || physical_base >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
@@ -122,9 +127,50 @@ int orbi_aarch64_mmu_init_for_parange(orbi_aarch64_mmu_context *context,
                                       uint8_t parange_encoding) {
     uint64_t limit = orbi_aarch64_mmu_physical_address_limit(parange_encoding);
     uint64_t bytes = (uint64_t)page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
+    if (!context) return 0;
+    context->storage = 0;
+    context->physical_base = 0;
+    context->page_capacity = 0;
+    context->page_used = 0;
     if (limit == 0 || physical_base >= limit || bytes > limit - physical_base)
         return 0;
     return orbi_aarch64_mmu_init(context, storage, physical_base, page_capacity);
+}
+
+int orbi_aarch64_mmu_init_from_allocator(
+    orbi_aarch64_mmu_context *context,
+    orbi_aarch64_physical_allocator *allocator,
+    uint32_t page_capacity, uint8_t parange_encoding,
+    orbi_aarch64_mmu_phys_to_virt_fn phys_to_virt, void *mapping_context,
+    uint64_t *pool_physical_base) {
+    uint64_t limit, bytes, physical_base = 0;
+    void *storage;
+    if (!context) return 0;
+    context->storage = 0;
+    context->physical_base = 0;
+    context->page_capacity = 0;
+    context->page_used = 0;
+    if (pool_physical_base) *pool_physical_base = 0;
+    limit = orbi_aarch64_mmu_physical_address_limit(parange_encoding);
+    if (!allocator || !phys_to_virt || !pool_physical_base ||
+        page_capacity == 0 || limit == 0) return 0;
+    bytes = (uint64_t)page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
+    if (!orbi_aarch64_physical_alloc_pages(allocator, page_capacity, 1,
+                                           limit, &physical_base)) return 0;
+    storage = phys_to_virt(mapping_context, physical_base, bytes);
+    if (!storage || !orbi_aarch64_mmu_init_for_parange(
+                        context, storage, physical_base, page_capacity,
+                        parange_encoding)) {
+        (void)orbi_aarch64_physical_free_pages(allocator, physical_base,
+                                               page_capacity);
+        context->storage = 0;
+        context->physical_base = 0;
+        context->page_capacity = 0;
+        context->page_used = 0;
+        return 0;
+    }
+    *pool_physical_base = physical_base;
+    return 1;
 }
 
 uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context) {
