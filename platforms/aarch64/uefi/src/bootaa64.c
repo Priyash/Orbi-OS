@@ -124,13 +124,13 @@ static EFI_CHAR16 kernel_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K
 
 static EFI_BOOT_SERVICES *g_bs;
 static EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *g_console;
-static EFI_CHAR16 msg_loaded[] = {'O','r','b','i',':',' ','L','o','a','d','e','d','I','m','a','g','e',' ','O','K','\\r','\\n',0};
-static EFI_CHAR16 msg_fs[] = {'O','r','b','i',':',' ','S','i','m','p','l','e','F','S',' ','O','K','\\r','\\n',0};
-static EFI_CHAR16 msg_root[] = {'O','r','b','i',':',' ','r','o','o','t',' ','v','o','l','u','m','e',' ','O','K','\\r','\\n',0};
-static EFI_CHAR16 msg_file[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','o','p','e','n','e','d','\\r','\\n',0};
-static EFI_CHAR16 msg_info[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','i','n','f','o',' ','O','K','\\r','\\n',0};
-static EFI_CHAR16 msg_read[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','O','K','\\r','\\n',0};
-static EFI_CHAR16 msg_read_error[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','f','a','i','l','e','d','\\r','\\n',0};
+static EFI_CHAR16 msg_loaded[] = {'O','r','b','i',':',' ','L','o','a','d','e','d','I','m','a','g','e',' ','O','K','\r','\n',0};
+static EFI_CHAR16 msg_fs[] = {'O','r','b','i',':',' ','S','i','m','p','l','e','F','S',' ','O','K','\r','\n',0};
+static EFI_CHAR16 msg_root[] = {'O','r','b','i',':',' ','r','o','o','t',' ','v','o','l','u','m','e',' ','O','K','\r','\n',0};
+static EFI_CHAR16 msg_file[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','o','p','e','n','e','d','\r','\n',0};
+static EFI_CHAR16 msg_info[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','i','n','f','o',' ','O','K','\r','\n',0};
+static EFI_CHAR16 msg_read[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','O','K','\r','\n',0};
+static EFI_CHAR16 msg_read_error[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','f','a','i','l','e','d','\r','\n',0};
 
 static void console_write(EFI_CHAR16 *message) {
     if (g_console && g_console->OutputString) (void)g_console->OutputString(g_console, message);
