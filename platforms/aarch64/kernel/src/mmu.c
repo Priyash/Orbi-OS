@@ -13,6 +13,40 @@
 #define DESC_PXN (1ULL << 53)
 #define DESC_UXN (1ULL << 54)
 
+int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *config) {
+    const uint64_t t0sz = 16ULL;
+    const uint64_t t1sz = 16ULL;
+    const uint64_t irgn_wbwa = 1ULL;
+    const uint64_t orgn_wbwa = 1ULL;
+    const uint64_t shareability_inner = 3ULL;
+    const uint64_t tg1_4kb = 2ULL;
+    const uint64_t ips_48bit = 5ULL;
+    const uint64_t sctlr_enable_mask =
+        (1ULL << 0)  | /* M: enable stage-1 translation */
+        (1ULL << 2)  | /* C: enable data cache */
+        (1ULL << 3)  | /* SA: EL1 stack alignment check */
+        (1ULL << 4)  | /* SA0: EL0 stack alignment check */
+        (1ULL << 12) | /* I: enable instruction cache */
+        (1ULL << 19);  /* WXN: writable mappings are execute-never */
+
+    if (!config) return 0;
+    config->mair_el1 = 0x00000000000000ffULL; /* Attr0 Normal WBWA, Attr1 Device-nGnRnE */
+    config->tcr_el1 =
+        t0sz |
+        (irgn_wbwa << 8) |
+        (orgn_wbwa << 10) |
+        (shareability_inner << 12) |
+        (t1sz << 16) |
+        (1ULL << 23) | /* EPD1: disable upper TTBR1 region for this lower-half kernel */
+        (irgn_wbwa << 24) |
+        (orgn_wbwa << 26) |
+        (shareability_inner << 28) |
+        (tg1_4kb << 30) |
+        (ips_48bit << 32);
+    config->sctlr_el1_set_mask = sctlr_enable_mask;
+    return 1;
+}
+
 static int valid_context(const orbi_aarch64_mmu_context *context) {
     uint64_t bytes;
     if (!context || !context->storage || context->page_capacity == 0 ||
