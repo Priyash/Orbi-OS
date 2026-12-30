@@ -48,7 +48,7 @@ int main(void) {
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 6;
     valid_image(); put64(96, 9);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 7;
-    valid_image(); put64(72, 252); put64(96, 16);
+    valid_image(); put64(72, 253); put64(96, 4);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 8;
     valid_image(); put64(112, 3);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 9;
@@ -60,9 +60,20 @@ int main(void) {
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 12;
     valid_image(); put64(32, 240);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 13;
-    if (orbi_aarch64_elf64_validate(NULL, sizeof(image), &info)) return 14;
-    if (orbi_aarch64_elf64_validate(image, 63, &info)) return 15;
-    if (orbi_aarch64_elf64_validate(image, ORBI_AARCH64_ELF_MAX_IMAGE_BYTES + 1, &info)) return 16;
+    valid_image(); put16(56, 2); put64(104, 0x2000); put64(72, 176);
+    put32(120, 1); put32(124, 5); put64(128, 180);
+    put64(136, 0x40081000ULL); put64(144, 0x40081000ULL);
+    put64(152, 4); put64(160, 4); put64(168, 4096);
+    if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 14;
+    valid_image(); put16(60, 1); put16(58, 64); put64(40, 128); put32(132, 4);
+    if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 15;
+    valid_image(); put32(64, 2);
+    if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 16;
+    valid_image(); put32(64, 3);
+    if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 17;
+    if (orbi_aarch64_elf64_validate(NULL, sizeof(image), &info)) return 18;
+    if (orbi_aarch64_elf64_validate(image, 63, &info)) return 19;
+    if (orbi_aarch64_elf64_validate(image, ORBI_AARCH64_ELF_MAX_IMAGE_BYTES + 1, &info)) return 20;
 
     puts("AArch64 ELF64 image validation and adversarial rejection tests: PASS");
     return 0;
