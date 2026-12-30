@@ -21,9 +21,11 @@ A bounded host/target validator now checks little-endian ELF64 identity,
 AArch64 machine type, static executable layout, program/section table bounds,
 PT_LOAD ranges, file-versus-memory sizes, physical-address limits, segment
 overlap, executable entry containment, alignment and W^X policy. Dynamic,
-interpreter and relocation-bearing images are rejected. This is structural
-validation only; signature verification, segment allocation/copy, BSS clearing
-and the UEFI file-loading path remain open.
+interpreter and relocation-bearing images are rejected. Validation is separate from authentication. A callback-driven PT_LOAD loader now
+reserves each segment at its linked physical address, copies file bytes, clears
+the BSS tail and rolls back earlier reservations if a later allocation fails.
+The UEFI file-loading path, signature verification and platform integration
+remain open.
 
 ## Exception vectors
 
