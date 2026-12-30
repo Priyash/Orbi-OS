@@ -17,13 +17,16 @@ done
 
 CODE=""
 VARS_TEMPLATE=""
-for candidate in /usr/share/AAVMF/AAVMF_CODE.fd /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/edk2/aarch64/QEMU_EFI.fd; do
+for candidate in /usr/share/AAVMF/AAVMF_CODE.no-secboot.fd /usr/share/AAVMF/AAVMF_CODE.fd; do
   if [[ -s "$candidate" ]]; then CODE="$candidate"; break; fi
 done
-for candidate in /usr/share/AAVMF/AAVMF_VARS.fd /usr/share/qemu-efi-aarch64/QEMU_VARS.fd /usr/share/edk2/aarch64/QEMU_VARS.fd; do
+for candidate in /usr/share/AAVMF/AAVMF_VARS.fd; do
   if [[ -s "$candidate" ]]; then VARS_TEMPLATE="$candidate"; break; fi
 done
-[[ -n "$CODE" && -n "$VARS_TEMPLATE" ]] || { echo "AArch64 UEFI CODE/VARS firmware images not found" >&2; exit 2; }
+[[ -n "$CODE" && -n "$VARS_TEMPLATE" ]] || {
+  echo "AArch64 non-Secure-Boot firmware CODE/VARS pair not found" >&2
+  exit 2
+}
 VARS="$WORK/uefi-vars.fd"
 cp "$VARS_TEMPLATE" "$VARS"
 
@@ -38,7 +41,8 @@ mcopy -i "$IMAGE" "$KERNEL" ::/EFI/ORBI/KERNEL.ELF
 set +e
 timeout 25s qemu-system-aarch64 \
   -machine virt -cpu cortex-a57 -m 1024 \
-  -bios "$CODE" \
+  -drive if=pflash,format=raw,unit=0,readonly=on,file="$CODE" \
+  -drive if=pflash,format=raw,unit=1,file="$VARS" \
   -drive if=virtio,format=raw,file="$IMAGE" \
   -display none -monitor none -serial "file:$LOG" -no-reboot
 QEMU_STATUS=$?
