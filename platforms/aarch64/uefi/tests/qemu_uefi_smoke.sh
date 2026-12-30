@@ -23,10 +23,13 @@ CODE="/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd"
   exit 2
 }
 echo "AArch64 QEMU firmware: $CODE (non-Secure-Boot, fresh un-enrolled variable store)"
+VARS_TEMPLATE="/usr/share/AAVMF/AAVMF_VARS.fd"
+[[ -s "$VARS_TEMPLATE" ]] || { echo "AAVMF variable-store template not found" >&2; exit 2; }
 VARS="$WORK/uefi-vars.fd"
-# Do not copy a package NVRAM template: it may carry SecureBoot=1 and enrolled
-# keys. EDK2 initializes the empty store with SecureBoot disabled.
-truncate -s 64M "$VARS"
+# Disable Secure Boot in a private test copy and remove the platform key so
+# the unsigned development loader can be exercised only in this QEMU fixture.
+virt-fw-vars --input "$VARS_TEMPLATE" --output "$VARS" --set-false SecureBoot --delete PK
+virt-fw-vars --input "$VARS" --print | grep -E 'SecureBoot|SetupMode' || true
 
 dd if=/dev/zero of="$IMAGE" bs=1M count=64 status=none
 mkfs.vfat "$IMAGE" >/dev/null
