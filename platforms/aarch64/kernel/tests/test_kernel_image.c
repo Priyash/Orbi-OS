@@ -89,7 +89,7 @@ int main(void) {
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 10;
     valid_image(); put64(88, 0x00010000ULL);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 11;
-    valid_image(); put16(56, 2);
+    valid_image(); put16(56, 65);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 12;
     valid_image(); put64(32, 240);
     if (orbi_aarch64_elf64_validate(image, sizeof(image), &info)) return 13;
