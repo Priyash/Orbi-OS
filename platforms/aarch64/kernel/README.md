@@ -47,7 +47,8 @@ runtime memory-map/ExitBootServices handoff evidence and kernel transfer under Q
 ## AArch64 translation-table builder
 
 The kernel now includes a bounded 4-level, 4KB-granule translation-table
-builder for the lower 48-bit virtual-address region. It supports normal
+builder for the lower 48-bit virtual-address region, with a physical-address
+ceiling selected from the CPU's PARange (capped at 48 bits). It supports normal
 write-back and Device-nGnRnE MAIR indices, EL1/EL0 access permissions,
 read-only mappings, execute-never policy, inner-shareable normal memory,
 outer-shareable device memory, non-global user mappings and W^X rejection.
@@ -60,7 +61,7 @@ The register-policy helper now produces and host-tests MAIR_EL1, TCR_EL1 and
 SCTLR_EL1 masks for 4KB granules, a lower 48-bit VA space and 48-bit physical
 addresses and explicit little-endian EL0/EL1 state. This is a policy description only: it does not write MAIR_EL1,
 TCR_EL1, TTBR0_EL1 or SCTLR_EL1, invalidate TLBs, or switch the live firmware
-address space. The builder is not yet used by the UEFI handoff path. A guarded EL1 activation routine is linked: it checks CurrentEL, root alignment and 48-bit range, rejects overlapping SCTLR masks, programs MAIR/TCR/TTBR0, performs the required barriers and TLBI, then updates SCTLR. It is deliberately not called until the new mappings are proven to cover the executing code, stack, return path and handoff data at unchanged virtual addresses.
+address space. The builder is not yet used by the UEFI handoff path. A guarded EL1 activation routine is linked: it checks CurrentEL, root alignment and 48-bit range, rejects overlapping SCTLR masks, programs MAIR/TCR/TTBR0, performs the required barriers and TLBI, then updates SCTLR. It checks CurrentEL, 4KB-granule support, TCR VA/IPS policy, CPU PARange, root alignment/range and disjoint SCTLR masks. It is deliberately not called until the new mappings are proven to cover the executing code, stack, return path and handoff data at unchanged virtual addresses. The page-table pool has a PARange-aware initializer so every table page fits the selected IPS width.
 
 ## Physical page allocator
 
