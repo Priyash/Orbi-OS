@@ -3,8 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ORBI_AARCH64_HANDOFF_VERSION 1U
-#define ORBI_AARCH64_HANDOFF_BYTES 80U
+#define ORBI_AARCH64_HANDOFF_VERSION 2U
+#define ORBI_AARCH64_HANDOFF_BYTES 112U
+#define ORBI_AARCH64_HANDOFF_V1_BYTES 80U
 #define ORBI_AARCH64_MACHINE 0xaa64U
 #define ORBI_AARCH64_MAX_PHYS (1ULL << 48)
 #define ORBI_AARCH64_MAX_KERNEL (512ULL * 1024ULL * 1024ULL)
@@ -24,6 +25,10 @@ typedef struct {
     uint64_t stack_size;
     uint64_t dtb_address;
     uint64_t dtb_size;
+    uint64_t memory_map_address;
+    uint64_t memory_map_size;
+    uint32_t memory_descriptor_size;
+    uint32_t memory_descriptor_version;
 } orbi_aarch64_handoff_v1;
 
 _Static_assert(sizeof(orbi_aarch64_handoff_v1) == ORBI_AARCH64_HANDOFF_BYTES,
