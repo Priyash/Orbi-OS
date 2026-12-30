@@ -24,7 +24,7 @@
 #define EFI_LOADER_DATA 2U
 #define EFI_PAGE_BYTES 4096ULL
 #define EFI_FILE_MODE_READ 1ULL
-#define EFI_MAP_BUFFER_BYTES (128U * 1024U)
+#define EFI_MAP_SLACK_DESCRIPTORS 16U
 #define EFI_MAX_EXIT_ATTEMPTS 4U
 #ifndef ORBI_AARCH64_DEV_UNSIGNED_BOOT
 #define ORBI_AARCH64_DEV_UNSIGNED_BOOT 0
@@ -273,9 +273,13 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
         *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
         *descriptor_bytes > 256 || required_bytes == 0)
         return EFI_SECURITY_VIOLATION;
-    if (*descriptor_bytes > ((EFI_UINTN)-1) / 16U)
+    if (required_bytes % *descriptor_bytes != 0 ||
+        required_bytes / *descriptor_bytes >
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT - EFI_MAP_SLACK_DESCRIPTORS)
+        return EFI_SECURITY_VIOLATION;
+    if (*descriptor_bytes > ((EFI_UINTN)-1) / EFI_MAP_SLACK_DESCRIPTORS)
         return EFI_OUT_OF_RESOURCES;
-    slack_bytes = *descriptor_bytes * 16U;
+    slack_bytes = *descriptor_bytes * EFI_MAP_SLACK_DESCRIPTORS;
     if (required_bytes > (EFI_UINTN)-1 - slack_bytes)
         return EFI_OUT_OF_RESOURCES;
     *map_capacity = required_bytes + slack_bytes;
@@ -296,7 +300,8 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
     }
     if (EFI_ERROR(status) || *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
         *descriptor_bytes > 256 || *map_bytes == 0 ||
-        *map_bytes > *map_capacity || *map_bytes % *descriptor_bytes != 0) {
+        *map_bytes > *map_capacity || *map_bytes % *descriptor_bytes != 0 ||
+        *map_bytes / *descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT) {
         g_bs->FreePool(*map);
         *map = 0;
         *map_bytes = 0;
@@ -417,7 +422,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
         }
         if (EFI_ERROR(status) || descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
             descriptor_bytes > 256 || map_bytes == 0 || map_bytes > map_capacity ||
-            map_bytes % descriptor_bytes != 0)
+            map_bytes % descriptor_bytes != 0 ||
+            map_bytes / descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT)
             return EFI_SECURITY_VIOLATION;
         if (!validate_allocated_segments(kernel, kernel_bytes, &elf, memory_map,
                                          map_bytes, descriptor_bytes, descriptor_version,
