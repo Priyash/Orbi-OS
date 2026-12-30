@@ -44,6 +44,7 @@ int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *confi
         (tg1_4kb << 30) |
         (ips_48bit << 32);
     config->sctlr_el1_set_mask = sctlr_enable_mask;
+    config->sctlr_el1_clear_mask = (1ULL << 24) | (1ULL << 25); /* E0E/EE: little-endian */
     return 1;
 }
 
