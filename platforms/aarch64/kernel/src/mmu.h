@@ -25,6 +25,16 @@ typedef struct {
  */
 int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *config);
 
+/* EL1-only activation primitive. Caller must ensure the new tables map the
+ * currently executing code, stack, data and return path at unchanged VAs.
+ * This routine is not called by the current UEFI handoff path.
+ */
+int orbi_aarch64_mmu_activate_el1(uint64_t ttbr0_physical,
+                                 uint64_t mair_el1,
+                                 uint64_t tcr_el1,
+                                 uint64_t sctlr_set_mask,
+                                 uint64_t sctlr_clear_mask);
+
 typedef struct {
     uint64_t *storage;
     uint64_t physical_base;
