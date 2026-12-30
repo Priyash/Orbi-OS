@@ -25,17 +25,6 @@ static void zero_physical(void *context, uint64_t destination, uint64_t bytes) {
     test_memory *m = (test_memory *)context;
     memset(m->memory + (size_t)(destination - TEST_PHYS_BASE), 0, (size_t)bytes);
 }
-static void two_segment_image(void) {
-    valid_image();
-    put16(56, 2);
-    put64(72, 176);
-    put32(120, 1); put32(124, 5); put64(128, 180);
-    put64(136, 0x40081000ULL); put64(144, 0x40081000ULL);
-    put64(152, 4); put64(160, 4); put64(168, 4096);
-    image[176] = 0x11; image[177] = 0x22; image[178] = 0x33; image[179] = 0x44;
-    image[180] = 0x55; image[181] = 0x66; image[182] = 0x77; image[183] = 0x88;
-}
-
 static uint8_t image[256];
 
 static void put16(size_t offset, uint16_t value) {
@@ -60,6 +49,17 @@ static void valid_image(void) {
     put64(88, 0x40080000ULL); put64(96, 4); put64(104, 8);
     put64(112, 4096);
     image[120] = 0xaa; image[121] = 0xbb; image[122] = 0xcc; image[123] = 0xdd;
+}
+
+static void two_segment_image(void) {
+    valid_image();
+    put16(56, 2);
+    put64(72, 176);
+    put32(120, 1); put32(124, 5); put64(128, 180);
+    put64(136, 0x40081000ULL); put64(144, 0x40081000ULL);
+    put64(152, 4); put64(160, 4); put64(168, 4096);
+    image[176] = 0x11; image[177] = 0x22; image[178] = 0x33; image[179] = 0x44;
+    image[180] = 0x55; image[181] = 0x66; image[182] = 0x77; image[183] = 0x88;
 }
 
 int main(void) {
