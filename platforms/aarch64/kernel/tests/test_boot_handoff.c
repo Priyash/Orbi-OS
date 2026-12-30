@@ -70,6 +70,7 @@ int main(void) {
     prepare(); h.memory_map_address = ORBI_AARCH64_MAX_PHYS - 16; REJECT();
     prepare(); h.memory_map_address = h.kernel_base; REJECT();
     prepare(); h.memory_map_address = h.stack_base; REJECT();
+    prepare(); h.memory_map_address = h.dtb_address; REJECT();
     puts("AArch64 handoff v2 memory-map and adversarial tests: PASS");
     return 0;
 }
