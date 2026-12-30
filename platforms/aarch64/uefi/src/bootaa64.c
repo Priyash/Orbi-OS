@@ -354,6 +354,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
                                 &descriptor_bytes, &descriptor_version);
     if (EFI_ERROR(status)) return status;
     for (unsigned attempt = 0; attempt < EFI_MAX_EXIT_ATTEMPTS; ++attempt) {
+        handoff->memory_map_address = (uint64_t)(uintptr_t)memory_map;
+        handoff->memory_map_size = map_bytes;
+        handoff->memory_descriptor_size = (uint32_t)descriptor_bytes;
+        handoff->memory_descriptor_version = descriptor_version;
         status = g_bs->ExitBootServices(image, map_key);
         if (!EFI_ERROR(status)) { exited = 1; break; }
         if (status != EFI_INVALID_PARAMETER) return status;
