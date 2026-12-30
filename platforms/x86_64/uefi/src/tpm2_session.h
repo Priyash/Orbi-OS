@@ -8,6 +8,7 @@
 #define ORBI_TPM2_SESSION_MAX_NAME_BYTES 68U
 #define ORBI_TPM2_SESSION_MAX_PARAMETERS 1024U
 #define ORBI_TPM2_SESSION_MAX_AUTH_BYTES 32U
+#define ORBI_TPM2_SESSION_MAX_SALT_BYTES 64U
 
 /* TPM 2.0 cpHash/rpHash for SHA-256 sessions. Names are the complete TPM2B_NAME
  * payload (without its two-byte size prefix); parameters likewise exclude
@@ -21,10 +22,27 @@ int orbi_tpm2_rphash_sha256(uint32_t response_code, uint32_t command_code,
                             const uint8_t *parameters, size_t parameter_bytes,
                             uint8_t digest[32]);
 
+/* Parse a successful, no-session StartAuthSession response. This implementation
+ * deliberately requires a full SHA-256 nonce and a TPM HMAC-session handle.
+ */
+int orbi_tpm2_session_parse_start_response(const uint8_t *response,
+                                           size_t response_bytes,
+                                           uint32_t *session_handle,
+                                           uint8_t nonce_tpm[32]);
+
+/* Derive sessionKey = KDFa(salt, "ATH", nonceTPM, nonceCaller, 256). The salt
+ * must come from a provisioned TPM-protected salt/bind secret, not an ordinary
+ * readable firmware variable.
+ */
+int orbi_tpm2_session_derive_key(const uint8_t *salt, size_t salt_bytes,
+                                 const uint8_t nonce_tpm[32],
+                                 const uint8_t nonce_caller[32],
+                                 uint8_t session_key[32]);
+
 /* HMAC key is session_key || auth_value. For command authorization, nonce_newer
- * is nonceTPM and nonce_older is nonceCaller. For response authorization,
- * nonce_newer is the returned nonceTPM and nonce_older is the prior nonceTPM
- * from the command. The caller supplies the correct cpHash or rpHash.
+ * is nonceCaller and nonce_older is the current nonceTPM. For response
+ * authorization, nonce_newer is the returned nonceTPM and nonce_older is the
+ * command's nonceCaller. The caller supplies the correct cpHash or rpHash.
  */
 int orbi_tpm2_session_hmac_sha256(const uint8_t session_key[32],
                                   const uint8_t *auth_value, size_t auth_bytes,
