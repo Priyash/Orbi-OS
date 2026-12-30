@@ -157,7 +157,7 @@ int orbi_aarch64_physical_alloc_pages(orbi_aarch64_physical_allocator *allocator
         if (max_address != 0 && allocation_end > max_address) continue;
 
         if (aligned_base != extent_base && allocation_end != extent_end &&
-            allocator->free_count >= MAX_EXTENTS) return 0;
+            allocator->free_count >= MAX_EXTENTS) continue;
         allocator->allocations[allocator->allocation_count].base = aligned_base;
         allocator->allocations[allocator->allocation_count].pages = pages;
         ++allocator->allocation_count;
