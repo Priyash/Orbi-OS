@@ -1,5 +1,6 @@
 #include "../src/boot_handoff.h"
 #include <assert.h>
+#include <stdio.h>
 #include <string.h>
 
 static orbi_aarch64_handoff_v1 h __attribute__((aligned(16)));
