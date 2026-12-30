@@ -18,6 +18,8 @@ contains the AArch64 machine ID, kernel range and entry, stack range, and an
 optional DTB range. All ranges must fit below the current 48-bit physical
 address ceiling and must not overlap.
 
+The bounded FDT header validator checks version, total size, block bounds, alignment, reservation-map termination and overlap. It does not yet validate the complete FDT token stream or memory-reservation policy.
+
 This ABI is not yet consumed by a firmware loader. Do not treat the artifact
 as bootable on QEMU or physical hardware. Next work must add an AArch64 UEFI
 loader, memory-map ownership and ExitBootServices equivalent, then a QEMU
