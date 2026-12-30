@@ -257,54 +257,60 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
                                      EFI_UINTN *map_capacity, EFI_UINTN *map_key,
                                      EFI_UINTN *descriptor_bytes,
                                      uint32_t *descriptor_version) {
-    EFI_STATUS status;
-    EFI_UINTN required_bytes = 0;
-    EFI_UINTN query_key = 0;
-    size_t capacity_bytes;
+    for (unsigned attempt = 0; attempt < 3U; ++attempt) {
+        EFI_STATUS status;
+        EFI_UINTN required_bytes = 0;
+        EFI_UINTN query_key = 0;
+        size_t capacity_bytes = 0;
 
-    *map = 0;
-    *map_bytes = 0;
-    *map_capacity = 0;
-    *descriptor_bytes = 0;
-    *descriptor_version = 0;
-    status = g_bs->GetMemoryMap(&required_bytes, 0, &query_key,
-                                descriptor_bytes, descriptor_version);
-    if (status != EFI_BUFFER_TOO_SMALL ||
-        *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-        *descriptor_bytes > 256 || required_bytes == 0)
-        return EFI_SECURITY_VIOLATION;
-    if (!orbi_aarch64_memory_map_capacity((size_t)required_bytes,
-                                            (size_t)*descriptor_bytes,
-                                            EFI_MAP_SLACK_DESCRIPTORS,
-                                            &capacity_bytes))
-        return EFI_SECURITY_VIOLATION;
-    *map_capacity = (EFI_UINTN)capacity_bytes;
-    *map = (EFI_MEMORY_DESCRIPTOR *)zero_alloc(*map_capacity);
-    if (!*map) {
-        *map_capacity = 0;
-        return EFI_OUT_OF_RESOURCES;
-    }
-    *map_bytes = *map_capacity;
-    status = g_bs->GetMemoryMap(map_bytes, *map, map_key,
-                                descriptor_bytes, descriptor_version);
-    if (status == EFI_BUFFER_TOO_SMALL) {
-        g_bs->FreePool(*map);
         *map = 0;
         *map_bytes = 0;
         *map_capacity = 0;
-        return EFI_BUFFER_TOO_SMALL;
+        *descriptor_bytes = 0;
+        *descriptor_version = 0;
+        status = g_bs->GetMemoryMap(&required_bytes, 0, &query_key,
+                                    descriptor_bytes, descriptor_version);
+        if (status != EFI_BUFFER_TOO_SMALL ||
+            *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
+            *descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_BYTES ||
+            !orbi_aarch64_memory_map_capacity((size_t)required_bytes,
+                                              (size_t)*descriptor_bytes,
+                                              EFI_MAP_SLACK_DESCRIPTORS,
+                                              &capacity_bytes))
+            return EFI_SECURITY_VIOLATION;
+
+        *map_capacity = (EFI_UINTN)capacity_bytes;
+        *map = (EFI_MEMORY_DESCRIPTOR *)zero_alloc(*map_capacity);
+        if (!*map) {
+            *map_capacity = 0;
+            return EFI_OUT_OF_RESOURCES;
+        }
+        *map_bytes = *map_capacity;
+        status = g_bs->GetMemoryMap(map_bytes, *map, map_key,
+                                    descriptor_bytes, descriptor_version);
+        if (status == EFI_BUFFER_TOO_SMALL) {
+            g_bs->FreePool(*map);
+            *map = 0;
+            *map_bytes = 0;
+            *map_capacity = 0;
+            continue;
+        }
+        if (EFI_ERROR(status) ||
+            *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
+            *descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_BYTES ||
+            *map_bytes == 0 || *map_bytes > *map_capacity ||
+            *map_bytes % *descriptor_bytes != 0 ||
+            *map_bytes / *descriptor_bytes >
+                ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT) {
+            g_bs->FreePool(*map);
+            *map = 0;
+            *map_bytes = 0;
+            *map_capacity = 0;
+            return EFI_SECURITY_VIOLATION;
+        }
+        return EFI_SUCCESS;
     }
-    if (EFI_ERROR(status) || *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
-        *descriptor_bytes > 256 || *map_bytes == 0 ||
-        *map_bytes > *map_capacity || *map_bytes % *descriptor_bytes != 0 ||
-        *map_bytes / *descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT) {
-        g_bs->FreePool(*map);
-        *map = 0;
-        *map_bytes = 0;
-        *map_capacity = 0;
-        return EFI_SECURITY_VIOLATION;
-    }
-    return EFI_SUCCESS;
+    return EFI_BUFFER_TOO_SMALL;
 }
 
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
