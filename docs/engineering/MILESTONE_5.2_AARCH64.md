@@ -18,6 +18,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [ ] CI confirmation for the new ELF validator/loader tests.
 - [x] ARM64 PE32+ UEFI application build target and Loaded Image/Simple FS kernel-file discovery.
 - [x] UEFI-side ELF validation before allocation; executable cache synchronization support is implemented for the gated transfer path.
+- [x] Versioned handoff ABI v2 carries the final UEFI memory-map address, byte length, descriptor stride and version.
+- [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack and handles stale-key retries without intervening allocation on the fast path.
 - [ ] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem.
 
 ## Remaining implementation
@@ -36,10 +38,10 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [ ] Add signed manifest/trust-store parsing and authenticate the kernel before reserving or executing image segments; do not use the development signer in a production path.
 - [ ] Allocate every PT_LOAD range with exact physical-address semantics and
   release all allocations on any pre-handoff failure.
-- [ ] Build a versioned handoff containing memory-map address/size/stride/version,
-  kernel range/entry, stack, DTB and firmware-table references.
-- [ ] Capture the final UEFI memory map and retry ExitBootServices on stale keys
-  without making allocations or console calls between final capture and exit.
+- [x] Build a versioned handoff containing memory-map address/size/stride/version,
+  kernel range/entry, stack and optional DTB references.
+- [x] Capture the final UEFI memory map and retry ExitBootServices on stale keys
+  without allocations on the normal retry path; resize/re-capture only if firmware reports BUFFER_TOO_SMALL.
 - [ ] Prove the AArch64 UEFI translation regime and establish an explicit MMU transition or identity-mapping contract; transfer remains compile-time disabled.
 - [ ] Transfer control with the required AArch64 calling convention, EL policy,
   stack alignment and cache/TLB state.
@@ -60,8 +62,7 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 
 ## Release boundary
 
-The validator and callback-driven loader are reusable primitives, not proof of
-a working firmware loader. Do not claim AArch64 boot support until the PE/COFF
+The validator and callback-driven loader are reusable primitives, and the UEFI loader now has a development-only file-discovery, ELF-validation, allocation and memory-map handoff path. The handoff is still gated from transfer until the AArch64 translation regime is proven. This is not proof of a working boot path. Do not claim AArch64 boot support until the PE/COFF
 application, signed image path, final memory-map handoff, ExitBootServices
 transition, MMU, GICv3, timer, PSCI and QEMU boot tests all pass. Physical
 hardware support requires separate board qualification.
