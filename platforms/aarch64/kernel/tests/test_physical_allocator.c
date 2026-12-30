@@ -81,7 +81,7 @@ int main(void) {
                                                       overlap, 2));
     }
     {
-        orbi_aarch64_phys_reserved outside[] = {{ORBI_AARCH64_MMU_MAX_PHYS - 8, 16}};
+        orbi_aarch64_phys_reserved outside[] = {{(1ULL << 48) - 8, 16}};
         assert(!orbi_aarch64_physical_allocator_init(&allocator, map, sizeof(map),
                                                       DESC_BYTES,
                                                       ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION,
