@@ -11,10 +11,13 @@ static int hex_eq(const uint8_t *bytes, const char *hex, size_t length) {
 int main(void) {
     uint8_t name[34], parameters[4] = {0,0,0,0}, response_parameters[2] = {0,0};
     uint8_t session_key[32], auth[16], nonce_newer[32], nonce_older[32], cp[32], rp[32], mac[32], copy[32];
+    uint8_t salt[32], response[48] = {0}, parsed_nonce[32];
+    uint32_t session_handle = 0;
     name[0] = 0; name[1] = 0x0b;
     for (size_t i = 0; i < 32; ++i) {
         name[i + 2] = (uint8_t)i;
         session_key[i] = (uint8_t)i;
+        salt[i] = (uint8_t)(i + 1);
         nonce_newer[i] = (uint8_t)(0x40 + i);
         nonce_older[i] = (uint8_t)(0x60 + i);
     }
@@ -39,6 +42,33 @@ int main(void) {
                                       nonce_newer, nonce_older, 1, mac)) return 9;
     if (orbi_tpm2_session_hmac_sha256(session_key, auth, sizeof(auth), cp,
                                       nonce_newer, nonce_older, 0x18, mac)) return 10;
-    puts("TPM2 cpHash/rpHash/session HMAC vectors and rejection tests: PASS");
+
+    response[0] = 0x80; response[1] = 0x01;
+    response[2] = 0; response[3] = 0; response[4] = 0; response[5] = 48;
+    response[10] = 0x02; response[11] = 0x00; response[12] = 0x00; response[13] = 0x01;
+    response[14] = 0; response[15] = 32;
+    memcpy(response + 16, nonce_newer, 32);
+    if (!orbi_tpm2_session_parse_start_response(response, sizeof(response),
+                                                &session_handle, parsed_nonce) ||
+        session_handle != 0x02000001U || memcmp(parsed_nonce, nonce_newer, 32)) return 11;
+    if (orbi_tpm2_session_parse_start_response(response, sizeof(response)-1,
+                                               &session_handle, parsed_nonce)) return 12;
+    response[0] = 0x80; response[1] = 0x02;
+    if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
+                                               &session_handle, parsed_nonce)) return 13;
+    response[0] = 0x80; response[1] = 0x01; response[13] = 0x01;
+    if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
+                                               &session_handle, parsed_nonce)) return 14;
+    response[13] = 0x02; response[15] = 31;
+    if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
+                                               &session_handle, parsed_nonce)) return 15;
+    if (!orbi_tpm2_session_derive_key(salt, sizeof(salt), nonce_newer, nonce_older, copy) ||
+        !hex_eq(copy, "c6637e5fed8c1b7e5921d2f7e71cb16c78ab570702302f78c80f8502c1c86245", 32)) return 16;
+    if (orbi_tpm2_session_derive_key(NULL, sizeof(salt), nonce_newer, nonce_older, copy)) return 17;
+    if (orbi_tpm2_session_derive_key(salt, 0, nonce_newer, nonce_older, copy)) return 18;
+    if (orbi_tpm2_session_derive_key(salt, sizeof(salt), NULL, nonce_older, copy)) return 19;
+    if (orbi_tpm2_session_derive_key(salt, sizeof(salt), nonce_newer, NULL, copy)) return 20;
+    if (orbi_tpm2_session_derive_key(salt, 65, nonce_newer, nonce_older, copy)) return 21;
+    puts("TPM2 session hashes, HMAC, StartAuthSession parsing, ATH derivation and rejection tests: PASS");
     return 0;
 }
