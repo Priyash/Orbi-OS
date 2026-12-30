@@ -34,7 +34,7 @@ int orbi_tpm2_kdfa_sha256(const uint8_t *key, size_t key_bytes,
                           uint32_t output_bits, uint8_t *output, size_t output_capacity) {
     size_t label_bytes=0, output_bytes, offset=0;
     uint32_t counter=1;
-    uint8_t block[32], *input;
+    uint8_t block[32];
     size_t input_bytes;
     if(!key||!key_bytes||!label||(!context_u&&context_u_bytes)||
        (!context_v&&context_v_bytes)||!output||!output_bits) return 0;
@@ -43,7 +43,6 @@ int orbi_tpm2_kdfa_sha256(const uint8_t *key, size_t key_bytes,
     if(output_bytes>output_capacity || context_u_bytes>SIZE_MAX-context_v_bytes ||
        context_u_bytes+context_v_bytes>SIZE_MAX-label_bytes-9U) return 0;
     input_bytes=4U+label_bytes+1U+context_u_bytes+context_v_bytes+4U;
-    input=(uint8_t *)0;
     /* Fixed bounded transcript buffer: TPM KDF contexts are capped at 128 bytes. */
     if(input_bytes>256U) return 0;
     {
