@@ -10,7 +10,7 @@ LOG="$WORK/serial.log"
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 
-for tool in qemu-system-aarch64 mkfs.vfat mmd mcopy timeout sbsign; do
+for tool in qemu-system-aarch64 mkfs.vfat mmd mcopy timeout sbsign openssl; do
   command -v "$tool" >/dev/null 2>&1 || { echo "missing required tool: $tool" >&2; exit 2; }
 done
 [[ -s "$KERNEL" && -s "$EFI" ]] || { echo "AArch64 kernel or EFI loader artifact missing" >&2; exit 2; }
@@ -24,10 +24,12 @@ for required in "$CODE" "$VARS_TEMPLATE" "$SIGN_KEY" "$SIGN_CERT"; do
 done
 VARS="$WORK/uefi-vars.fd"
 EFI_SIGNED="$WORK/BOOTAA64-SIGNED.EFI"
+SIGN_KEY_CLEAR="$WORK/snakeoil-unencrypted.key"
 cp "$VARS_TEMPLATE" "$VARS"
-# Test-only package snakeoil key: this signs only the CI EFI application so
-# Secure Boot can verify the development loader. It is never a production key.
-sbsign --key "$SIGN_KEY" --cert "$SIGN_CERT" --pass snakeoil \
+# Test-only package snakeoil key: decrypt it only in the ephemeral runner, then
+# sign only the CI EFI application. It is never a production key.
+openssl pkey -in "$SIGN_KEY" -passin pass:snakeoil -out "$SIGN_KEY_CLEAR"
+sbsign --key "$SIGN_KEY_CLEAR" --cert "$SIGN_CERT" \
   --output "$EFI_SIGNED" "$EFI"
 
 dd if=/dev/zero of="$IMAGE" bs=1M count=64 status=none
