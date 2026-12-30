@@ -154,5 +154,5 @@ int main(void) {
     }
 
     puts("AArch64 ELF64 validation, PT_LOAD loading, rollback and adversarial tests: PASS");
-    { fprintf(stderr, "AArch64 ELF test failed at case 0\n"); return 0; }
+    return 0;
 }
