@@ -33,7 +33,7 @@ $(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/ke
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
 $(OUT)/uefi_kernel_loader_tpm_check.obj: src/uefi_kernel_loader.c src/kernel_image.h src/kernel_manifest.h src/kernel_trust_store.h src/tpm2_nv_counter.h src/sha256.h crypto/include/orbi_ed25519.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_PRODUCTION_BOOT_QUALIFIED=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -Icrypto/include -c $< -o $@
-$(OUT)/BOOTX64-TPM-CHECK.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader_tpm_check.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/kernel_trust_store.obj $(OUT)/tpm2_nv_counter.obj $(OUT)/sha256.obj $(OUT)/orbi_uefi_crypto.lib
+$(OUT)/BOOTX64-TPM-CHECK.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader_tpm_check.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/kernel_trust_store.obj $(OUT)/tpm2_nv_counter.obj $(OUT)/tpm2_crypto.obj $(OUT)/sha256.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
 $(OUT)/BOOTX64-DEV.EFI: src/orbi_boot.c src/uefi_kernel_loader.c src/kernel_image.c src/kernel_image.h src/kernel_manifest.c src/kernel_manifest.h src/kernel_trust_store.c src/kernel_trust_store.h src/sha256.c src/sha256.h crypto/include/orbi_ed25519.h $(OUT)/orbi_uefi_crypto.lib | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_DEV_UNSIGNED_BOOT=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c src/orbi_boot.c -o $(OUT)/orbi_boot_dev.obj
