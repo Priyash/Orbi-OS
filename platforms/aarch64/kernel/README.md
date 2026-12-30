@@ -1,42 +1,24 @@
 # Orbi AArch64 kernel bootstrap foundation
 
-This directory contains the first freestanding AArch64 kernel artifact and
-host-tested boot contracts. The current work validates the versioned handoff,
-the UEFI memory-map descriptor array and the flattened device-tree structure.
-It is still a compile/ABI foundation: there is no AArch64 UEFI application,
-firmware-to-kernel transfer, page-table activation, exception-vector
-installation, GIC, timer, PSCI or QEMU boot proof.
+This directory contains a freestanding AArch64 ELF artifact and host-tested boot contracts. It is not yet a bootable OS: an AArch64 UEFI application, firmware-to-kernel transfer, page-table activation, GICv3, timer, PSCI and QEMU boot proof remain outstanding.
 
 ## Build and test
 
-- `make clean all` cross-compiles a freestanding AArch64 ELF using Clang/LLD.
-- `make host-test` runs adversarial handoff, FDT and memory-map tests.
+- \`make clean all\` cross-compiles the kernel using Clang/LLD.
+- \`make host-test\` runs adversarial handoff, FDT and UEFI memory-map tests.
 
 ## Handoff ABI v1
 
-Entry contract: x0 points to the 80-byte `ORBIAR64` handoff, x1 is its exact
-length, and SP is 16-byte aligned within the supplied stack range. The record
-contains the AArch64 machine ID, kernel range and entry, stack range, and an
-optional DTB range. All ranges must fit below the current 48-bit physical
-address ceiling and must not overlap.
+Entry contract: x0 points to the 80-byte \`ORBIAR64\` handoff, x1 is its exact length, and SP is 16-byte aligned within the supplied stack range. The record contains the AArch64 machine ID, kernel range and entry, stack range, and an optional DTB range. All ranges must fit below the current 48-bit physical address ceiling and must not overlap.
 
-## FDT validation
+## FDT and memory-map validation
 
-The bounded FDT v17 validator checks the header, block bounds, alignment,
-reservation-map termination and overlap. The structure validator checks
-balanced node tokens, a single root, bounded property payloads, string-table
-references and a terminal FDT_END token. It does not yet enforce a complete
-device-tree binding policy or validate every semantic property value.
+The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for the kernel, stack and optional DTB. These are host-tested validation components, not yet consumed by an AArch64 UEFI loader.
 
-## UEFI memory-map validation
+## Exception vectors
 
-The memory-map validator checks descriptor version and stride, descriptor
-count bounds, physical range overflow, descriptor overlap, and ownership of
-the kernel (LoaderCode), stack (LoaderData), and optional DTB (LoaderData).
-This is a host-tested validation component; it is not yet wired to an AArch64
-UEFI loader or a real GetMemoryMap/ExitBootServices sequence.
+The kernel now links a 2 KiB-aligned EL1 vector table with sixteen 128-byte slots. Entry installs VBAR_EL1 after validating the handoff. All synchronous, IRQ, FIQ and SError slots currently route to a fail-stop handler that records ESR_EL1, ELR_EL1, FAR_EL1 and SPSR_EL1 before waiting. This is diagnostic containment only; it does not provide interrupt dispatch, context switching or recovery. The loader must guarantee entry at EL1 with a valid stack before this code is used.
 
-Do not treat the artifact as bootable on QEMU or physical hardware. Remaining
-work includes the AArch64 UEFI loader, PT_LOAD allocation and transfer,
-ExitBootServices retry, page-table setup, exception vectors, GICv3, timer and
-PSCI integration, followed by a QEMU `virt` boot proof.
+## Remaining boot work
+
+Do not treat the artifact as bootable on QEMU or physical hardware. Remaining work includes the AArch64 UEFI loader, ELF PT_LOAD allocation and transfer, GetMemoryMap/ExitBootServices retry, MMU/page-table setup, GICv3, generic timer and PSCI integration, followed by QEMU \`virt\` boot and negative-path proof.
