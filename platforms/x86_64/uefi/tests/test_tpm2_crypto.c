@@ -21,6 +21,7 @@ int main(void){
     if(!hex_eq(out,"77a1618c6f9605799ff20951f43679f598311544e3d4576cf2d7b6f013bca848",32)){fputs("KDFa 256-bit vector mismatch: ",stderr);dump_hex(out,32);return 3;}
     if(!orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),384,long_out,sizeof(long_out))) return 4;
     /* KDFa binds the requested output bit length into every HMAC block. */
+    fputs("KDFa 384 actual: ",stderr);dump_hex(long_out,48);
     if(!hex_eq(long_out,"01a00752311e38ce6c1a0a51201b3908398b71967aa5f56ab5cfabb66714beb83b750ebbc518c3a0051720ed1378449b",48)){fputs("KDFa 384-bit vector mismatch: ",stderr);dump_hex(long_out,48);return 5;}
     if(orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),257,out,sizeof(out))) return 6;
     if(orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),256,out,31)) return 7;
