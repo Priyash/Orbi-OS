@@ -2,7 +2,7 @@
  * Guarded AArch64 EL1 stage-1 translation activation.
  *
  * AAPCS64 arguments:
- *   x0 TTBR0_EL1 physical root table (4KB aligned, below 48-bit PA limit)
+ *   x0 TTBR0_EL1 physical root table (4KB aligned, below the configured IPS limit)
  *   x1 MAIR_EL1 value
  *   x2 TCR_EL1 value
  *   x3 SCTLR_EL1 bits to set
