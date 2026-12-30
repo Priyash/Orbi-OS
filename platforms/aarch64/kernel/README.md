@@ -1,0 +1,24 @@
+# Orbi AArch64 kernel bootstrap foundation
+
+This directory contains a freestanding AArch64 ELF artifact and host-tested boot contracts. It is not yet a bootable OS: an AArch64 UEFI application, firmware-to-kernel transfer, page-table activation, GICv3, timer, PSCI and QEMU boot proof remain outstanding.
+
+## Build and test
+
+- \`make clean all\` cross-compiles the kernel using Clang/LLD.
+- \`make host-test\` runs adversarial handoff, FDT and UEFI memory-map tests.
+
+## Handoff ABI v1
+
+Entry contract: x0 points to the 80-byte \`ORBIAR64\` handoff, x1 is its exact length, and SP is 16-byte aligned within the supplied stack range. The record contains the AArch64 machine ID, kernel range and entry, stack range, and an optional DTB range. All ranges must fit below the current 48-bit physical address ceiling and must not overlap.
+
+## FDT and memory-map validation
+
+The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for the kernel, stack and optional DTB. These are host-tested validation components, not yet consumed by an AArch64 UEFI loader.
+
+## Exception vectors
+
+The kernel now links a 2 KiB-aligned EL1 vector table with sixteen 128-byte slots. Entry installs VBAR_EL1 after validating the handoff. All synchronous, IRQ, FIQ and SError slots currently route to a fail-stop handler that records ESR_EL1, ELR_EL1, FAR_EL1 and SPSR_EL1 before waiting. This is diagnostic containment only; it does not provide interrupt dispatch, context switching or recovery. The loader must guarantee entry at EL1 with a valid stack before this code is used.
+
+## Remaining boot work
+
+Do not treat the artifact as bootable on QEMU or physical hardware. Remaining work includes the AArch64 UEFI loader, ELF PT_LOAD allocation and transfer, GetMemoryMap/ExitBootServices retry, MMU/page-table setup, GICv3, generic timer and PSCI integration, followed by QEMU \`virt\` boot and negative-path proof.

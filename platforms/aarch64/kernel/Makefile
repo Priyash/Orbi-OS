@@ -1,0 +1,31 @@
+CLANG ?= clang
+LLD ?= ld.lld
+HOST_CC ?= clang
+OUT := build
+.PHONY: all host-test clean
+all: $(OUT)/orbi-kernel-aarch64.elf
+$(OUT):
+	mkdir -p $(OUT)
+$(OUT)/entry.o: src/entry.S | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/exception_vectors.o: src/exception_vectors.S | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/exceptions.o: src/exceptions.c src/exceptions.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/boot_handoff.o: src/boot_handoff.c src/boot_handoff.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/dtb.o: src/dtb.c src/dtb.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/memory_map.o: src/memory_map.c src/memory_map.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o linker.ld
+	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o
+host-test: | $(OUT)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
+	$(OUT)/test-boot-handoff
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/dtb.c tests/test_dtb.c -o $(OUT)/test-dtb
+	$(OUT)/test-dtb
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c tests/test_memory_map.c -o $(OUT)/test-memory-map
+	$(OUT)/test-memory-map
+clean:
+	rm -rf $(OUT)

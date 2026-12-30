@@ -41,7 +41,6 @@ on:
       - 'schemas/**'
       - 'docs/**'
       - 'infra/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -88,16 +87,53 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-uefi
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev qemu-system-x86 ovmf
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
+      - name: Build and test AArch64 kernel bootstrap foundation
+        working-directory: platforms/aarch64/kernel
+        run: |
+          make clean all
+          make host-test
+          python3 tests/test_exception_vectors.py build/orbi-kernel-aarch64.elf
       - name: Build and validate freestanding x86_64 kernel artifact
         working-directory: platforms/x86_64/kernel
         run: |
           make clean all
+          make host-test
           python3 tests/test_kernel_elf.py build/orbi-kernel.elf
+          python3 -m unittest discover -s tests -p 'test_kernel_image_format.py' -v
+      - name: Build and test UEFI image validator
+        working-directory: platforms/x86_64/uefi
+        run: |
+          make host-test
+          make all
+          python3 -m unittest discover -s tests -p 'test_uefi_handoff_source.py' -v
+          python3 -m unittest discover -s tests -p 'test_tpm2_boot_integration.py' -v
+      - name: Run QEMU/OVMF native kernel boot test
+        working-directory: platforms/x86_64/uefi
+        env:
+          ORBI_SERIAL_LOG: ${{ runner.temp }}/orbi-uefi-serial.log
+        run: |
+          make qemu-test
+          python3 tests/test_uefi_image.py -v
+      - name: Upload QEMU boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbi-5.1-qemu-boot-evidence
+          path: |
+            ${{ runner.temp }}/orbi-uefi-serial.log
+            platforms/x86_64/kernel/build/orbi-kernel.elf
+            platforms/x86_64/uefi/build/BOOTX64-DEV.EFI
+            platforms/x86_64/uefi/build/orbi-uefi-x86_64.img
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate Intent Horizon source and manifests
         working-directory: apps/intent-horizon
         run: |

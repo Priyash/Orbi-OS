@@ -71,20 +71,36 @@ and each operation is re-authorized locally or by the Trust Authority.
 
 ## Supported architecture strategy
 
-Initial portable CPU targets: x86_64, AArch64 and RISC-V 64-bit. The first
-reference image target is x86_64 UEFI Linux, followed by an AArch64 SBC/edge
-node; RISC-V remains experimental. This is a roadmap target, not a claim that
-every target has a working image today.
+**AArch64 is the primary product hardware architecture.** x86_64 remains a
+maintained secondary architecture and the current UEFI/QEMU kernel bring-up
+reference. RISC-V 64-bit remains experimental. This is an architecture
+direction, not a claim that the AArch64 native kernel or complete driver stack
+is already bootable.
 
-- Linux/AOSP is the practical first deployment substrate for broad drivers,
-  application compatibility and hardware enablement.
-- seL4 remains a high-assurance research/isolated-domain target. It is not the
-  first general-purpose consumer hardware route.
+The AArch64 bring-up sequence is:
+- QEMU `virt` as the deterministic CI and early kernel platform, with UEFI
+  firmware, ACPI/Device Tree discovery, GICv3, architectural timer and PSCI.
+- Raspberry Pi 5B as an early physical BSP candidate for serial, storage,
+  USB, networking, display and input experiments. It is not yet the final
+  production reference board and must pass boot-chain, firmware, driver and
+  recovery qualification.
+- A later production reference device must provide a documented boot chain,
+  maintainable firmware, hardware-backed key storage/rollback, usable
+  interrupt and IOMMU/DMA isolation, and an upstreamable driver path. ARM64
+  phones/tablets are candidates only when bootloader unlock and vendor driver
+  access are viable.
+
+- Linux/AOSP may be used as an initial hardware-enablement and compatibility
+  substrate, but it is not the Orbi kernel ABI and must not become a hidden
+  dependency of the native system.
+- seL4 remains a high-assurance research/isolated-domain target and a useful
+  AArch64 reference for capability and fault-containment experiments; it is
+  not the first general-purpose consumer hardware route.
 - WebAssembly/WASI-style components are candidates for portable untrusted
-  skills and user-space services where device access is brokered.
-- C/C++ remains appropriate for vendor drivers, firmware interfaces and
-  accelerator libraries behind narrow audited FFI boundaries.
-- Rust is the default for new trusted Orbi services and policy.
+  apps and services whose device access is brokered.
+- C/C++ is appropriate for vendor drivers, firmware interfaces and accelerator
+  libraries behind narrow audited FFI boundaries.
+- Rust is the default for new trusted Orbi services, driver services and policy.
 
 ## Node roles
 
@@ -134,8 +150,8 @@ verification must use `orbi-keystore`/Trust Authority, not a manifest boolean.
 
 ## Initial device families to evaluate
 
-1. x86_64 UEFI desktops/laptops/workstations/mini PCs (first Full-node reference).
-2. AArch64 SBCs, home hubs and edge computers with documented boot and upstream drivers.
+1. AArch64 SBCs, home hubs and edge computers with documented boot and upstream drivers (primary platform bring-up).
+2. x86_64 UEFI desktops/laptops/workstations/mini PCs (maintained secondary reference).
 3. AOSP-capable ARM64 phones/tablets (one surface among many).
 4. ARM64 TVs and set-top boxes, subject to bootloader and vendor restrictions.
 5. Smart-home controllers, selected appliances and routers through Node Runtime

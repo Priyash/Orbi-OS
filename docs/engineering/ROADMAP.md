@@ -2,6 +2,8 @@
 
 The programme is ordered by dependency and assurance, not by a conventional app feature checklist.
 
+**Architecture direction:** AArch64 is the primary product hardware target; x86_64 remains a maintained secondary target and the current UEFI/QEMU reference; RISC-V is experimental. See `docs/engineering/ARCHITECTURE_DECISION_ARM64.md` and `docs/engineering/HARDWARE_PORTABILITY_STRATEGY.md`.
+
 ## Milestone 0 — Product and architecture constitution
 
 - [x] Define intent-native product objects and product laws.
@@ -92,17 +94,50 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 
 ## Milestone 5.1 — Native UEFI kernel loader and first kernel entry
 
-- [ ] Define a versioned x86_64 kernel image/linker ABI, entry register/stack contract and explicit relocation policy.
-- [ ] Build a separate freestanding kernel artifact with deterministic layout and bounded size.
-- [ ] Implement bounded UEFI file loading for the kernel and signed manifest.
-- [ ] Integrate production signature verification, trusted key resolution and persistent anti-rollback; test verifiers remain test-only.
-- [ ] Load the authenticated image into EFI LoaderCode/LoaderData pages and validate all ranges.
-- [ ] Integrate final memory-map capture and bounded `ExitBootServices` retry into the real UEFI entry path.
-- [ ] Add a kernel entry stub that validates the handoff before dereferencing firmware pointers and emits a native serial marker.
-- [ ] Require QEMU/OVMF to observe both firmware and native-kernel markers; retain serial logs and artifact hashes.
-- [ ] Prove invalid signature, digest, rollback, malformed image and memory exhaustion paths never reach kernel entry.
+- [x] Define a versioned x86_64 static ELF64 image/linker ABI, entry register/stack contract and explicit no-relocation policy.
+- [x] Build a separate freestanding kernel artifact with deterministic layout and bounded size.
+- [x] Implement bounded UEFI file loading for the development kernel image.
+- [x] Define and test the fixed 168-byte kernel-manifest v1 parser and 110-byte canonical signature-message serializer; include the parser in EFI images.
+- [x] Wire manifest loading, parser, SHA-256 digest and ELF-entry correspondence checks into the development UEFI path; reject corrupted digests before kernel segment allocation.
+- [x] Link the pinned no_std Ed25519 verifier into UEFI; verify the development manifest signature before segment allocation.
+- [x] Integrate production key resolution and revoked-key lookup through a Secure Boot authenticated UEFI variable; Secure Boot hardware qualification and keyset provisioning tooling remain open.
+- [x] Integrate production Ed25519 manifest verification using the resolved keyset.
+- [ ] Integrate persistent TPM-backed anti-rollback and complete production cryptographic review.
+- [x] Load development PT_LOAD segments into EFI LoaderCode pages, allocate the kernel stack in LoaderData, and validate all ranges.
+- [x] Integrate final memory-map capture and bounded `ExitBootServices` retry into the active UEFI entry path.
+- [x] Add a kernel entry stub that validates handoff ABI v2, the actual memory-map descriptor array and stack ownership before emitting a native serial marker.
+- [x] Require QEMU/OVMF to observe both UEFI-loader and native-kernel markers; retain serial logs and boot artifacts.
+- [x] Add adversarial host tests for malformed ELF, memory-map metadata, descriptor ordering, physical-range overflow and stack/entry provenance.
+- [x] Prove corrupted manifest digest and corrupted Ed25519 signature never reach native kernel entry in QEMU/OVMF development boots.
+- [ ] Prove production unknown/bad-key, revoked-key and rollback paths never reach kernel entry on Secure Boot + TPM test firmware.
+- [ ] Complete reproducible production signing/provenance and physical x86_64 UEFI qualification.
 
-See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`. This is a QEMU boot-path milestone, not physical-hardware qualification or production release.
+**Development boot path and trust-store host policy verified:** [CI run #345](https://github.com/Priyash/Orbi-OS/actions/runs/52592298945). The development image is signed with a fixed public test-vector key and the loader verifies it. Production source now requires the firmware-authenticated `OrbiTrustKeys` variable, but the Secure Boot variable path has not been positively qualified on hardware. TPM-backed anti-rollback remains an explicit P0 gate.
+
+See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`.
+
+## Milestone 5.2 — TPM2 protected authorization and provisioning security
+
+- [x] Document the password-session confidentiality limitation and explicitly retain the production boot gate.
+- [x] Specify TPM2 HMAC/policy session requirements, nonce/KDFa/cpHash/HMAC verification, key zeroization and downgrade rejection.
+- [x] Implement standalone TPM2 HMAC-SHA256 and KDFa primitives with known-answer and multi-block host tests (not yet integrated into TPM commands).\n- [ ] Implement the reviewed StartAuthSession/HMAC protected NV command path and remove plaintext NV authorization from broadly readable EFI variables.
+- [ ] Deliver device-bound provisioning and rotation tooling.
+- [ ] Add deterministic TPM command transcript vectors, swtpm integration and physical TPM qualification.
+
+See `docs/engineering/MILESTONE_5.2_TPM_PROTECTED_AUTH.md`. This milestone is not complete; only the security design and gate are delivered.
+
+## Milestone 5.3 — AArch64 kernel bootstrap foundation
+
+- [x] Add a separate freestanding AArch64 ELF build target and linker layout.
+- [x] Define an 80-byte versioned AArch64 handoff ABI with kernel, stack and optional DTB ranges.
+- [x] Add a minimal AArch64 entry stub and host-tested range/overlap validation.\n- [x] Add bounded FDT v17 header, block-range, alignment and reservation-map validation.
+- [x] Validate the bounded FDT structure token stream, balanced nodes, property payload bounds and string-table references.
+- [x] Validate UEFI memory-map descriptor bounds, overlap, physical overflow and LoaderCode/LoaderData ownership for kernel, stack and optional DTB.
+- [ ] Implement AArch64 UEFI loader and firmware handoff.
+- [ ] Add memory-map ownership, page-table activation, exception vectors, GICv3, timer and PSCI.
+- [ ] Prove AArch64 QEMU `virt` boot and negative handoff rejection before claiming native boot.
+
+See `platforms/aarch64/kernel/README.md`. FDT and UEFI memory-map validation are host-tested components only; they are not yet consumed by an AArch64 UEFI loader. This remains a compile/ABI foundation, not a bootable AArch64 OS.
 
 ## Milestone 6 — Compatibility and ecosystem
 
@@ -311,7 +346,7 @@ See `docs/MILESTONE_4.5.md` and `docs/VALIDATION_REPORT_4.5.md`. The host refere
 - [ ] Add production QUIC transport, key rotation, network change handling, congestion control and reconnect/resume.
 - [ ] Demonstrate encrypted Space checkpoint migration and execution continuation across x86_64 Full Node and AArch64 Edge Node hardware.
 
-**Release boundary:** Milestones 4.8 and 4.9 deliver buildable UEFI bootstrap media and tested host/native service contracts. They do not yet constitute a complete bootable general-purpose OS. The image currently enters a UEFI application and reports that kernel handoff is pending; no scheduler, compositor, kernel, VFS or physical device drivers are included yet.
+**Release boundary:** Milestones 4.8 and 4.9 deliver buildable UEFI bootstrap media and tested host/native service contracts. They do not yet constitute a complete bootable general-purpose OS. The x86_64 milestone 5.1 development path now enters a native kernel under QEMU/OVMF. The full OS remains incomplete: scheduler, production page-table/interrupt activation, compositor, VFS, native service daemons and physical device drivers are still pending.
 
 
 ## Platform capability salvage and OS completeness
@@ -325,7 +360,8 @@ See `docs/PLATFORM_CAPABILITY_SALVAGE.md` for the adoption portfolio drawn from 
 - [x] Add domain-separated signed-kernel manifest, digest, signature-verifier and two-phase anti-rollback contracts.
 - [x] Add native x86_64 handoff ABI, loader-owned memory classification, fixed-capacity physical allocator and bounded four-level W^X page-table builder.
 - [x] Add GDT/TSS and IDT descriptor contracts, CPU-feature gate and ordered kernel bring-up state machine including firmware ExitBootServices completion.
-- [ ] Implement the actual UEFI signed kernel loader, load GDT/IDT and CR3, configure APIC/PIC/timer hardware, install exception stubs and start the scheduler.
+- [x] Implement the x86_64 UEFI signed-kernel loader and first native kernel entry (delivered in milestone 5.1; production trust remains gated).
+- [ ] Load GDT/IDT and CR3, configure APIC/PIC/timer hardware, install exception stubs and start the scheduler.
 - [ ] Boot the kernel under QEMU/OVMF and validate on physical reference hardware.
 
 This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.md`.
@@ -343,3 +379,56 @@ This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.
 - [x] Exercise native memory-map validation and stale-key `ExitBootServices` retry through a host-compiled C harness.
 - [x] Boot the image under QEMU/OVMF and observe the firmware-entry marker in CI.
 - [ ] Integrate signed kernel loading, call `ExitBootServices` with a final validated handoff, and boot a real kernel on physical hardware.
+
+
+## Milestone 5.2 — AArch64 primary platform and kernel port
+
+- [ ] Establish architecture-neutral kernel interfaces for boot handoff, physical memory, virtual memory, interrupts, timers, SMP, atomics, context switching and cache maintenance.
+- [ ] Add an AArch64 UEFI/ACPI + Device Tree boot path with a versioned AArch64 handoff ABI; keep x86_64 as a maintained secondary target.
+- [ ] Implement EL2/EL1 entry policy, exception vectors, MMU/page tables, W^X mappings, stack guards, PSCI CPU bring-up, GICv3 interrupt routing and the architectural timer.
+- [ ] Add QEMU `virt` CI for boot, exception, timer, SMP and memory-map tests; capture serial evidence and negative boot cases.
+- [ ] Bring up the Raspberry Pi 5B candidate through a documented BSP and recovery path; do not claim Tier 1 support until firmware, storage, USB, network and display/input tests pass.
+- [ ] Define the production ARM64 reference-board acceptance criteria: UEFI or documented secure boot chain, TPM2/TEE-backed keys, rollback storage, IOMMU/DMA isolation, recoverable firmware and upstreamable drivers.
+- [ ] Add cross-architecture ABI, manifest and release tests proving architecture mismatch is rejected.
+
+## Milestone 5.3 — Kernel runtime, isolation and system-service foundation
+
+- [ ] Complete physical/virtual memory management, page-table activation, guarded kernel/user stacks, interrupt/exception dispatch and per-CPU state.
+- [ ] Implement preemptive scheduler, thread/process lifecycle, address spaces, context switching, timers, SMP synchronization and crash containment.
+- [ ] Implement capability-based IPC, shared-memory mapping, notification/wait primitives, service supervisor, restart policy and bounded resource accounting.
+- [ ] Implement VFS, block-device abstraction, filesystem mount policy, storage encryption/key integration, crash consistency and recovery.
+- [ ] Implement network stack/service interfaces, time/clock service, logging/diagnostics, power/thermal policy and update/recovery service.
+- [ ] Bind native services to Trust Authority authorization, revocation, audit and signed package admission; no service receives ambient device authority.
+
+## Milestone 5.4 — Driver framework and hardware fabric
+
+- [ ] Define stable driver-service ABI, device identity, bus enumeration, resource assignment, interrupt routing, DMA/IOMMU mapping, power states and hot-plug lifecycle.
+- [ ] Implement isolated user-space driver hosting by default, signed driver admission, capability-scoped register/IRQ/DMA access, watchdogs, reset and recovery.
+- [ ] Add BSP adapters for ACPI, Device Tree, PCIe, USB, I2C, SPI, GPIO, UART, SD/eMMC, NVMe, DMA and IOMMU.
+- [ ] Bring up reference drivers for serial/console, storage, USB host, Ethernet/Wi-Fi, Bluetooth, display/GPU, audio, keyboard, pointer, touch, camera and platform sensors.
+- [ ] Add power, battery, thermal, fan, clock, suspend/resume and wake-source drivers with deterministic safe defaults.
+- [ ] Add TPM2/TEE/secure-element adapters and hardware-backed entropy providers; validate firmware measurements and device attestation.
+- [ ] Add driver fault injection for malformed descriptors, IRQ storms, DMA boundary violations, device removal, timeout, reset, firmware mismatch and resource exhaustion.
+
+## Milestone 5.5 — Graphics, input, audio and sensor platform
+
+- [ ] Implement display discovery, modesetting, framebuffer/GPU submission, memory budgeting, fence/synchronization and GPU reset recovery.
+- [ ] Implement a compositing/window server with isolated surfaces, damage tracking, frame pacing, scaling, color management, multi-display and animation scheduling.
+- [ ] Implement a consistent input pipeline for touch, multi-touch, stylus, keyboard, pointer, gamepad, switch devices, gestures and accessibility events.
+- [ ] Implement audio routing, mixer, device hot-plug, low-latency paths, capture/playback permissions and audio focus.
+- [ ] Implement sensor broker and typed APIs for accelerometer, gyroscope, magnetometer, proximity, ambient light, barometer, camera and orientation; enforce privacy grants and rate limits.
+- [ ] Add accessibility services: screen reader, captions, magnification, switch scanning, high contrast, reduced motion and input remapping.
+- [ ] Validate frame pacing, touch latency, audio latency, sensor correctness, suspend/resume, thermal throttling and power consumption on physical ARM64 hardware.
+
+## Milestone 5.6 — Application framework, SDK and product surfaces
+
+- [ ] Define stable app ABI, lifecycle, event loop, UI toolkit, layout, text/input, animation, rendering and accessibility contracts.
+- [ ] Implement app sandboxing, per-app identity, capability-based permissions, storage namespaces, network policy, resource quotas and revocation.
+- [ ] Implement signed package format, repository metadata, install/update/uninstall, dependency resolution, rollback and recovery.
+- [ ] Build developer SDK, API documentation, samples, emulator tooling, diagnostics and compatibility test suite.
+- [ ] Deliver adaptive phone, tablet, desktop, TV and appliance shells over the same app/service APIs; support headless/voice surfaces without assuming a display.
+- [ ] Add app lifecycle, graphics, input, audio, sensor, permission, update and crash-recovery end-to-end tests.
+
+## Cross-milestone hardware and production acceptance
+
+A subsystem is not complete because its interface or host mock exists. Each driver/service milestone must include implementation, ownership and threat model, negative/fault-injection tests, CI coverage, QEMU or simulator evidence, and physical-board qualification where hardware behavior matters. Unsupported boards and unavailable vendor drivers must be reported as unsupported rather than silently emulated or marked complete.

@@ -1,7 +1,7 @@
 CLANG ?= clang
 LLD ?= ld.lld
 OUT := build
-.PHONY: all clean
+.PHONY: all clean host-test
 all: $(OUT)/orbi-kernel.elf
 
 $(OUT):
@@ -10,8 +10,15 @@ $(OUT):
 $(OUT)/entry.o: src/entry.S | $(OUT)
 	$(CLANG) --target=x86_64-unknown-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -mno-red-zone -Wall -Wextra -Werror -c $< -o $@
 
-$(OUT)/orbi-kernel.elf: $(OUT)/entry.o linker.ld
-	$(LLD) -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o
+$(OUT)/boot_handoff.o: src/boot_handoff.c | $(OUT)
+	$(CLANG) --target=x86_64-unknown-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -mno-red-zone -Wall -Wextra -Werror -c $< -o $@
+
+$(OUT)/orbi-kernel.elf: $(OUT)/entry.o $(OUT)/boot_handoff.o linker.ld
+	$(LLD) -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/boot_handoff.o
+
+host-test: | $(OUT)
+	$(CLANG) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
+	$(OUT)/test-boot-handoff
 
 clean:
 	rm -rf $(OUT)
