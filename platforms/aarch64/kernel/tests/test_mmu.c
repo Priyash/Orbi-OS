@@ -27,6 +27,7 @@ int main(void) {
                ((1ULL << 0) | (1ULL << 2) | (1ULL << 3) |
                 (1ULL << 4) | (1ULL << 12) | (1ULL << 19)));
         assert((config.sctlr_el1_set_mask & ((1ULL << 24) | (1ULL << 25))) == 0);
+        assert(config.sctlr_el1_clear_mask == ((1ULL << 24) | (1ULL << 25)));
         assert(!orbi_aarch64_mmu_get_register_config(NULL));
     }
     uint64_t physical = 0, descriptor = 0;
