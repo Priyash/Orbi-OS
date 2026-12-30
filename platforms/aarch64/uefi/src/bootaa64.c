@@ -419,6 +419,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
             descriptor_bytes > 256 || map_bytes == 0 || map_bytes > map_capacity ||
             map_bytes % descriptor_bytes != 0)
             return EFI_SECURITY_VIOLATION;
+        if (!validate_allocated_segments(kernel, kernel_bytes, &elf, memory_map,
+                                         map_bytes, descriptor_bytes, descriptor_version,
+                                         stack_base, handoff->stack_size))
+            return EFI_SECURITY_VIOLATION;
     }
     if (!exited) return EFI_INVALID_PARAMETER;
 
