@@ -45,6 +45,17 @@ int main(void) {
             assert(orbi_aarch64_mmu_physical_address_limit(7) == 0);
         }
     }
+    {
+        orbi_aarch64_mmu_context limited;
+        uint64_t limited_storage[4U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+            __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+        assert(orbi_aarch64_mmu_init_for_parange(&limited, limited_storage,
+                                                 0x100000, 4, 0));
+        assert(!orbi_aarch64_mmu_init_for_parange(&limited, limited_storage,
+                                                  0x100000000ULL, 4, 0));
+        assert(!orbi_aarch64_mmu_init_for_parange(&limited, limited_storage,
+                                                  0x100000, 4, 7));
+    }
     uint64_t physical = 0, descriptor = 0;
     assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
     assert(orbi_aarch64_mmu_root_physical(&context) == 0x100000);
