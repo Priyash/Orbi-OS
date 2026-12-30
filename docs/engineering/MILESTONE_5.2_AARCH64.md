@@ -23,6 +23,7 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack, revalidates ownership after stale-key retries, and avoids intervening allocation on the fast path.
 - [x] CI confirmation for handoff ABI v2, bounded map sizing and MMU permission hardening (CI #513 passed).
 - [x] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem (CI #513 passed).
+- [x] First-fit conventional-memory physical page allocator with outward-rounded reservations, alignment constraints, bounded extents, exact allocation tracking and merge-safe free path (CI pending).
 - [x] QEMU `virt` AArch64 UEFI Secure Boot smoke test: test-signed EFI app discovers the FAT boot volume, reads the kernel ELF and validates it; kernel transfer remains disabled (CI #513 passed). The test uses the package's snakeoil key only in the ephemeral CI runner, never as a production trust anchor.
 
 ## Remaining implementation
@@ -52,7 +53,9 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [ ] Establish EL1/EL2 entry policy and exception-level validation.
 - [x] Implement the host-tested translation-table construction primitive with W^X mappings, user non-global mappings, device execute denial and allocation rollback.
 - [x] Define and host-test EL1 MAIR/TCR/SCTLR policy for 4KB granules, lower 48-bit VA and 48-bit PA.
-- [ ] Integrate physical page allocation and live table mappings; program MAIR_EL1/TCR_EL1/TTBR0_EL1/SCTLR_EL1, enable MMU, add guard pages, TLB maintenance and per-CPU stacks.
+- [x] Add guarded EL1 MMU activation assembly: EL1-only, aligned 48-bit root validation, disjoint SCTLR set/clear masks, barrier/TLBI ordering; linked but not called (CI pending).
+- [ ] Integrate the conventional-memory allocator with translation-table page allocation and reserve the kernel, stack, handoff, DTB and memory-map buffer.
+- [ ] Prove that the new tables map the executing kernel, active stack, return path and all live handoff data at unchanged virtual addresses; only then call the guarded activation routine, enable MMU and add guard pages/per-CPU stacks.
 - [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
   timer initialization.
 - [ ] Add SMP, interrupt dispatch, timer tick and exception negative-path tests.
