@@ -10,7 +10,7 @@ static int valid_range(uint64_t base, uint64_t size, uint64_t *end) {
 int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v1 *h,
                                   size_t bytes, uint64_t current_sp) {
     static const uint8_t magic[8] = {'O','R','B','I','A','R','6','4'};
-    uint64_t kernel_end, stack_end, dtb_end;
+    uint64_t kernel_end, stack_end, dtb_end, map_end;
     if (!h || bytes != ORBI_AARCH64_HANDOFF_BYTES ||
         ((uintptr_t)h & 7U) != 0 ||
         h->version != ORBI_AARCH64_HANDOFF_VERSION ||
@@ -30,6 +30,13 @@ int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v1 *h,
         (current_sp & 15U) != 0)
         return 0;
     if ((h->dtb_address == 0) != (h->dtb_size == 0)) return 0;
+    if (h->memory_descriptor_size < 40U || h->memory_descriptor_size > 256U ||
+        h->memory_descriptor_version != 1U ||
+        h->memory_map_address == 0 || (h->memory_map_address & 7U) != 0 ||
+        !valid_range(h->memory_map_address, h->memory_map_size, &map_end) ||
+        h->memory_map_size % h->memory_descriptor_size != 0 ||
+        h->memory_map_size / h->memory_descriptor_size > 4096U)
+        return 0;
     if (h->dtb_size != 0 &&
         ((h->dtb_address & 7U) != 0 || h->dtb_size < 40U ||
          !valid_range(h->dtb_address, h->dtb_size, &dtb_end))) return 0;
