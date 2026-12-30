@@ -30,6 +30,7 @@ int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *confi
 int orbi_aarch64_mmu_get_register_config_for_parange(
     uint8_t parange_encoding, orbi_aarch64_mmu_register_config *config);
 uint64_t orbi_aarch64_mmu_get_hardware_parange(void);
+uint64_t orbi_aarch64_mmu_physical_address_limit(uint8_t parange_encoding);
 
 /* Architecture-only activation primitive. Caller must prove that the new
  * tables map this routine, the active stack, return address and live data at
