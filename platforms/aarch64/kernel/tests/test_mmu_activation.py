@@ -7,7 +7,16 @@ text = source.read_text(encoding="utf-8")
 required = [
     "mrs     x5, CurrentEL",
     "cmp     x5, #4",
+    "cbz     x0, .Lmmu_fail",
     "tst     x0, #0xfff",
+    "and     x5, x2, #0x3f",
+    "cmp     x5, #16",
+    "ubfx    x5, x2, #14, #2",
+    "tbz     x2, #23, .Lmmu_fail",
+    "cmp     x6, #5",
+    "cmp     x7, #6",
+    "adr     x5, .Lpa_bits",
+    ".byte   32, 36, 40, 42, 44, 48",
     "lsr     x5, x0, #48",
     "and     x5, x3, x4",
     "mrs     x5, id_aa64mmfr0_el1",
@@ -30,6 +39,7 @@ for item in required:
     assert item in text, f"missing EL1 MMU guard/operation: {item}"
 
 assert text.index("tlbi    vmalle1is") < text.index("msr     sctlr_el1, x5")
+assert text.index(".size orbi_aarch64_mmu_activate_el1") < text.index(".Lpa_bits:")
 assert text.index("dsb     ishst") < text.index("msr     mair_el1, x1")
 assert text.index("msr     ttbr0_el1, x0") < text.index("tlbi    vmalle1is")
 assert "orbi_aarch64_mmu_activate_el1" in text
