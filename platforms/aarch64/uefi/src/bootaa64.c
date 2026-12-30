@@ -279,7 +279,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     EFI_MEMORY_DESCRIPTOR *memory_map = 0;
     EFI_UINTN map_bytes = 0, map_capacity = 0, map_key = 0, descriptor_bytes = 0;
     uint32_t descriptor_version = 0;
-    orbi_aarch64_handoff_v1 *handoff;
+    orbi_aarch64_handoff_v2 *handoff;
     uint64_t stack_top;
     EFI_STATUS status;
     int exited = 0;
@@ -333,7 +333,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
 
     status = g_bs->AllocatePages(EFI_ALLOCATE_ANY_PAGES, EFI_LOADER_DATA, 16, &stack_base);
     if (EFI_ERROR(status)) return status;
-    handoff = (orbi_aarch64_handoff_v1 *)zero_alloc(sizeof(*handoff));
+    handoff = (orbi_aarch64_handoff_v2 *)zero_alloc(sizeof(*handoff));
     if (!handoff) return EFI_OUT_OF_RESOURCES;
     handoff->magic[0]='O'; handoff->magic[1]='R'; handoff->magic[2]='B'; handoff->magic[3]='I';
     handoff->magic[4]='A'; handoff->magic[5]='R'; handoff->magic[6]='6'; handoff->magic[7]='4';
