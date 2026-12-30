@@ -1,4 +1,5 @@
 #include "dtb.h"
+#include <string.h>
 #define FDT_MAGIC 0xd00dfeedU
 #define FDT_HEADER_BYTES 40U
 static uint32_t be32(const uint8_t *p) {
