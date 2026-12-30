@@ -23,7 +23,7 @@ typedef struct {
                              const void *source, uint64_t bytes);
     void (*zero_physical)(void *context, uint64_t physical_destination,
                           uint64_t bytes);
-};
+} orbi_aarch64_elf64_load_ops;
 
 /* Validate a static little-endian AArch64 ELF64 executable before loading.
  * This validates structure and W^X layout; it does not authenticate the image.
