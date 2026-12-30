@@ -34,7 +34,11 @@ session or policy session. The implementation must:
    counter increments. A lost response must be resolved by reading the
    persistent counter, not blindly incrementing again.
 
-## Implemented cryptographic foundation\n\n`platforms/x86_64/uefi/src/tpm2_crypto.c` now provides HMAC-SHA256, TPM2 KDFa with the `ATH` label, bounded context serialization, output-bit masking and explicit temporary-buffer zeroization. Host tests include an RFC 4231 HMAC vector, a deterministic KDFa vector, multi-block derivation, capacity rejection and zeroization checks. These are primitives only: the existing NV counter still uses a password session and does not call them.\n\n## Provisioning and test requirements
+## Implemented cryptographic foundation
+
+`platforms/x86_64/uefi/src/tpm2_crypto.c` now provides HMAC-SHA256, TPM2 KDFa with the `ATH` label, bounded context serialization, output-bit masking and explicit temporary-buffer zeroization. Host tests include an RFC 4231 HMAC vector, a deterministic KDFa vector, multi-block derivation, capacity rejection and zeroization checks. These are primitives only: the existing NV counter still uses a password session and does not call them.
+
+## Provisioning and test requirements
 
 - Provisioning must verify TPM manufacturer, firmware identity, NV public area,
   Name, attributes, index and initial counter value before writing config.
