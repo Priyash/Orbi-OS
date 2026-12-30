@@ -60,7 +60,17 @@ The register-policy helper now produces and host-tests MAIR_EL1, TCR_EL1 and
 SCTLR_EL1 masks for 4KB granules, a lower 48-bit VA space and 48-bit physical
 addresses and explicit little-endian EL0/EL1 state. This is a policy description only: it does not write MAIR_EL1,
 TCR_EL1, TTBR0_EL1 or SCTLR_EL1, invalidate TLBs, or switch the live firmware
-address space. The builder is not yet used by the UEFI handoff path.
+address space. The builder is not yet used by the UEFI handoff path. A guarded EL1 activation routine is linked: it checks CurrentEL, root alignment and 48-bit range, rejects overlapping SCTLR masks, programs MAIR/TCR/TTBR0, performs the required barriers and TLBI, then updates SCTLR. It is deliberately not called until the new mappings are proven to cover the executing code, stack, return path and handoff data at unchanged virtual addresses.
+
+## Physical page allocator
+
+A bounded first-fit allocator now derives free extents only from UEFI
+EfiConventionalMemory descriptors. It rounds reserved ranges outward to page
+boundaries, rejects overlapping reservations, honors power-of-two page
+alignment and an exclusive physical ceiling, tracks exact outstanding
+allocations, rejects partial/double frees and coalesces adjacent freed extents.
+Loader, runtime, MMIO, unaccepted and unusable memory are never returned.
+Integration with the page-table builder and handoff reservations remains open.
 
 ## Exception vectors
 
