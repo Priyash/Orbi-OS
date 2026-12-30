@@ -7,6 +7,36 @@
 static uint64_t storage[64U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
     __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
 
+static uint8_t allocator_map[ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES];
+static orbi_aarch64_physical_allocator allocator_state;
+static uint64_t allocator_pool[8U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+    __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+
+typedef struct {
+    void *storage;
+    int fail;
+    int misalign;
+} mapping_fixture;
+
+static void put_map32(size_t offset, uint32_t value) {
+    for (size_t i = 0; i < 4; ++i) allocator_map[offset + i] = (uint8_t)(value >> (i * 8U));
+}
+static void put_map64(size_t offset, uint64_t value) {
+    for (size_t i = 0; i < 8; ++i) allocator_map[offset + i] = (uint8_t)(value >> (i * 8U));
+}
+static void setup_allocator_map(uint64_t base, uint64_t pages) {
+    memset(allocator_map, 0, sizeof(allocator_map));
+    put_map32(0, ORBI_AARCH64_EFI_CONVENTIONAL_MEMORY);
+    put_map64(8, base);
+    put_map64(24, pages);
+}
+static void *map_physical(void *opaque, uint64_t base, uint64_t bytes) {
+    mapping_fixture *fixture = (mapping_fixture *)opaque;
+    (void)base;
+    if (fixture->fail || bytes > sizeof(allocator_pool)) return 0;
+    return fixture->misalign ? (uint8_t *)fixture->storage + 1 : fixture->storage;
+}
+
 int main(void) {
     orbi_aarch64_mmu_context context;
     {
@@ -61,6 +91,66 @@ int main(void) {
     assert(orbi_aarch64_mmu_root_physical(&context) == 0x100000);
     assert(orbi_aarch64_mmu_mair_value() == 0xff);
     assert(context.page_used == 1);
+
+    {
+        mapping_fixture fixture = {allocator_pool, 0, 0};
+        uint64_t pool_base = 0;
+        setup_allocator_map(0x1000000, 128);
+        assert(orbi_aarch64_physical_allocator_init(
+            &allocator_state, allocator_map, sizeof(allocator_map),
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES,
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION, 0, 0));
+        assert(orbi_aarch64_mmu_init_from_allocator(
+            &context, &allocator_state, 4, 0, map_physical, &fixture, &pool_base));
+        assert(pool_base == 0x1000000);
+        assert(context.page_capacity == 4);
+        assert(orbi_aarch64_physical_available_pages(&allocator_state) == 124);
+        assert(orbi_aarch64_mmu_map_page(&context, 0x40080000, 0x40080000,
+                                         ORBI_MMU_READ | ORBI_MMU_EXECUTE));
+        assert(context.page_used == 4);
+    }
+    {
+        mapping_fixture fixture = {allocator_pool, 1, 0};
+        uint64_t pool_base = 0xdeadbeef;
+        setup_allocator_map(0x1000000, 128);
+        assert(orbi_aarch64_physical_allocator_init(
+            &allocator_state, allocator_map, sizeof(allocator_map),
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES,
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION, 0, 0));
+        assert(!orbi_aarch64_mmu_init_from_allocator(
+            &context, &allocator_state, 4, 0, map_physical, &fixture, &pool_base));
+        assert(pool_base == 0);
+        assert(orbi_aarch64_mmu_root_physical(&context) == 0);
+        assert(orbi_aarch64_physical_available_pages(&allocator_state) == 128);
+    }
+    {
+        mapping_fixture fixture = {allocator_pool, 0, 1};
+        uint64_t pool_base = 0;
+        setup_allocator_map(0x1000000, 128);
+        assert(orbi_aarch64_physical_allocator_init(
+            &allocator_state, allocator_map, sizeof(allocator_map),
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES,
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION, 0, 0));
+        assert(!orbi_aarch64_mmu_init_from_allocator(
+            &context, &allocator_state, 4, 0, map_physical, &fixture, &pool_base));
+        assert(orbi_aarch64_mmu_root_physical(&context) == 0);
+        assert(orbi_aarch64_physical_available_pages(&allocator_state) == 128);
+    }
+    {
+        mapping_fixture fixture = {allocator_pool, 0, 0};
+        uint64_t pool_base = 0;
+        setup_allocator_map(0x100000000ULL, 4);
+        assert(orbi_aarch64_physical_allocator_init(
+            &allocator_state, allocator_map, sizeof(allocator_map),
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES,
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION, 0, 0));
+        assert(!orbi_aarch64_mmu_init_from_allocator(
+            &context, &allocator_state, 4, 0, map_physical, &fixture, &pool_base));
+        assert(orbi_aarch64_physical_available_pages(&allocator_state) == 4);
+        assert(orbi_aarch64_mmu_init_from_allocator(
+            &context, &allocator_state, 4, 2, map_physical, &fixture, &pool_base));
+        assert(pool_base == 0x100000000ULL);
+    }
 
     assert(orbi_aarch64_mmu_map_page(&context, 0x40080000, 0x40080000,
                                      ORBI_MMU_READ | ORBI_MMU_EXECUTE));
