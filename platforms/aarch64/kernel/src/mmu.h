@@ -2,6 +2,7 @@
 #define ORBI_AARCH64_MMU_H
 #include <stddef.h>
 #include <stdint.h>
+#include "physical_allocator.h"
 
 #define ORBI_AARCH64_MMU_PAGE_BYTES 4096U
 #define ORBI_AARCH64_MMU_ENTRIES_PER_TABLE 512U
@@ -62,6 +63,21 @@ int orbi_aarch64_mmu_init_for_parange(orbi_aarch64_mmu_context *context,
                                       void *storage, uint64_t physical_base,
                                       uint32_t page_capacity,
                                       uint8_t parange_encoding);
+
+typedef void *(*orbi_aarch64_mmu_phys_to_virt_fn)(void *context,
+                                                  uint64_t physical_base,
+                                                  uint64_t bytes);
+/* Allocate a contiguous page-table pool from conventional memory, obtain a
+ * writable virtual mapping through phys_to_virt, then initialize the builder.
+ * The callback must not assume identity mapping unless the caller has proven
+ * it. On any failure the physical allocation is returned to the allocator.
+ */
+int orbi_aarch64_mmu_init_from_allocator(
+    orbi_aarch64_mmu_context *context,
+    orbi_aarch64_physical_allocator *allocator,
+    uint32_t page_capacity, uint8_t parange_encoding,
+    orbi_aarch64_mmu_phys_to_virt_fn phys_to_virt, void *mapping_context,
+    uint64_t *pool_physical_base);
 uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context);
 uint64_t orbi_aarch64_mmu_mair_value(void);
 
