@@ -91,7 +91,7 @@ jobs:
         with:
           targets: x86_64-unknown-uefi
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev qemu-system-x86 ovmf
+        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64 dosfstools mtools
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
@@ -102,6 +102,7 @@ jobs:
           make host-test
           python3 tests/test_exception_vectors.py build/orbi-kernel-aarch64.elf
           python3 ../uefi/tests/test_uefi_pe.py build/BOOTAA64-DEV.EFI
+          bash ../uefi/tests/qemu_uefi_smoke.sh
       - name: Build and validate freestanding x86_64 kernel artifact
         working-directory: platforms/x86_64/kernel
         run: |
