@@ -108,6 +108,7 @@ jobs:
           make host-test
           make all
           python3 -m unittest discover -s tests -p 'test_uefi_handoff_source.py' -v
+          python3 -m unittest discover -s tests -p 'test_tpm2_boot_integration.py' -v
       - name: Run QEMU/OVMF native kernel boot test
         working-directory: platforms/x86_64/uefi
         env:
