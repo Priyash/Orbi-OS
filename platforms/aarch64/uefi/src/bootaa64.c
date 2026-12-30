@@ -313,6 +313,40 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
     return EFI_BUFFER_TOO_SMALL;
 }
 
+
+static void release_loaded_segments(const uint8_t *kernel, EFI_UINTN kernel_bytes) {
+    uint64_t phoff;
+    uint16_t phnum;
+    if (!kernel || kernel_bytes < 64U) return;
+    phoff = read_le64(kernel + 32);
+    phnum = read_le16(kernel + 56);
+    if (phoff > kernel_bytes ||
+        (uint64_t)phnum > ((uint64_t)kernel_bytes - phoff) / 56U) return;
+    for (uint16_t i = 0; i < phnum; ++i) {
+        const uint8_t *ph = kernel + phoff + (uint64_t)i * 56U;
+        uint64_t base, memory_bytes, allocation_bytes;
+        if (read_le32(ph) != 1U) continue;
+        base = read_le64(ph + 24);
+        memory_bytes = read_le64(ph + 40);
+        if (memory_bytes == 0 || memory_bytes > UINT64_MAX - (EFI_PAGE_BYTES - 1U))
+            continue;
+        allocation_bytes = (memory_bytes + EFI_PAGE_BYTES - 1U) &
+                           ~(EFI_PAGE_BYTES - 1U);
+        release_at(0, base, allocation_bytes);
+    }
+}
+
+static void cleanup_pre_exit(uint8_t *kernel, EFI_UINTN kernel_bytes,
+                             int segments_loaded, EFI_PHYSICAL_ADDRESS stack_base,
+                             EFI_UINTN stack_pages, orbi_aarch64_handoff_v2 *handoff,
+                             EFI_MEMORY_DESCRIPTOR *memory_map) {
+    if (memory_map) (void)g_bs->FreePool(memory_map);
+    if (handoff) (void)g_bs->FreePool(handoff);
+    if (stack_base) (void)g_bs->FreePages(stack_base, stack_pages);
+    if (segments_loaded) release_loaded_segments(kernel, kernel_bytes);
+    if (kernel) (void)g_bs->FreePool(kernel);
+}
+
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
 #if !ORBI_AARCH64_DEV_UNSIGNED_BOOT
     (void)image; (void)system;
@@ -330,6 +364,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     uint64_t stack_top;
     EFI_STATUS status;
     int exited = 0;
+    int segments_loaded = 0;
 
     if (!system || !system->BootServices) return EFI_INVALID_PARAMETER;
     g_bs = system->BootServices;
@@ -354,6 +389,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     if (!orbi_aarch64_elf64_load(kernel, kernel_bytes, &elf, &load_ops)) {
         g_bs->FreePool(kernel); return EFI_OUT_OF_RESOURCES;
     }
+    segments_loaded = 1;
     /* The validator rejects dynamic/interpreter images. Synchronize executable
        PT_LOAD ranges after copying before any instruction fetch from them. */
     {
@@ -378,9 +414,15 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     /* Keep the validated ELF buffer alive through the final memory-map
        capture. Freeing it here would change the map and invalidate its key. */
     status = g_bs->AllocatePages(EFI_ALLOCATE_ANY_PAGES, EFI_LOADER_DATA, 16, &stack_base);
-    if (EFI_ERROR(status)) return status;
+    if (EFI_ERROR(status)) {
+        cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, 0, 16, 0, 0);
+        return status;
+    }
     handoff = (orbi_aarch64_handoff_v2 *)zero_alloc(sizeof(*handoff));
-    if (!handoff) return EFI_OUT_OF_RESOURCES;
+    if (!handoff) {
+        cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, 0, 0);
+        return EFI_OUT_OF_RESOURCES;
+    }
     handoff->magic[0]='O'; handoff->magic[1]='R'; handoff->magic[2]='B'; handoff->magic[3]='I';
     handoff->magic[4]='A'; handoff->magic[5]='R'; handoff->magic[6]='6'; handoff->magic[7]='4';
     handoff->version = ORBI_AARCH64_HANDOFF_VERSION;
@@ -390,7 +432,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     handoff->kernel_size = elf.maximum_address - elf.minimum_address;
     if (handoff->kernel_size > ORBI_AARCH64_MAX_KERNEL ||
         (stack_base < elf.maximum_address && elf.minimum_address < stack_base + 16U * EFI_PAGE_BYTES))
-        return EFI_SECURITY_VIOLATION;
+        { cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, 0); return EFI_SECURITY_VIOLATION; }
     handoff->kernel_entry = elf.entry;
     handoff->stack_base = stack_base;
     handoff->stack_size = 16U * EFI_PAGE_BYTES;
@@ -398,11 +440,14 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
 
     status = capture_memory_map(&memory_map, &map_bytes, &map_capacity, &map_key,
                                 &descriptor_bytes, &descriptor_version);
-    if (EFI_ERROR(status)) return status;
+    if (EFI_ERROR(status)) {
+        cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, memory_map);
+        return status;
+    }
     if (!validate_allocated_segments(kernel, kernel_bytes, &elf, memory_map,
                                      map_bytes, descriptor_bytes, descriptor_version,
                                      stack_base, handoff->stack_size)) {
-        g_bs->FreePool(memory_map);
+        cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, memory_map);
         return EFI_SECURITY_VIOLATION;
     }
     for (unsigned attempt = 0; attempt < EFI_MAX_EXIT_ATTEMPTS; ++attempt) {
@@ -412,7 +457,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
         handoff->memory_descriptor_version = descriptor_version;
         status = g_bs->ExitBootServices(image, map_key);
         if (!EFI_ERROR(status)) { exited = 1; break; }
-        if (status != EFI_INVALID_PARAMETER) return status;
+        if (status != EFI_INVALID_PARAMETER) {
+            cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, memory_map);
+            return status;
+        }
         map_bytes = map_capacity;
         status = g_bs->GetMemoryMap(&map_bytes, memory_map, &map_key,
                                     &descriptor_bytes, &descriptor_version);
@@ -426,13 +474,16 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
             descriptor_bytes > 256 || map_bytes == 0 || map_bytes > map_capacity ||
             map_bytes % descriptor_bytes != 0 ||
             map_bytes / descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT)
-            return EFI_SECURITY_VIOLATION;
+            { cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, memory_map); return EFI_SECURITY_VIOLATION; }
         if (!validate_allocated_segments(kernel, kernel_bytes, &elf, memory_map,
                                          map_bytes, descriptor_bytes, descriptor_version,
                                          stack_base, handoff->stack_size))
-            return EFI_SECURITY_VIOLATION;
+            { cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, memory_map); return EFI_SECURITY_VIOLATION; }
     }
-    if (!exited) return EFI_INVALID_PARAMETER;
+    if (!exited) {
+        cleanup_pre_exit(kernel, kernel_bytes, segments_loaded, stack_base, 16, handoff, memory_map);
+        return EFI_INVALID_PARAMETER;
+    }
 
     __asm__ volatile(
         "mov sp, %0\n"
