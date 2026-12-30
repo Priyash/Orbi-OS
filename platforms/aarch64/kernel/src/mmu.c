@@ -13,6 +13,18 @@
 #define DESC_PXN (1ULL << 53)
 #define DESC_UXN (1ULL << 54)
 
+static int valid_context(const orbi_aarch64_mmu_context *context) {
+    uint64_t bytes;
+    if (!context || !context->storage || context->page_capacity == 0 ||
+        context->page_used == 0 || context->page_used > context->page_capacity ||
+        ((uintptr_t)context->storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        context->physical_base == 0 ||
+        (context->physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        context->physical_base >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
+    bytes = (uint64_t)context->page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
+    return bytes <= ORBI_AARCH64_MMU_MAX_PHYS - context->physical_base;
+}
+
 static void zero_page(uint64_t *page) {
     for (size_t i = 0; i < ORBI_AARCH64_MMU_ENTRIES_PER_TABLE; ++i) page[i] = 0;
 }
@@ -59,8 +71,7 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
 }
 
 uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context) {
-    return context && context->storage && context->page_used != 0 ?
-           context->physical_base : 0;
+    return valid_context(context) ? context->physical_base : 0;
 }
 
 uint64_t orbi_aarch64_mmu_mair_value(void) {
@@ -79,8 +90,7 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
     uint32_t initial_used;
     uint64_t *table;
 
-    if (!context || !context->storage || context->page_used == 0 ||
-        context->page_used > context->page_capacity ||
+    if (!valid_context(context) ||
         virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
         physical_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
         (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
@@ -155,8 +165,7 @@ int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
                                uint64_t *leaf_descriptor) {
     static const unsigned shifts[4] = {39U, 30U, 21U, 12U};
     const uint64_t *table;
-    if (!context || !context->storage || !physical_address ||
-        context->page_used == 0 || context->page_used > context->page_capacity ||
+    if (!valid_context(context) || !physical_address ||
         virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
     table = context->storage;
     for (unsigned level = 0; level < 4; ++level) {
