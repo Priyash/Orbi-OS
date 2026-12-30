@@ -1,7 +1,7 @@
 #include "memory_map.h"
 
 #define ORBI_AARCH64_MAX_PHYS (1ULL << 48)
-#define EFI_MEMORY_TYPE_MAX 14U
+#define EFI_MEMORY_TYPE_MAX 15U
 #define PAGE_BYTES 4096ULL
 
 int orbi_aarch64_memory_map_capacity(size_t required_bytes, size_t descriptor_bytes,
