@@ -1,0 +1,69 @@
+# Milestone 5.2 — AArch64 primary platform and kernel port
+
+**Status: IN PROGRESS.** AArch64 is the primary product architecture. x86_64
+remains a maintained secondary target and development reference. The current
+AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
+
+## Implemented foundation
+
+- [x] Versioned 80-byte AArch64 kernel handoff ABI and adversarial host tests.
+- [x] Bounded FDT v17 validation and adversarial host tests.
+- [x] UEFI memory-map descriptor validation, range ownership checks and tests.
+- [x] EL1 vector table with 16 aligned slots and fail-stop exception diagnostics.
+- [x] Static little-endian AArch64 ELF64 validation: machine/type, table bounds,
+  PT_LOAD ranges, address overflow, segment overlap, executable entry, alignment
+  and W^X checks.
+- [x] Callback-driven PT_LOAD loading primitive: fixed-address reservation,
+  file-byte copy, BSS zeroing and rollback of prior allocations after failure.
+- [ ] CI confirmation for the new ELF validator/loader tests.
+
+## Remaining implementation
+
+### Architecture-neutral kernel interfaces
+- [ ] Define stable interfaces for physical/virtual memory, page tables,
+  interrupt controllers, timers, SMP, atomics, context switching and cache
+  maintenance.
+- [ ] Separate shared kernel policy from x86_64 and AArch64 machine backends.
+- [ ] Define cross-architecture ABI and manifest tests, including rejection of
+  architecture-mismatched images.
+
+### AArch64 UEFI loader and firmware handoff
+- [ ] Build an AArch64 PE/COFF UEFI application and validate its image format.
+- [ ] Discover the boot volume and read the kernel plus authenticated manifest.
+- [ ] Authenticate the manifest and kernel before reserving or executing image
+  segments; do not use the development signer in a production path.
+- [ ] Allocate every PT_LOAD range with exact physical-address semantics and
+  release all allocations on any pre-handoff failure.
+- [ ] Build a versioned handoff containing memory-map address/size/stride/version,
+  kernel range/entry, stack, DTB and firmware-table references.
+- [ ] Capture the final UEFI memory map and retry ExitBootServices on stale keys
+  without making allocations or console calls between final capture and exit.
+- [ ] Transfer control with the required AArch64 calling convention, EL policy,
+  stack alignment and cache/TLB state.
+
+### Kernel runtime and platform bring-up
+- [ ] Establish EL1/EL2 entry policy and exception-level validation.
+- [ ] Implement translation tables, MMU activation, W^X mappings, guard pages,
+  TLB maintenance and per-CPU stacks.
+- [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
+  timer initialization.
+- [ ] Add SMP, interrupt dispatch, timer tick and exception negative-path tests.
+- [ ] Boot QEMU `virt` in CI with serial evidence and malformed-handoff,
+  bad-DTB, invalid-ELF and ExitBootServices-retry cases.
+- [ ] Qualify a Raspberry Pi 5B BSP candidate only after firmware, storage, USB,
+  network, display/input and recovery tests.
+- [ ] Select a production ARM64 reference board only after secure boot, TPM2/TEE,
+  rollback, IOMMU/DMA isolation and recoverable firmware are demonstrated.
+
+## Release boundary
+
+The validator and callback-driven loader are reusable primitives, not proof of
+a working firmware loader. Do not claim AArch64 boot support until the PE/COFF
+application, signed image path, final memory-map handoff, ExitBootServices
+transition, MMU, GICv3, timer, PSCI and QEMU boot tests all pass. Physical
+hardware support requires separate board qualification.
+
+The TPM2 protected-authorization work is tracked as a cross-cutting security
+gate in `MILESTONE_5.2_TPM_PROTECTED_AUTH.md`; it is not this roadmap milestone
+and remains incomplete. Production boot remains disabled until that gate is
+independently reviewed and hardware-qualified.
