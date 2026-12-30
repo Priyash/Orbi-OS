@@ -89,6 +89,8 @@ typedef struct {
     void *CalculateCrc32, *CopyMem, *SetMem, *CreateEventEx;
 } EFI_BOOT_SERVICES;
 
+typedef struct { EFI_STATUS (EFIAPI *Reset)(void *, uint8_t); EFI_STATUS (EFIAPI *OutputString)(void *, EFI_CHAR16 *); } EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL;
+
 typedef struct {
     EFI_TABLE_HEADER Hdr;
     EFI_CHAR16 *FirmwareVendor;
@@ -96,7 +98,7 @@ typedef struct {
     EFI_HANDLE ConsoleInHandle;
     void *ConIn;
     EFI_HANDLE ConsoleOutHandle;
-    void *ConOut;
+    EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *ConOut;
     EFI_HANDLE StandardErrorHandle;
     void *StdErr;
     void *RuntimeServices;
@@ -114,6 +116,8 @@ typedef struct {
 
 static EFI_GUID loaded_image_guid = {0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID simple_fs_guid = {0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
+static EFI_CHAR16 validated_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','E','L','F',' ','v','a','l','i','d','a','t','e','d',';',' ','t','r','a','n','s','f','e','r',' ','d','i','s','a','b','l','e','d',' ','p','e','n','d','i','n','g',' ','M','M','U',' ','h','a','n','d','o','f','f','.','\r','\n',0};
+static EFI_CHAR16 invalid_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','k','e','r','n','e','l',' ','E','L','F',' ','v','a','l','i','d','a','t','i','o','n',' ','f','a','i','l','e','d','.','\r','\n',0};
 static EFI_GUID file_info_guid = {0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_CHAR16 kernel_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K','E','R','N','E','L','.','E','L','F',0};
 
@@ -250,8 +254,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     status = read_kernel(image, &kernel, &kernel_bytes);
     if (EFI_ERROR(status)) return status;
     if (!orbi_aarch64_elf64_validate(kernel, kernel_bytes, &elf)) {
+        if (system->ConOut && system->ConOut->OutputString) system->ConOut->OutputString(system->ConOut, invalid_message);
         g_bs->FreePool(kernel); return EFI_SECURITY_VIOLATION;
     }
+    if (system->ConOut && system->ConOut->OutputString) system->ConOut->OutputString(system->ConOut, validated_message);
 #if !ORBI_AARCH64_IDENTITY_MAP_HANDOFF
     /* PE/COFF discovery, file I/O and ELF validation are implemented. Do not
        transfer control until the ARM64 UEFI translation regime has a proven,
