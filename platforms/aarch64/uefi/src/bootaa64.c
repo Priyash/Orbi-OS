@@ -117,20 +117,20 @@ typedef struct {
 
 static EFI_GUID loaded_image_guid = {0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID simple_fs_guid = {0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
-static EFI_CHAR16 validated_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','E','L','F',' ','v','a','l','i','d','a','t','e','d',';',' ','t','r','a','n','s','f','e','r',' ','d','i','s','a','b','l','e','d',' ','p','e','n','d','i','n','g',' ','M','M','U',' ','h','a','n','d','o','f','f','.','\r','\n',0};
-static EFI_CHAR16 invalid_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','k','e','r','n','e','l',' ','E','L','F',' ','v','a','l','i','d','a','t','i','o','n',' ','f','a','i','l','e','d','.','\r','\n',0};
+static EFI_CHAR16 validated_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','E','L','F',' ','v','a','l','i','d','a','t','e','d',';',' ','t','r','a','n','s','f','e','r',' ','d','i','s','a','b','l','e','d',' ','p','e','n','d','i','n','g',' ','M','M','U',' ','h','a','n','d','o','f','f','.',0};
+static EFI_CHAR16 invalid_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','k','e','r','n','e','l',' ','E','L','F',' ','v','a','l','i','d','a','t','i','o','n',' ','f','a','i','l','e','d','.',0};
 static EFI_GUID file_info_guid = {0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_CHAR16 kernel_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K','E','R','N','E','L','.','E','L','F',0};
 
 static EFI_BOOT_SERVICES *g_bs;
 static EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *g_console;
-static EFI_CHAR16 msg_loaded[] = {'O','r','b','i',':',' ','L','o','a','d','e','d','I','m','a','g','e',' ','O','K','\r','\n',0};
-static EFI_CHAR16 msg_fs[] = {'O','r','b','i',':',' ','S','i','m','p','l','e','F','S',' ','O','K','\r','\n',0};
-static EFI_CHAR16 msg_root[] = {'O','r','b','i',':',' ','r','o','o','t',' ','v','o','l','u','m','e',' ','O','K','\r','\n',0};
-static EFI_CHAR16 msg_file[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','o','p','e','n','e','d','\r','\n',0};
-static EFI_CHAR16 msg_info[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','i','n','f','o',' ','O','K','\r','\n',0};
-static EFI_CHAR16 msg_read[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','O','K','\r','\n',0};
-static EFI_CHAR16 msg_read_error[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','f','a','i','l','e','d','\r','\n',0};
+static EFI_CHAR16 msg_loaded[] = {'O','r','b','i',':',' ','L','o','a','d','e','d','I','m','a','g','e',' ','O','K',0};
+static EFI_CHAR16 msg_fs[] = {'O','r','b','i',':',' ','S','i','m','p','l','e','F','S',' ','O','K',0};
+static EFI_CHAR16 msg_root[] = {'O','r','b','i',':',' ','r','o','o','t',' ','v','o','l','u','m','e',' ','O','K',0};
+static EFI_CHAR16 msg_file[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','o','p','e','n','e','d',0};
+static EFI_CHAR16 msg_info[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','i','n','f','o',' ','O','K',0};
+static EFI_CHAR16 msg_read[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','O','K',0};
+static EFI_CHAR16 msg_read_error[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','f','a','i','l','e','d',0};
 
 static void console_write(EFI_CHAR16 *message) {
     if (g_console && g_console->OutputString) (void)g_console->OutputString(g_console, message);
