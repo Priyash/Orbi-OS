@@ -10,7 +10,7 @@ LOG="$WORK/serial.log"
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 
-for tool in qemu-system-aarch64 mkfs.vfat mmd mcopy timeout; do
+for tool in qemu-system-aarch64 mkfs.vfat mmd mcopy timeout virt-fw-vars; do
   command -v "$tool" >/dev/null 2>&1 || { echo "missing required tool: $tool" >&2; exit 2; }
 done
 [[ -s "$KERNEL" && -s "$EFI" ]] || { echo "AArch64 kernel or EFI loader artifact missing" >&2; exit 2; }
