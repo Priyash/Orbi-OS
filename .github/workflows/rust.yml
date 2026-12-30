@@ -95,7 +95,7 @@ jobs:
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
-      - name: Build and validate freestanding x86_64 kernel artifact
+      - name: Build and test AArch64 kernel bootstrap foundation\n        working-directory: platforms/aarch64/kernel\n        run: |\n          make clean all\n          make host-test\n      - name: Build and validate freestanding x86_64 kernel artifact
         working-directory: platforms/x86_64/kernel
         run: |
           make clean all

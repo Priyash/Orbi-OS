@@ -116,6 +116,27 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 
 See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`.
 
+## Milestone 5.2 — TPM2 protected authorization and provisioning security
+
+- [x] Document the password-session confidentiality limitation and explicitly retain the production boot gate.
+- [x] Specify TPM2 HMAC/policy session requirements, nonce/KDFa/cpHash/HMAC verification, key zeroization and downgrade rejection.
+- [ ] Implement the reviewed protected session and remove plaintext NV authorization from broadly readable EFI variables.
+- [ ] Deliver device-bound provisioning and rotation tooling.
+- [ ] Add deterministic TPM transcript vectors, swtpm integration and physical TPM qualification.
+
+See `docs/engineering/MILESTONE_5.2_TPM_PROTECTED_AUTH.md`. This milestone is not complete; only the security design and gate are delivered.
+
+## Milestone 5.3 — AArch64 kernel bootstrap foundation
+
+- [x] Add a separate freestanding AArch64 ELF build target and linker layout.
+- [x] Define an 80-byte versioned AArch64 handoff ABI with kernel, stack and optional DTB ranges.
+- [x] Add a minimal AArch64 entry stub and host-tested range/overlap validation.
+- [ ] Implement AArch64 UEFI loader and firmware handoff.
+- [ ] Add memory-map ownership, page-table activation, exception vectors, GICv3, timer and PSCI.
+- [ ] Prove AArch64 QEMU `virt` boot and negative handoff rejection before claiming native boot.
+
+See `platforms/aarch64/kernel/README.md`. This is a compile/ABI foundation, not a bootable AArch64 OS.
+
 ## Milestone 6 — Compatibility and ecosystem
 
 - [ ] Signed skill manifest and capability contract.

@@ -38,7 +38,7 @@ The x86_64 UEFI development path boots the native kernel under QEMU/OVMF. Baseli
 5. Complete independent cryptographic review of the pinned Ed25519 integration, reproducible production signing, provenance and SBOM verification.
 6. Qualify the loader on named physical x86_64 UEFI and AArch64 UEFI reference hardware. The current native loader is x86_64; AArch64 is a separate port milestone.
 
-## Scope controls
+## Continuation status\n\nMilestones 5.2 and 5.3 have been started on the same branch. The 5.2 security design intentionally leaves the production gate closed; 5.3 adds a cross-compiled AArch64 kernel/ABI foundation only. Neither milestone is complete until its remaining implementation and hardware/QEMU gates are satisfied.\n\n## Scope controls
 
 A passing QEMU/OVMF run proves the x86_64 development UEFI-to-kernel entry path. It does not prove production Secure Boot, real TPM persistence, hardware-backed key provisioning, physical-device compatibility, page-table activation, interrupt/timer bring-up, scheduler readiness or production OS readiness.
 
