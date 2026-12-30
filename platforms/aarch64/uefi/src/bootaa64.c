@@ -331,3 +331,17 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
     __builtin_unreachable();
 #endif
 }
+
+/* Freestanding compiler support required by aggregate copies in C code. */
+void *memcpy(void *destination, const void *source, size_t bytes) {
+    uint8_t *dst = (uint8_t *)destination;
+    const uint8_t *src = (const uint8_t *)source;
+    for (size_t i = 0; i < bytes; ++i) dst[i] = src[i];
+    return destination;
+}
+
+void *memset(void *destination, int value, size_t bytes) {
+    uint8_t *dst = (uint8_t *)destination;
+    for (size_t i = 0; i < bytes; ++i) dst[i] = (uint8_t)value;
+    return destination;
+}
