@@ -16,6 +16,9 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] Callback-driven PT_LOAD loading primitive: fixed-address reservation,
   file-byte copy, BSS zeroing and rollback of prior allocations after failure.
 - [ ] CI confirmation for the new ELF validator/loader tests.
+- [x] ARM64 PE32+ UEFI application build target and Loaded Image/Simple FS kernel-file discovery.
+- [x] UEFI-side ELF validation before allocation; executable cache synchronization support is implemented for the gated transfer path.
+- [ ] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem.
 
 ## Remaining implementation
 
@@ -28,16 +31,16 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
   architecture-mismatched images.
 
 ### AArch64 UEFI loader and firmware handoff
-- [ ] Build an AArch64 PE/COFF UEFI application and validate its image format.
-- [ ] Discover the boot volume and read the kernel plus authenticated manifest.
-- [ ] Authenticate the manifest and kernel before reserving or executing image
-  segments; do not use the development signer in a production path.
+- [x] Build an AArch64 PE/COFF UEFI application and validate its image format.
+- [x] Discover the boot volume and read the kernel ELF through Loaded Image and Simple File System protocols.
+- [ ] Add signed manifest/trust-store parsing and authenticate the kernel before reserving or executing image segments; do not use the development signer in a production path.
 - [ ] Allocate every PT_LOAD range with exact physical-address semantics and
   release all allocations on any pre-handoff failure.
 - [ ] Build a versioned handoff containing memory-map address/size/stride/version,
   kernel range/entry, stack, DTB and firmware-table references.
 - [ ] Capture the final UEFI memory map and retry ExitBootServices on stale keys
   without making allocations or console calls between final capture and exit.
+- [ ] Prove the AArch64 UEFI translation regime and establish an explicit MMU transition or identity-mapping contract; transfer remains compile-time disabled.
 - [ ] Transfer control with the required AArch64 calling convention, EL policy,
   stack alignment and cache/TLB state.
 
