@@ -64,7 +64,7 @@ int main(void) {
         assert(!orbi_aarch64_mmu_map_page(&small, 0x80000000, 0x80000000,
                                           ORBI_MMU_READ | ORBI_MMU_WRITE));
         assert(small.page_used == 1);
-        assert(small_storage[2] == 0);
+        assert(small_storage[0] == 0);
     }
     {
         orbi_aarch64_mmu_context invalid;
