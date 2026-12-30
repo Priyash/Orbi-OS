@@ -35,6 +35,15 @@ int main(void) {
         }
         assert(!orbi_aarch64_mmu_get_register_config_for_parange(7, &config));
         assert(!orbi_aarch64_mmu_get_register_config_for_parange(2, NULL));
+        {
+            static const uint64_t limits[7] = {
+                1ULL << 32, 1ULL << 36, 1ULL << 40, 1ULL << 42,
+                1ULL << 44, 1ULL << 48, 1ULL << 48
+            };
+            for (uint8_t parange = 0; parange <= 6; ++parange)
+                assert(orbi_aarch64_mmu_physical_address_limit(parange) == limits[parange]);
+            assert(orbi_aarch64_mmu_physical_address_limit(7) == 0);
+        }
     }
     uint64_t physical = 0, descriptor = 0;
     assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
