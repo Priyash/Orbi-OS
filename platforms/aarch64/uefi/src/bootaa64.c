@@ -128,6 +128,9 @@ static EFI_CHAR16 msg_loaded[] = {'O','r','b','i',':',' ','L','o','a','d','e','d
 static EFI_CHAR16 msg_fs[] = {'O','r','b','i',':',' ','S','i','m','p','l','e','F','S',' ','O','K',0};
 static EFI_CHAR16 msg_root[] = {'O','r','b','i',':',' ','r','o','o','t',' ','v','o','l','u','m','e',' ','O','K',0};
 static EFI_CHAR16 msg_file[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','o','p','e','n','e','d',0};
+static EFI_CHAR16 msg_info_query_error[] = {'O','r','b','i',':',' ','G','e','t','I','n','f','o',' ','q','u','e','r','y',' ','f','a','i','l','e','d',0};
+static EFI_CHAR16 msg_info_data_error[] = {'O','r','b','i',':',' ','G','e','t','I','n','f','o',' ','d','a','t','a',' ','f','a','i','l','e','d',0};
+static EFI_CHAR16 msg_file_size_error[] = {'O','r','b','i',':',' ','f','i','l','e',' ','s','i','z','e',' ','i','n','v','a','l','i','d',0};
 static EFI_CHAR16 msg_info[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','i','n','f','o',' ','O','K',0};
 static EFI_CHAR16 msg_read[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','O','K',0};
 static EFI_CHAR16 msg_read_error[] = {'O','r','b','i',':',' ','k','e','r','n','e','l',' ','f','i','l','e',' ','r','e','a','d',' ','f','a','i','l','e','d',0};
@@ -166,14 +169,19 @@ static EFI_STATUS read_kernel(EFI_HANDLE image, uint8_t **buffer, EFI_UINTN *len
 
     status = file->GetInfo(file, &file_info_guid, &info_bytes, 0);
     if (status != EFI_BUFFER_TOO_SMALL || info_bytes < 82 || info_bytes > 4096) {
+        console_write(msg_info_query_error);
         file->Close(file); root->Close(root); return EFI_SECURITY_VIOLATION;
     }
     info = (EFI_FILE_INFO *)zero_alloc(info_bytes);
     if (!info) { file->Close(file); root->Close(root); return EFI_OUT_OF_RESOURCES; }
     status = file->GetInfo(file, &file_info_guid, &info_bytes, info);
-    if (EFI_ERROR(status) || info->FileSize == 0 ||
-        info->FileSize > ORBI_AARCH64_ELF_MAX_IMAGE_BYTES ||
+    if (EFI_ERROR(status)) {
+        console_write(msg_info_data_error);
+        g_bs->FreePool(info); file->Close(file); root->Close(root); return EFI_SECURITY_VIOLATION;
+    }
+    if (info->FileSize == 0 || info->FileSize > ORBI_AARCH64_ELF_MAX_IMAGE_BYTES ||
         info->FileSize > (uint64_t)(EFI_UINTN)-1) {
+        console_write(msg_file_size_error);
         g_bs->FreePool(info); file->Close(file); root->Close(root); return EFI_SECURITY_VIOLATION;
     }
     *length = (EFI_UINTN)info->FileSize;
