@@ -152,6 +152,8 @@ int main(void) {
         assert(pool_base == 0x100000000ULL);
     }
 
+    /* Restore the independent fixed pool for the page-table permission tests. */
+    assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
     assert(orbi_aarch64_mmu_map_page(&context, 0x40080000, 0x40080000,
                                      ORBI_MMU_READ | ORBI_MMU_EXECUTE));
     assert(orbi_aarch64_mmu_translate(&context, 0x40080088, &physical, &descriptor));
