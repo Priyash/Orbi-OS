@@ -18,14 +18,15 @@ done
 CODE=""
 VARS_TEMPLATE=""
 CODE="/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd"
-VARS_TEMPLATE="/usr/share/AAVMF/AAVMF_VARS.fd"
-[[ -s "$CODE" && -s "$VARS_TEMPLATE" ]] || {
-  echo "AArch64 non-Secure-Boot firmware CODE/VARS pair not found: $CODE / $VARS_TEMPLATE" >&2
+[[ -s "$CODE" ]] || {
+  echo "AArch64 non-Secure-Boot firmware CODE image not found: $CODE" >&2
   exit 2
 }
-echo "AArch64 QEMU firmware: $CODE (non-Secure-Boot); vars template: $VARS_TEMPLATE"
+echo "AArch64 QEMU firmware: $CODE (non-Secure-Boot, fresh un-enrolled variable store)"
 VARS="$WORK/uefi-vars.fd"
-cp "$VARS_TEMPLATE" "$VARS"
+# Do not copy a package NVRAM template: it may carry SecureBoot=1 and enrolled
+# keys. EDK2 initializes the empty store with SecureBoot disabled.
+truncate -s 64M "$VARS"
 
 dd if=/dev/zero of="$IMAGE" bs=1M count=64 status=none
 mkfs.vfat "$IMAGE" >/dev/null
