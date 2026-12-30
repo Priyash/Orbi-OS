@@ -100,6 +100,20 @@ int main(void) {
         assert(!orbi_aarch64_mmu_init(&invalid, storage, ORBI_AARCH64_MMU_MAX_PHYS, 4));
         assert(!orbi_aarch64_mmu_init(&invalid, storage, 0x300000, 0));
     }
+    {
+        orbi_aarch64_mmu_context corrupted;
+        assert(orbi_aarch64_mmu_init(&corrupted, storage, 0x600000, 8));
+        corrupted.page_used = corrupted.page_capacity + 1U;
+        assert(orbi_aarch64_mmu_root_physical(&corrupted) == 0);
+        assert(!orbi_aarch64_mmu_map_page(&corrupted, 0x80000000, 0x80000000,
+                                          ORBI_MMU_READ));
+        assert(!orbi_aarch64_mmu_translate(&corrupted, 0x80000000, &physical, &descriptor));
+        assert(orbi_aarch64_mmu_init(&corrupted, storage, 0x600000, 8));
+        corrupted.physical_base++;
+        assert(orbi_aarch64_mmu_root_physical(&corrupted) == 0);
+        assert(!orbi_aarch64_mmu_map_page(&corrupted, 0x80000000, 0x80000000,
+                                          ORBI_MMU_READ));
+    }
 
     puts("AArch64 4KB page-table construction and adversarial tests: PASS");
     return 0;
