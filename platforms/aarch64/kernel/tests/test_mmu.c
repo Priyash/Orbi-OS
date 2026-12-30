@@ -37,7 +37,7 @@ int main(void) {
                                      ORBI_MMU_READ | ORBI_MMU_DEVICE));
     assert(orbi_aarch64_mmu_translate(&context, 0x42000000, &physical, &descriptor));
     assert(((descriptor >> 2) & 7U) == 1U);
-    assert(((descriptor >> 8) & 3U) == 0U);
+    assert(((descriptor >> 8) & 3U) == 2U); /* outer-shareable device memory */
 
     assert(orbi_aarch64_mmu_map_page(&context, 0x43000000, 0x43000000,
                                      ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_USER));
