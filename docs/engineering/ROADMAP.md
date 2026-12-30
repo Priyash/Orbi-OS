@@ -120,9 +120,9 @@ See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_RE
 
 - [x] Document the password-session confidentiality limitation and explicitly retain the production boot gate.
 - [x] Specify TPM2 HMAC/policy session requirements, nonce/KDFa/cpHash/HMAC verification, key zeroization and downgrade rejection.
-- [ ] Implement the reviewed protected session and remove plaintext NV authorization from broadly readable EFI variables.
+- [x] Implement standalone TPM2 HMAC-SHA256 and KDFa primitives with known-answer and multi-block host tests (not yet integrated into TPM commands).\n- [ ] Implement the reviewed StartAuthSession/HMAC protected NV command path and remove plaintext NV authorization from broadly readable EFI variables.
 - [ ] Deliver device-bound provisioning and rotation tooling.
-- [ ] Add deterministic TPM transcript vectors, swtpm integration and physical TPM qualification.
+- [ ] Add deterministic TPM command transcript vectors, swtpm integration and physical TPM qualification.
 
 See `docs/engineering/MILESTONE_5.2_TPM_PROTECTED_AUTH.md`. This milestone is not complete; only the security design and gate are delivered.
 
@@ -130,7 +130,7 @@ See `docs/engineering/MILESTONE_5.2_TPM_PROTECTED_AUTH.md`. This milestone is no
 
 - [x] Add a separate freestanding AArch64 ELF build target and linker layout.
 - [x] Define an 80-byte versioned AArch64 handoff ABI with kernel, stack and optional DTB ranges.
-- [x] Add a minimal AArch64 entry stub and host-tested range/overlap validation.
+- [x] Add a minimal AArch64 entry stub and host-tested range/overlap validation.\n- [x] Add bounded FDT header, block-range, alignment and reservation-map validation with adversarial host tests.
 - [ ] Implement AArch64 UEFI loader and firmware handoff.
 - [ ] Add memory-map ownership, page-table activation, exception vectors, GICv3, timer and PSCI.
 - [ ] Prove AArch64 QEMU `virt` boot and negative handoff rejection before claiming native boot.
