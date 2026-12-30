@@ -10,33 +10,32 @@ LOG="$WORK/serial.log"
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 
-for tool in qemu-system-aarch64 mkfs.vfat mmd mcopy timeout virt-fw-vars; do
+for tool in qemu-system-aarch64 mkfs.vfat mmd mcopy timeout sbsign; do
   command -v "$tool" >/dev/null 2>&1 || { echo "missing required tool: $tool" >&2; exit 2; }
 done
 [[ -s "$KERNEL" && -s "$EFI" ]] || { echo "AArch64 kernel or EFI loader artifact missing" >&2; exit 2; }
 
-CODE=""
-VARS_TEMPLATE=""
-CODE="/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd"
-[[ -s "$CODE" ]] || {
-  echo "AArch64 non-Secure-Boot firmware CODE image not found: $CODE" >&2
-  exit 2
-}
-echo "AArch64 QEMU firmware: $CODE (non-Secure-Boot, fresh un-enrolled variable store)"
-VARS_TEMPLATE="/usr/share/AAVMF/AAVMF_VARS.fd"
-[[ -s "$VARS_TEMPLATE" ]] || { echo "AAVMF variable-store template not found" >&2; exit 2; }
+CODE="/usr/share/AAVMF/AAVMF_CODE.snakeoil.fd"
+VARS_TEMPLATE="/usr/share/AAVMF/AAVMF_VARS.snakeoil.fd"
+SIGN_KEY="/usr/share/qemu-efi-aarch64/PkKek-1-snakeoil.key"
+SIGN_CERT="/usr/share/qemu-efi-aarch64/PkKek-1-snakeoil.pem"
+for required in "$CODE" "$VARS_TEMPLATE" "$SIGN_KEY" "$SIGN_CERT"; do
+  [[ -s "$required" ]] || { echo "AAVMF Secure Boot test fixture missing: $required" >&2; exit 2; }
+done
 VARS="$WORK/uefi-vars.fd"
-# Disable Secure Boot in a private test copy and remove the platform key so
-# the unsigned development loader can be exercised only in this QEMU fixture.
-virt-fw-vars --input "$VARS_TEMPLATE" --output "$VARS" --set-false SecureBoot --delete PK
-virt-fw-vars --input "$VARS" --print | grep -E 'SecureBoot|SetupMode' || true
+EFI_SIGNED="$WORK/BOOTAA64-SIGNED.EFI"
+cp "$VARS_TEMPLATE" "$VARS"
+# Test-only package snakeoil key: this signs only the CI EFI application so
+# Secure Boot can verify the development loader. It is never a production key.
+sbsign --key "$SIGN_KEY" --cert "$SIGN_CERT" --pass snakeoil \
+  --output "$EFI_SIGNED" "$EFI"
 
 dd if=/dev/zero of="$IMAGE" bs=1M count=64 status=none
 mkfs.vfat "$IMAGE" >/dev/null
 mmd -i "$IMAGE" ::/EFI
 mmd -i "$IMAGE" ::/EFI/BOOT
 mmd -i "$IMAGE" ::/EFI/ORBI
-mcopy -i "$IMAGE" "$EFI" ::/EFI/BOOT/BOOTAA64.EFI
+mcopy -i "$IMAGE" "$EFI_SIGNED" ::/EFI/BOOT/BOOTAA64.EFI
 mcopy -i "$IMAGE" "$KERNEL" ::/EFI/ORBI/KERNEL.ELF
 
 set +e
