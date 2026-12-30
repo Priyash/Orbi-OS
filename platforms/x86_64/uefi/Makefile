@@ -18,6 +18,8 @@ $(OUT)/kernel_manifest.obj: src/kernel_manifest.c src/kernel_manifest.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/kernel_trust_store.obj: src/kernel_trust_store.c src/kernel_trust_store.h src/sha256.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/tpm2_crypto.obj: src/tpm2_crypto.c src/tpm2_crypto.h src/sha256.h | $(OUT)
+	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/tpm2_nv_counter.obj: src/tpm2_nv_counter.c src/tpm2_nv_counter.h src/sha256.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/sha256.obj: src/sha256.c src/sha256.h | $(OUT)
@@ -27,7 +29,7 @@ $(OUT)/orbi_uefi_crypto.lib: | $(OUT)
 	@lib="$$(find ../../../core/target/x86_64-unknown-uefi/release -type f -name 'liborbi_uefi_crypto*.a' -print -quit)"; \
 	if [ -z "$$lib" ]; then lib="$$(find ../../../core/target/x86_64-unknown-uefi/release -type f -name 'orbi_uefi_crypto*.lib' -print -quit)"; fi; \
 	test -n "$$lib"; cp "$$lib" $@
-$(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/kernel_trust_store.obj $(OUT)/tpm2_nv_counter.obj $(OUT)/sha256.obj $(OUT)/orbi_uefi_crypto.lib
+$(OUT)/BOOTX64.EFI: $(OUT)/orbi_boot.obj $(OUT)/uefi_kernel_loader.obj $(OUT)/kernel_image.obj $(OUT)/kernel_manifest.obj $(OUT)/kernel_trust_store.obj $(OUT)/tpm2_nv_counter.obj $(OUT)/tpm2_crypto.obj $(OUT)/sha256.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:$@ $^
 $(OUT)/uefi_kernel_loader_tpm_check.obj: src/uefi_kernel_loader.c src/kernel_image.h src/kernel_manifest.h src/kernel_trust_store.h src/tpm2_nv_counter.h src/sha256.h crypto/include/orbi_ed25519.h | $(OUT)
 	$(CLANG) --target=x86_64-pc-win32-coff -DORBI_PRODUCTION_BOOT_QUALIFIED=1 -ffreestanding -fshort-wchar -mno-red-zone -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -Icrypto/include -c $< -o $@
@@ -58,6 +60,8 @@ host-test: | $(OUT)
 	$(OUT)/test-kernel-trust-store
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/sha256.c src/tpm2_nv_counter.c tests/test_tpm2_nv_counter.c -o $(OUT)/test-tpm2-nv-counter
 	$(OUT)/test-tpm2-nv-counter
+	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/sha256.c src/tpm2_crypto.c tests/test_tpm2_crypto.c -o $(OUT)/test-tpm2-crypto
+	$(OUT)/test-tpm2-crypto
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/sha256.c tests/test_sha256.c -o $(OUT)/test-sha256
 	$(OUT)/test-sha256
 	$(HOST_CC) -std=c11 -fshort-wchar -O2 -Wall -Wextra -Werror tests/test_uefi_handoff_native.c -o $(OUT)/test-uefi-handoff
