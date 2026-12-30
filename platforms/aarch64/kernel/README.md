@@ -13,7 +13,7 @@ Entry contract: x0 points to the 80-byte \`ORBIAR64\` handoff, x1 is its exact l
 
 ## FDT and memory-map validation
 
-The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for the kernel, stack and optional DTB. These are host-tested validation components, not yet consumed by an AArch64 UEFI loader.
+The bounded FDT v17 validator checks header and block bounds, reservation-map termination, balanced structure tokens, property payload bounds and string references. The UEFI memory-map validator checks descriptor version/stride, physical range overflow, descriptor overlap, and LoaderCode/LoaderData ownership for kernel segments and the stack. A shared capacity helper bounds the map buffer to 4096 descriptors and checks arithmetic overflow. These components are host-tested and consumed by the development-only AArch64 UEFI loader.
 
 ## AArch64 ELF64 image validation
 
@@ -49,8 +49,9 @@ firmware boot evidence remain mandatory before enabling transfer.
 The kernel now includes a bounded 4-level, 4KB-granule translation-table
 builder for the lower 48-bit virtual-address region. It supports normal
 write-back and Device-nGnRnE MAIR indices, EL1/EL0 access permissions,
-read-only mappings, execute-never policy, inner-shareable normal memory and
-W^X rejection. Intermediate table allocation is transactional: if a table
+read-only mappings, execute-never policy, inner-shareable normal memory,
+outer-shareable device memory, non-global user mappings and W^X rejection.
+Executable device mappings and user device mappings are rejected. Intermediate table allocation is transactional: if a table
 pool is exhausted or a mapping conflicts, newly created parent links are
 rolled back. Host tests cover translations, offsets, permission bits, duplicate
 maps, invalid addresses and allocation exhaustion.
