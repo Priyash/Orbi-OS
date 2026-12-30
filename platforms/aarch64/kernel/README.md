@@ -44,6 +44,21 @@ specified and tested. Signed manifest/trust-store verification, release
 rollback enforcement, final memory-map ownership checks and QEMU AArch64
 firmware boot evidence remain mandatory before enabling transfer.
 
+## AArch64 translation-table builder
+
+The kernel now includes a bounded 4-level, 4KB-granule translation-table
+builder for the lower 48-bit virtual-address region. It supports normal
+write-back and Device-nGnRnE MAIR indices, EL1/EL0 access permissions,
+read-only mappings, execute-never policy, inner-shareable normal memory and
+W^X rejection. Intermediate table allocation is transactional: if a table
+pool is exhausted or a mapping conflicts, newly created parent links are
+rolled back. Host tests cover translations, offsets, permission bits, duplicate
+maps, invalid addresses and allocation exhaustion.
+
+This builds page tables only; it does not program MAIR_EL1, TCR_EL1, TTBR0_EL1
+or SCTLR_EL1, invalidate TLBs, or switch the live firmware address space. The
+builder is not yet used by the UEFI handoff path.
+
 ## Exception vectors
 
 The kernel now links a 2 KiB-aligned EL1 vector table with sixteen 128-byte slots. Entry installs VBAR_EL1 after validating the handoff. All synchronous, IRQ, FIQ and SError slots currently route to a fail-stop handler that records ESR_EL1, ELR_EL1, FAR_EL1 and SPSR_EL1 before waiting. This is diagnostic containment only; it does not provide interrupt dispatch, context switching or recovery. The loader must guarantee entry at EL1 with a valid stack before this code is used.
