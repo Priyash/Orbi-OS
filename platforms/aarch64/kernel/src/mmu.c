@@ -1,0 +1,169 @@
+#include "mmu.h"
+
+#define DESC_VALID (1ULL << 0)
+#define DESC_TABLE_OR_PAGE (1ULL << 1)
+#define DESC_ADDR_MASK 0x0000fffffffff000ULL
+#define DESC_ATTR_INDEX_SHIFT 2U
+#define DESC_AP_USER (1ULL << 6)
+#define DESC_AP_READ_ONLY (1ULL << 7)
+#define DESC_SH_INNER (3ULL << 8)
+#define DESC_ACCESS_FLAG (1ULL << 10)
+#define DESC_PXN (1ULL << 53)
+#define DESC_UXN (1ULL << 54)
+
+static void zero_page(uint64_t *page) {
+    for (size_t i = 0; i < ORBI_AARCH64_MMU_ENTRIES_PER_TABLE; ++i) page[i] = 0;
+}
+
+static uint64_t *page_pointer(const orbi_aarch64_mmu_context *context,
+                              uint64_t physical_address) {
+    uint64_t offset;
+    if (!context || physical_address < context->physical_base) return 0;
+    offset = physical_address - context->physical_base;
+    if ((offset & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        offset / ORBI_AARCH64_MMU_PAGE_BYTES >= context->page_used) return 0;
+    return context->storage + (offset / sizeof(uint64_t));
+}
+
+static uint64_t *allocate_table(orbi_aarch64_mmu_context *context,
+                                uint64_t *physical_address) {
+    uint32_t index;
+    uint64_t *page;
+    if (!context || context->page_used >= context->page_capacity) return 0;
+    index = context->page_used++;
+    page = context->storage + (size_t)index * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE;
+    zero_page(page);
+    *physical_address = context->physical_base +
+                        (uint64_t)index * ORBI_AARCH64_MMU_PAGE_BYTES;
+    return page;
+}
+
+int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
+                          void *storage, uint64_t physical_base,
+                          uint32_t page_capacity) {
+    uint64_t bytes;
+    if (!context || !storage || page_capacity == 0 ||
+        ((uintptr_t)storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        (physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        physical_base >= ORBI_AARCH64_MMU_MAX_PHYS ||
+        page_capacity > UINT64_MAX / ORBI_AARCH64_MMU_PAGE_BYTES) return 0;
+    bytes = (uint64_t)page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
+    if (bytes > ORBI_AARCH64_MMU_MAX_PHYS - physical_base) return 0;
+    context->storage = (uint64_t *)storage;
+    context->physical_base = physical_base;
+    context->page_capacity = page_capacity;
+    context->page_used = 1;
+    zero_page(context->storage);
+    return 1;
+}
+
+uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context) {
+    return context && context->storage && context->page_used != 0 ?
+           context->physical_base : 0;
+}
+
+uint64_t orbi_aarch64_mmu_mair_value(void) {
+    /* AttrIndx 0 = Normal WB RA/WA (0xff); AttrIndx 1 = Device-nGnRnE (0x00). */
+    return 0x00000000000000ffULL;
+}
+
+int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
+                              uint64_t virtual_address,
+                              uint64_t physical_address,
+                              uint32_t permissions) {
+    static const unsigned shifts[3] = {39U, 30U, 21U};
+    uint64_t *parents[3];
+    uint16_t parent_indices[3];
+    unsigned created = 0;
+    uint32_t initial_used;
+    uint64_t *table;
+
+    if (!context || !context->storage ||
+        virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
+        physical_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
+        (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        (physical_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
+        (permissions & ORBI_MMU_READ) == 0 ||
+        (permissions & ~(ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_EXECUTE |
+                         ORBI_MMU_USER | ORBI_MMU_DEVICE)) != 0 ||
+        (permissions & (ORBI_MMU_WRITE | ORBI_MMU_EXECUTE)) ==
+            (ORBI_MMU_WRITE | ORBI_MMU_EXECUTE)) return 0;
+
+    initial_used = context->page_used;
+    table = context->storage;
+    for (unsigned level = 0; level < 3; ++level) {
+        uint16_t index = (uint16_t)((virtual_address >> shifts[level]) & 0x1ffU);
+        uint64_t descriptor = table[index];
+        parents[level] = table;
+        parent_indices[level] = index;
+        if ((descriptor & DESC_VALID) == 0) {
+            uint64_t child_physical;
+            uint64_t *child = allocate_table(context, &child_physical);
+            if (!child) goto rollback;
+            table[index] = (child_physical & DESC_ADDR_MASK) |
+                           DESC_VALID | DESC_TABLE_OR_PAGE;
+            table = child;
+            ++created;
+        } else {
+            if ((descriptor & DESC_TABLE_OR_PAGE) == 0) goto rollback;
+            table = page_pointer(context, descriptor & DESC_ADDR_MASK);
+            if (!table) goto rollback;
+        }
+    }
+
+    {
+        uint16_t index = (uint16_t)((virtual_address >> 12) & 0x1ffU);
+        uint64_t descriptor;
+        if (table[index] != 0) goto rollback;
+        descriptor = (physical_address & DESC_ADDR_MASK) |
+                     DESC_VALID | DESC_TABLE_OR_PAGE | DESC_ACCESS_FLAG;
+        descriptor |= (uint64_t)((permissions & ORBI_MMU_DEVICE) ? 1U : 0U)
+                      << DESC_ATTR_INDEX_SHIFT;
+        if ((permissions & ORBI_MMU_USER) != 0) descriptor |= DESC_AP_USER;
+        if ((permissions & ORBI_MMU_WRITE) == 0) descriptor |= DESC_AP_READ_ONLY;
+        if ((permissions & ORBI_MMU_DEVICE) == 0) descriptor |= DESC_SH_INNER;
+        if ((permissions & ORBI_MMU_EXECUTE) == 0) {
+            descriptor |= DESC_PXN | DESC_UXN;
+        } else if ((permissions & ORBI_MMU_USER) != 0) {
+            descriptor |= DESC_PXN;
+        } else {
+            descriptor |= DESC_UXN;
+        }
+        table[index] = descriptor;
+    }
+    return 1;
+
+rollback:
+    for (unsigned i = 0; i < created; ++i) {
+        parents[i][parent_indices[i]] = 0;
+    }
+    context->page_used = initial_used;
+    return 0;
+}
+
+int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
+                               uint64_t virtual_address,
+                               uint64_t *physical_address,
+                               uint64_t *leaf_descriptor) {
+    static const unsigned shifts[4] = {39U, 30U, 21U, 12U};
+    const uint64_t *table;
+    if (!context || !context->storage || !physical_address ||
+        virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
+    table = context->storage;
+    for (unsigned level = 0; level < 4; ++level) {
+        uint16_t index = (uint16_t)((virtual_address >> shifts[level]) & 0x1ffU);
+        uint64_t descriptor = table[index];
+        if ((descriptor & DESC_VALID) == 0) return 0;
+        if (level == 3) {
+            if ((descriptor & DESC_TABLE_OR_PAGE) == 0) return 0;
+            *physical_address = (descriptor & DESC_ADDR_MASK) |
+                                (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U));
+            if (leaf_descriptor) *leaf_descriptor = descriptor;
+            return 1;
+        }
+        if ((descriptor & DESC_TABLE_OR_PAGE) == 0) return 0;
+        table = page_pointer(context, descriptor & DESC_ADDR_MASK);
+        if (!table) return 0;
+    }
+    return 0;
+}
