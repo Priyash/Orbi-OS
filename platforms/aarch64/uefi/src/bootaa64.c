@@ -260,7 +260,7 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
     EFI_STATUS status;
     EFI_UINTN required_bytes = 0;
     EFI_UINTN query_key = 0;
-    EFI_UINTN slack_bytes;
+    size_t capacity_bytes;
 
     *map = 0;
     *map_bytes = 0;
@@ -273,16 +273,12 @@ static EFI_STATUS capture_memory_map(EFI_MEMORY_DESCRIPTOR **map, EFI_UINTN *map
         *descriptor_bytes < sizeof(EFI_MEMORY_DESCRIPTOR) ||
         *descriptor_bytes > 256 || required_bytes == 0)
         return EFI_SECURITY_VIOLATION;
-    if (required_bytes % *descriptor_bytes != 0 ||
-        required_bytes / *descriptor_bytes >
-            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT - EFI_MAP_SLACK_DESCRIPTORS)
+    if (!orbi_aarch64_memory_map_capacity((size_t)required_bytes,
+                                            (size_t)*descriptor_bytes,
+                                            EFI_MAP_SLACK_DESCRIPTORS,
+                                            &capacity_bytes))
         return EFI_SECURITY_VIOLATION;
-    if (*descriptor_bytes > ((EFI_UINTN)-1) / EFI_MAP_SLACK_DESCRIPTORS)
-        return EFI_OUT_OF_RESOURCES;
-    slack_bytes = *descriptor_bytes * EFI_MAP_SLACK_DESCRIPTORS;
-    if (required_bytes > (EFI_UINTN)-1 - slack_bytes)
-        return EFI_OUT_OF_RESOURCES;
-    *map_capacity = required_bytes + slack_bytes;
+    *map_capacity = (EFI_UINTN)capacity_bytes;
     *map = (EFI_MEMORY_DESCRIPTOR *)zero_alloc(*map_capacity);
     if (!*map) {
         *map_capacity = 0;
