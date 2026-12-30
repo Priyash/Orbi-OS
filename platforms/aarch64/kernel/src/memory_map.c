@@ -10,6 +10,7 @@ int orbi_aarch64_memory_map_capacity(size_t required_bytes, size_t descriptor_by
     if (!capacity_bytes || required_bytes == 0 ||
         descriptor_bytes < ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES ||
         descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_BYTES ||
+        (descriptor_bytes & 7U) != 0 ||
         slack_descriptors >= ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT ||
         required_bytes % descriptor_bytes != 0) return 0;
     required_descriptors = required_bytes / descriptor_bytes;
@@ -47,6 +48,31 @@ static int descriptor_range(const uint8_t *d, uint64_t *base, uint64_t *end) {
     *base = start;
     return 1;
 }
+int orbi_aarch64_validate_memory_map_structure(const void *map, size_t map_bytes,
+                                              size_t descriptor_bytes, uint32_t descriptor_version) {
+    const uint8_t *bytes = (const uint8_t *)map;
+    size_t count;
+    if (!bytes || descriptor_version != ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION ||
+        descriptor_bytes < ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES ||
+        descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_BYTES ||
+        (descriptor_bytes & 7U) != 0 || map_bytes == 0 ||
+        map_bytes % descriptor_bytes != 0) return 0;
+    count = map_bytes / descriptor_bytes;
+    if (count == 0 || count > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        uint64_t a_base, a_end;
+        const uint8_t *a = bytes + i * descriptor_bytes;
+        if (!descriptor_range(a, &a_base, &a_end)) return 0;
+        for (size_t j = i + 1; j < count; ++j) {
+            uint64_t b_base, b_end;
+            const uint8_t *b = bytes + j * descriptor_bytes;
+            if (!descriptor_range(b, &b_base, &b_end)) return 0;
+            if (a_base < b_end && b_base < a_end) return 0;
+        }
+    }
+    return 1;
+}
+
 static int owned_by_type(const uint8_t *map, size_t count, size_t stride,
                          uint64_t base, uint64_t size, uint32_t required_type) {
     uint64_t end;
@@ -66,23 +92,10 @@ int orbi_aarch64_validate_memory_map(const void *map, size_t map_bytes,
                                      uint64_t dtb_base, uint64_t dtb_size) {
     const uint8_t *bytes = (const uint8_t *)map;
     size_t count;
-    if (!bytes || descriptor_version != ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION ||
-        descriptor_bytes < ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES ||
-        descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_BYTES ||
-        map_bytes == 0 || map_bytes % descriptor_bytes != 0) return 0;
+    if (!orbi_aarch64_validate_memory_map_structure(map, map_bytes,
+                                                    descriptor_bytes,
+                                                    descriptor_version)) return 0;
     count = map_bytes / descriptor_bytes;
-    if (count == 0 || count > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT) return 0;
-    for (size_t i = 0; i < count; ++i) {
-        uint64_t a_base, a_end;
-        const uint8_t *a = bytes + i * descriptor_bytes;
-        if (!descriptor_range(a, &a_base, &a_end)) return 0;
-        for (size_t j = i + 1; j < count; ++j) {
-            uint64_t b_base, b_end;
-            const uint8_t *b = bytes + j * descriptor_bytes;
-            if (!descriptor_range(b, &b_base, &b_end)) return 0;
-            if (a_base < b_end && b_base < a_end) return 0;
-        }
-    }
     if (!owned_by_type(bytes, count, descriptor_bytes, kernel_base, kernel_size,
                        ORBI_AARCH64_EFI_LOADER_CODE) ||
         !owned_by_type(bytes, count, descriptor_bytes, stack_base, stack_size,
