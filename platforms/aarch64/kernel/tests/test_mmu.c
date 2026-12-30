@@ -60,6 +60,14 @@ int main(void) {
     assert(!orbi_aarch64_mmu_map_page(&context, ORBI_AARCH64_MMU_MAX_PHYS, 0,
                                       ORBI_MMU_READ));
     assert(!orbi_aarch64_mmu_translate(&context, 0x45000000, &physical, &descriptor));
+    {
+        uint64_t last_page = ORBI_AARCH64_MMU_MAX_PHYS - ORBI_AARCH64_MMU_PAGE_BYTES;
+        assert(orbi_aarch64_mmu_map_page(&context, last_page, last_page,
+                                         ORBI_MMU_READ | ORBI_MMU_WRITE));
+        assert(orbi_aarch64_mmu_translate(&context, last_page + 0xfffU,
+                                          &physical, &descriptor));
+        assert(physical == last_page + 0xfffU);
+    }
 
     {
         orbi_aarch64_mmu_context small;
@@ -70,6 +78,20 @@ int main(void) {
                                           ORBI_MMU_READ | ORBI_MMU_WRITE));
         assert(small.page_used == 1);
         assert(small_storage[0] == 0);
+    }
+    {
+        orbi_aarch64_mmu_context malformed;
+        uint64_t malformed_storage[8U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+            __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+        assert(orbi_aarch64_mmu_init(&malformed, malformed_storage, 0x500000, 8));
+        malformed_storage[0] = 0x700000ULL | 1ULL; /* valid, but not a table descriptor */
+        assert(!orbi_aarch64_mmu_map_page(&malformed, 0x80000000, 0x80000000,
+                                          ORBI_MMU_READ));
+        assert(malformed.page_used == 1);
+        malformed_storage[0] = 0x700000ULL | 3ULL; /* table points outside allocated pool */
+        assert(!orbi_aarch64_mmu_map_page(&malformed, 0x80000000, 0x80000000,
+                                          ORBI_MMU_READ));
+        assert(malformed.page_used == 1);
     }
     {
         orbi_aarch64_mmu_context invalid;
