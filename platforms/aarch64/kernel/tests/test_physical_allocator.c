@@ -68,8 +68,8 @@ int main(void) {
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 3, 0, &base));
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, UINT64_MAX, 1, 0, &base));
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 1,
-                                              ORBI_AARCH64_MMU_MAX_PHYS + PAGE, &base));
-    assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 1, 0x105000, &base));
+                                              (1ULL << 48) + PAGE, &base));
+    assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 1, 0x100000, &base));
 
     {
         orbi_aarch64_phys_reserved overlap[] = {
