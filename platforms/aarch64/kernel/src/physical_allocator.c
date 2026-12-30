@@ -85,26 +85,27 @@ int orbi_aarch64_physical_allocator_init(
     size_t descriptor_count;
     uint64_t reserved_base[MAX_RESERVED], reserved_end[MAX_RESERVED];
 
-    if (!allocator || !map || reserved_count > MAX_RESERVED ||
+    if (!allocator) return 0;
+    allocator->free_count = 0;
+    allocator->allocation_count = 0;
+    if (!map || reserved_count > MAX_RESERVED ||
         (reserved_count != 0 && !reserved) ||
         !orbi_aarch64_validate_memory_map_structure(map, map_bytes,
                                                     descriptor_bytes,
-                                                    descriptor_version)) return 0;
-    allocator->free_count = 0;
-    allocator->allocation_count = 0;
+                                                    descriptor_version)) goto fail;
     descriptor_count = map_bytes / descriptor_bytes;
 
     for (size_t i = 0; i < reserved_count; ++i) {
         uint64_t end, rounded_end;
-        if (!checked_range(reserved[i].base, reserved[i].size, &end)) return 0;
+        if (!checked_range(reserved[i].base, reserved[i].size, &end)) goto fail;
         reserved_base[i] = reserved[i].base & ~(PAGE_BYTES - 1U);
         if (end > MAX_PHYS - (PAGE_BYTES - 1U)) rounded_end = MAX_PHYS;
         else rounded_end = (end + PAGE_BYTES - 1U) & ~(PAGE_BYTES - 1U);
         reserved_end[i] = rounded_end;
-        if (reserved_end[i] <= reserved_base[i]) return 0;
+        if (reserved_end[i] <= reserved_base[i]) goto fail;
         for (size_t j = 0; j < i; ++j) {
             if (reserved_base[i] < reserved_end[j] &&
-                reserved_base[j] < reserved_end[i]) return 0;
+                reserved_base[j] < reserved_end[i]) goto fail;
         }
     }
 
@@ -114,20 +115,26 @@ int orbi_aarch64_physical_allocator_init(
         if (read_le32(d) != ORBI_AARCH64_EFI_CONVENTIONAL_MEMORY) continue;
         base = read_le64(d + 8);
         pages = read_le64(d + 24);
-        if (pages == 0 || pages > UINT64_MAX / PAGE_BYTES) return 0;
+        if (pages == 0 || pages > UINT64_MAX / PAGE_BYTES) goto fail;
         bytes = pages * PAGE_BYTES;
         if (!checked_range(base, bytes, &end) ||
             (base & (PAGE_BYTES - 1U)) != 0 ||
-            allocator->free_count >= MAX_EXTENTS) return 0;
+            allocator->free_count >= MAX_EXTENTS) goto fail;
         allocator->free_extents[allocator->free_count].base = base;
         allocator->free_extents[allocator->free_count].pages = pages;
         ++allocator->free_count;
     }
     sort_extents(allocator);
     for (size_t i = 0; i < reserved_count; ++i) {
-        if (!subtract_reserved(allocator, reserved_base[i], reserved_end[i])) return 0;
+        if (!subtract_reserved(allocator, reserved_base[i], reserved_end[i])) goto fail;
     }
-    return allocator->free_count != 0;
+    if (allocator->free_count == 0) goto fail;
+    return 1;
+
+fail:
+    allocator->free_count = 0;
+    allocator->allocation_count = 0;
+    return 0;
 }
 
 int orbi_aarch64_physical_alloc_pages(orbi_aarch64_physical_allocator *allocator,
