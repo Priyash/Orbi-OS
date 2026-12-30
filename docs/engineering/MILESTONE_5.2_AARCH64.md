@@ -20,8 +20,9 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] UEFI-side ELF validation before allocation; executable cache synchronization support is implemented for the gated transfer path.
 - [x] Versioned handoff ABI v2 carries the final UEFI memory-map address, byte length, descriptor stride and version.
 - [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack, revalidates ownership after stale-key retries, and avoids intervening allocation on the fast path.
-- [ ] CI confirmation for handoff ABI v2, bounded map sizing and MMU permission hardening.
-- [x] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem (CI #437 passed).
+- [x] CI confirmation for handoff ABI v2, bounded map sizing and MMU permission hardening (CI #513 passed).
+- [x] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem (CI #513 passed).
+- [x] QEMU `virt` AArch64 UEFI Secure Boot smoke test: test-signed EFI app discovers the FAT boot volume, reads the kernel ELF and validates it; kernel transfer remains disabled (CI #513 passed).
 
 ## Remaining implementation
 
@@ -53,7 +54,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
   timer initialization.
 - [ ] Add SMP, interrupt dispatch, timer tick and exception negative-path tests.
-- [ ] Boot QEMU `virt` in CI with serial evidence and malformed-handoff,
+- [x] Boot QEMU `virt` firmware to the AArch64 EFI loader and capture serial evidence; this validates loader discovery and ELF parsing only, not kernel transfer (CI #513 passed).
+- [ ] Boot the AArch64 kernel itself under QEMU `virt` with malformed-handoff,
   bad-DTB, invalid-ELF and ExitBootServices-retry cases.
 - [ ] Qualify a Raspberry Pi 5B BSP candidate only after firmware, storage, USB,
   network, display/input and recovery tests.
@@ -62,7 +64,7 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 
 ## Release boundary
 
-The validator and callback-driven loader are reusable primitives, and the UEFI loader now has a development-only file-discovery, ELF-validation, allocation and memory-map handoff path. The handoff is still gated from transfer until the AArch64 translation regime is proven. This is not proof of a working boot path. Do not claim AArch64 boot support until the PE/COFF
+The validator and callback-driven loader are reusable primitives. The AArch64 UEFI application now builds as ARM64 PE32+, is launched by QEMU firmware under a CI-only Secure Boot test key, discovers the kernel file and validates its ELF structure. The code for PT_LOAD allocation, memory-map ownership checks and handoff exists but is compile-time gated and has not been exercised by the smoke test. The handoff remains disabled until the AArch64 translation regime is proven. This is not proof of a working kernel boot path. Do not claim AArch64 boot support until the PE/COFF
 application, signed image path, final memory-map handoff, ExitBootServices
 transition, MMU, GICv3, timer, PSCI and QEMU boot tests all pass. Physical
 hardware support requires separate board qualification.
