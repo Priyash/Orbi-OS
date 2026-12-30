@@ -1,5 +1,4 @@
 #include "dtb.h"
-#include <string.h>
 #define FDT_MAGIC 0xd00dfeedU
 #define FDT_HEADER_BYTES 40U
 static uint32_t be32(const uint8_t *p) {
@@ -42,6 +41,10 @@ int orbi_aarch64_dtb_header_valid(const void *blob,size_t available,uint32_t *to
 }
 
 static size_t align4(size_t value) { return (value + 3U) & ~(size_t)3U; }
+static int has_nul(const uint8_t *p,size_t bytes) {
+    for(size_t i=0;i<bytes;i++) if(p[i]==0U) return 1;
+    return 0;
+}
 int orbi_aarch64_dtb_structure_valid(const void *blob,size_t available) {
     const uint8_t *p=(const uint8_t *)blob;
     uint32_t total,struct_off,strings_off,strings_size,struct_size;
@@ -74,7 +77,7 @@ int orbi_aarch64_dtb_structure_valid(const void *blob,size_t available) {
             length=be32(p+struct_off+pos);
             nameoff=be32(p+struct_off+pos+4U);
             pos+=8U;
-            if(nameoff>=strings_size || !memchr(p+strings_off+nameoff,0,strings_size-nameoff)) return 0;
+            if(nameoff>=strings_size || !has_nul(p+strings_off+nameoff,strings_size-nameoff)) return 0;
             padded=align4((size_t)length);
             if(padded<(size_t)length || padded>struct_size-pos) return 0;
             pos+=padded;
