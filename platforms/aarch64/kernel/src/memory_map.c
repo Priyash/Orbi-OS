@@ -4,6 +4,24 @@
 #define EFI_MEMORY_TYPE_MAX 14U
 #define PAGE_BYTES 4096ULL
 
+int orbi_aarch64_memory_map_capacity(size_t required_bytes, size_t descriptor_bytes,
+                                      size_t slack_descriptors, size_t *capacity_bytes) {
+    size_t required_descriptors, slack_bytes;
+    if (!capacity_bytes || required_bytes == 0 ||
+        descriptor_bytes < ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_BYTES ||
+        descriptor_bytes > ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_BYTES ||
+        slack_descriptors >= ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT ||
+        required_bytes % descriptor_bytes != 0) return 0;
+    required_descriptors = required_bytes / descriptor_bytes;
+    if (required_descriptors >
+        ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_MAX_COUNT - slack_descriptors ||
+        slack_descriptors > SIZE_MAX / descriptor_bytes) return 0;
+    slack_bytes = slack_descriptors * descriptor_bytes;
+    if (required_bytes > SIZE_MAX - slack_bytes) return 0;
+    *capacity_bytes = required_bytes + slack_bytes;
+    return 1;
+}
+
 static uint32_t le32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
