@@ -20,7 +20,9 @@ int main(void){
     assert(!orbi_aarch64_dtb_header_valid(blob,80,NULL));
     prepare();blob[0]=0;assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
     prepare();put32(blob+4,UINT32_MAX);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
+    prepare();put32(blob+20,16);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
     prepare();put32(blob+20,18);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
+    prepare();put32(blob+36,15);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
     prepare();put32(blob+24,18);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
     prepare();put32(blob+8,57);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
     prepare();put32(blob+16,41);assert(!orbi_aarch64_dtb_header_valid(blob,80,&total));
