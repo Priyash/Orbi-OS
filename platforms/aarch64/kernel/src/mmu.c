@@ -46,7 +46,7 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
         ((uintptr_t)storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         (physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         physical_base >= ORBI_AARCH64_MMU_MAX_PHYS ||
-        page_capacity > UINT64_MAX / ORBI_AARCH64_MMU_PAGE_BYTES) return 0;
+        page_capacity == 0) return 0;
     bytes = (uint64_t)page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
     if (bytes > ORBI_AARCH64_MMU_MAX_PHYS - physical_base) return 0;
     context->storage = (uint64_t *)storage;
@@ -72,8 +72,8 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
                               uint64_t physical_address,
                               uint32_t permissions) {
     static const unsigned shifts[3] = {39U, 30U, 21U};
-    uint64_t *parents[3];
-    uint16_t parent_indices[3];
+    uint64_t *created_parents[3];
+    uint16_t created_indices[3];
     unsigned created = 0;
     uint32_t initial_used;
     uint64_t *table;
@@ -94,16 +94,16 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
     for (unsigned level = 0; level < 3; ++level) {
         uint16_t index = (uint16_t)((virtual_address >> shifts[level]) & 0x1ffU);
         uint64_t descriptor = table[index];
-        parents[level] = table;
-        parent_indices[level] = index;
         if ((descriptor & DESC_VALID) == 0) {
             uint64_t child_physical;
             uint64_t *child = allocate_table(context, &child_physical);
             if (!child) goto rollback;
+            created_parents[created] = table;
+            created_indices[created] = index;
+            ++created;
             table[index] = (child_physical & DESC_ADDR_MASK) |
                            DESC_VALID | DESC_TABLE_OR_PAGE;
             table = child;
-            ++created;
         } else {
             if ((descriptor & DESC_TABLE_OR_PAGE) == 0) goto rollback;
             table = page_pointer(context, descriptor & DESC_ADDR_MASK);
@@ -135,7 +135,7 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
 
 rollback:
     for (unsigned i = 0; i < created; ++i) {
-        parents[i][parent_indices[i]] = 0;
+        created_parents[i][created_indices[i]] = 0;
     }
     context->page_used = initial_used;
     return 0;
