@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+source = Path(__file__).resolve().parents[1] / "src" / "mmu_enable.S"
+text = source.read_text(encoding="utf-8")
+
+required = [
+    "mrs     x5, CurrentEL",
+    "cmp     x5, #4",
+    "tst     x0, #0xfff",
+    "lsr     x5, x0, #48",
+    "and     x5, x3, x4",
+    "dsb     ishst",
+    "msr     mair_el1, x1",
+    "msr     tcr_el1, x2",
+    "msr     ttbr0_el1, x0",
+    "tlbi    vmalle1is",
+    "dsb     ish",
+    "msr     sctlr_el1, x5",
+    "mov     x0, #1",
+    ".Lmmu_fail:",
+    "mov     x0, #0",
+]
+for item in required:
+    assert item in text, f"missing EL1 MMU guard/operation: {item}"
+
+assert text.index("tlbi    vmalle1is") < text.index("msr     sctlr_el1, x5")
+assert text.index("dsb     ishst") < text.index("msr     mair_el1, x1")
+assert text.index("msr     ttbr0_el1, x0") < text.index("tlbi    vmalle1is")
+assert "orbi_aarch64_mmu_activate_el1" in text
+
+print("AArch64 EL1 MMU activation assembly contract: PASS")
