@@ -1,5 +1,6 @@
 CLANG ?= clang
 LLD ?= ld.lld
+LLD_LINK ?= lld-link
 HOST_CC ?= clang
 OUT := build
 .PHONY: all host-test clean uefi
@@ -10,7 +11,7 @@ $(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.
 $(OUT)/kernel_image_uefi.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/BOOTAA64-DEV.EFI: $(OUT)/bootaa64.obj $(OUT)/kernel_image_uefi.obj
-	lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
+	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
 $(OUT):
 	mkdir -p $(OUT)
 $(OUT)/entry.o: src/entry.S | $(OUT)
