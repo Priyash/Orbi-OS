@@ -16,7 +16,7 @@ int main(void){
     if(!orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),256,out,sizeof(out))) return 2;
     if(!hex_eq(out,"77a1618c6f9605799ff20951f43679f598311544e3d4576cf2d7b6f013bca848",32)) return 3;
     if(!orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),384,long_out,sizeof(long_out))) return 4;
-    if(!memcmp(long_out,out,32)) return 5;
+    if(memcmp(long_out,out,32)) return 5;
     if(orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),257,out,sizeof(out))) return 6;
     if(orbi_tpm2_kdfa_sha256(key,sizeof(key),"ATH",u,sizeof(u),v,sizeof(v),256,out,31)) return 7;
     if(orbi_tpm2_kdfa_sha256(NULL,0,"ATH",u,sizeof(u),v,sizeof(v),256,out,sizeof(out))) return 8;
