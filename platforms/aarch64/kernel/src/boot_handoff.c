@@ -37,7 +37,8 @@ int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v2 *h,
         h->memory_map_size % h->memory_descriptor_size != 0 ||
         h->memory_map_size / h->memory_descriptor_size > 4096U ||
         (h->memory_map_address < kernel_end && h->kernel_base < map_end) ||
-        (h->memory_map_address < stack_end && h->stack_base < map_end))
+        (h->memory_map_address < stack_end && h->stack_base < map_end) ||
+        (h->dtb_size && h->memory_map_address < dtb_end && h->dtb_address < map_end))
         return 0;
     if (h->dtb_size != 0 &&
         ((h->dtb_address & 7U) != 0 || h->dtb_size < 40U ||
