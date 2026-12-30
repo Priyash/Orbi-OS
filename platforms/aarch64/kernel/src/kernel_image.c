@@ -189,7 +189,8 @@ int orbi_aarch64_elf64_load(const void *image, uint64_t image_bytes,
             ops->zero_physical(ops->context, base + file_bytes,
                                memory_bytes - file_bytes);
     }
-    return allocated_count == verified.segment_count;
+    if (allocated_count != verified.segment_count) goto rollback;
+    return 1;
 
 rollback:
     while (allocated_count != 0) {
