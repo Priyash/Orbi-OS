@@ -24,6 +24,12 @@ typedef struct {
  * This describes the required register values; it does not activate the MMU.
  */
 int orbi_aarch64_mmu_get_register_config(orbi_aarch64_mmu_register_config *config);
+/* parange_encoding is ID_AA64MMFR0_EL1.PARange (0..6). The current page
+ * table format supports at most 48-bit PA, so encodings above 5 use 48 bits.
+ */
+int orbi_aarch64_mmu_get_register_config_for_parange(
+    uint8_t parange_encoding, orbi_aarch64_mmu_register_config *config);
+uint64_t orbi_aarch64_mmu_get_hardware_parange(void);
 
 /* Architecture-only activation primitive. Caller must prove that the new
  * tables map this routine, the active stack, return address and live data at
@@ -35,15 +41,6 @@ int orbi_aarch64_mmu_activate_el1(uint64_t root_table_physical,
                                  uint64_t sctlr_set_mask,
                                  uint64_t sctlr_clear_mask);
 
-/* EL1-only activation primitive. Caller must ensure the new tables map the
- * currently executing code, stack, data and return path at unchanged VAs.
- * This routine is not called by the current UEFI handoff path.
- */
-int orbi_aarch64_mmu_activate_el1(uint64_t ttbr0_physical,
-                                 uint64_t mair_el1,
-                                 uint64_t tcr_el1,
-                                 uint64_t sctlr_set_mask,
-                                 uint64_t sctlr_clear_mask);
 
 typedef struct {
     uint64_t *storage;
