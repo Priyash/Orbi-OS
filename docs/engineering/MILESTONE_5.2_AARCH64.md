@@ -25,9 +25,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 ## Remaining implementation
 
 ### Architecture-neutral kernel interfaces
-- [ ] Define stable interfaces for physical/virtual memory, page tables,
-  interrupt controllers, timers, SMP, atomics, context switching and cache
-  maintenance.
+- [x] Add a bounded AArch64 4-level, 4KB page-table construction API with MAIR attribute policy, access permissions and W^X enforcement.
+- [ ] Define stable interfaces for physical/virtual memory, interrupt controllers, timers, SMP, atomics, context switching and cache maintenance.
 - [ ] Separate shared kernel policy from x86_64 and AArch64 machine backends.
 - [ ] Define cross-architecture ABI and manifest tests, including rejection of
   architecture-mismatched images.
@@ -48,8 +47,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 
 ### Kernel runtime and platform bring-up
 - [ ] Establish EL1/EL2 entry policy and exception-level validation.
-- [ ] Implement translation tables, MMU activation, W^X mappings, guard pages,
-  TLB maintenance and per-CPU stacks.
+- [x] Implement the host-tested translation-table construction primitive with W^X mappings and allocation rollback.
+- [ ] Integrate physical page allocation, program MAIR_EL1/TCR_EL1/TTBR0_EL1/SCTLR_EL1, enable MMU, add guard pages, TLB maintenance and per-CPU stacks.
 - [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
   timer initialization.
 - [ ] Add SMP, interrupt dispatch, timer tick and exception negative-path tests.
