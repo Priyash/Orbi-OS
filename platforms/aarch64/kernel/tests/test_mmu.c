@@ -43,11 +43,16 @@ int main(void) {
                                      ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_USER));
     assert(orbi_aarch64_mmu_translate(&context, 0x43000000, &physical, &descriptor));
     assert((descriptor & (1ULL << 6)) != 0);
+    assert((descriptor & (1ULL << 11)) != 0); /* user mappings are non-global */
 
     assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000000,
                                       ORBI_MMU_WRITE));
     assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000000,
                                       ORBI_MMU_READ | ORBI_MMU_WRITE | ORBI_MMU_EXECUTE));
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000000,
+                                      ORBI_MMU_READ | ORBI_MMU_EXECUTE | ORBI_MMU_DEVICE));
+    assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000000,
+                                      ORBI_MMU_READ | ORBI_MMU_USER | ORBI_MMU_DEVICE));
     assert(!orbi_aarch64_mmu_map_page(&context, 0x44000001, 0x44000000,
                                       ORBI_MMU_READ));
     assert(!orbi_aarch64_mmu_map_page(&context, 0x44000000, 0x44000001,
