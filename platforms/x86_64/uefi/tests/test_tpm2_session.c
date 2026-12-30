@@ -6,7 +6,7 @@ static int hex_eq(const uint8_t *bytes, const char *hex, size_t length) {
     static const char digits[] = "0123456789abcdef";
     for (size_t i = 0; i < length; ++i)
         if (digits[bytes[i] >> 4] != hex[i * 2] || digits[bytes[i] & 15] != hex[i * 2 + 1]) return 0;
-    return hex[length * 2] == '\\0';
+    return hex[length * 2] == '\0';
 }
 int main(void) {
     uint8_t name[34], parameters[4] = {0,0,0,0}, response_parameters[2] = {0,0};
