@@ -100,6 +100,7 @@ jobs:
         run: |
           make clean all
           make host-test
+          python3 tests/test_exception_vectors.py build/orbi-kernel-aarch64.elf
       - name: Build and validate freestanding x86_64 kernel artifact
         working-directory: platforms/x86_64/kernel
         run: |
