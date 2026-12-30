@@ -91,7 +91,7 @@ jobs:
         with:
           targets: x86_64-unknown-uefi
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64 python3-virt-firmware sbsigntool dosfstools mtools
+        run: sudo apt-get update && sudo apt-get install -y clang lld libseccomp-dev qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64 sbsigntool dosfstools mtools
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
