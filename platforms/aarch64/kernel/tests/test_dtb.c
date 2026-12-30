@@ -11,11 +11,16 @@ static void prepare(void){
     put32(blob,0xd00dfeed);put32(blob+4,80);put32(blob+8,56);
     put32(blob+12,72);put32(blob+16,40);put32(blob+20,17);
     put32(blob+24,16);put32(blob+32,8);put32(blob+36,16);
+    put32(blob+56,1); /* root begin */ put32(blob+64,2); put32(blob+68,9);
     put64(blob+40,0);put64(blob+48,0);
 }
 int main(void){
     uint32_t total=0;
     prepare();assert(orbi_aarch64_dtb_header_valid(blob,80,&total)&&total==80);
+    assert(orbi_aarch64_dtb_structure_valid(blob,80));
+    prepare();put32(blob+68,7);assert(!orbi_aarch64_dtb_structure_valid(blob,80));
+    prepare();put32(blob+64,2);put32(blob+68,2);assert(!orbi_aarch64_dtb_structure_valid(blob,80));
+    prepare();put32(blob+64,9);assert(!orbi_aarch64_dtb_structure_valid(blob,80));
     assert(!orbi_aarch64_dtb_header_valid(blob,79,&total));
     assert(!orbi_aarch64_dtb_header_valid(NULL,80,&total));
     assert(!orbi_aarch64_dtb_header_valid(blob,80,NULL));
