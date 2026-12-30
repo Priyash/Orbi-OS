@@ -47,6 +47,9 @@ int main(void) {
     assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
         0x40080000,0x4000,0x40080000,0x1000,0,0));
     assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
+        0x40080000,0x4000,0x40300000,0x1000,0,0));
+    valid_map(); descriptor(1,ORBI_AARCH64_EFI_LOADER_CODE,0x40100000,2);
+    assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
         0x40080000,0x4000,0x40100000,0x2000,0,0));
     valid_map(); put32(map,7U);
     assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
