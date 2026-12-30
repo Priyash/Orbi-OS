@@ -368,9 +368,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
             if (type == 1U && (flags & 1U) && size) synchronize_instruction_cache(address, size);
         }
     }
-    g_bs->FreePool(kernel);
-    kernel = 0;
-
+    /* Keep the validated ELF buffer alive through the final memory-map
+       capture. Freeing it here would change the map and invalidate its key. */
     status = g_bs->AllocatePages(EFI_ALLOCATE_ANY_PAGES, EFI_LOADER_DATA, 16, &stack_base);
     if (EFI_ERROR(status)) return status;
     handoff = (orbi_aarch64_handoff_v2 *)zero_alloc(sizeof(*handoff));
