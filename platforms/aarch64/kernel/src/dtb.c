@@ -50,7 +50,7 @@ int orbi_aarch64_dtb_structure_valid(const void *blob,size_t available) {
     if(!orbi_aarch64_dtb_header_valid(blob,available,&total)) return 0;
     struct_off=be32(p+8); strings_off=be32(p+12);
     strings_size=be32(p+32); struct_size=be32(p+36);
-    while(pos+4U<=struct_size) {
+    while(pos<=struct_size && (size_t)(struct_size-pos)>=4U) {
         uint32_t token=be32(p+struct_off+pos);
         pos+=4U;
         if(token==1U) { /* FDT_BEGIN_NODE */
@@ -59,6 +59,7 @@ int orbi_aarch64_dtb_structure_valid(const void *blob,size_t available) {
             while(pos<struct_size && p[struct_off+pos]!=0U) ++pos;
             if(pos==struct_size) return 0;
             ++pos;
+            if(pos>SIZE_MAX-3U) return 0;
             pos=align4(pos);
             if(pos>struct_size || pos<start) return 0;
             ++depth;
@@ -68,7 +69,7 @@ int orbi_aarch64_dtb_structure_valid(const void *blob,size_t available) {
         } else if(token==3U) { /* FDT_PROP */
             uint32_t length,nameoff;
             size_t padded;
-            if(depth==0U || pos+8U>struct_size) return 0;
+            if(depth==0U || pos>struct_size || (size_t)(struct_size-pos)<8U) return 0;
             length=be32(p+struct_off+pos);
             nameoff=be32(p+struct_off+pos+4U);
             pos+=8U;
