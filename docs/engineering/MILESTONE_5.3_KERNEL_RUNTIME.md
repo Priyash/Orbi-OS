@@ -15,7 +15,7 @@
 - [ ] Implement and hardware-test x86_64 and AArch64 backend operations, including counter, timer, interrupt, CPU-local register, context switch and cache maintenance.
 - [x] Implement a common virtual-address reservation API with bounded region bookkeeping, guarded first-fit placement, W^X/device permission checks, exact release and caller-serialized mutation; implement acquire/release 32/64-bit atomics, compare-exchange, fetch-add and spinlocks.
 - [x] Implement a shared physical-page allocator over firmware-neutral usable/reserved ranges with inward usable-page rounding, outward reserved-page rounding, physical ceilings, aligned first-fit allocation, exact frees, coalescing and adversarial tests in both platform host-test targets.
-- [ ] Connect virtual reservations to real page-table map/unmap operations with rollback and TLB invalidation.
+- [x] Add checked AArch64 4KB page unmapping, preserve intermediate-table lifetime, and expose an explicit invalidation callback; provide an inner-shareable EL1 per-VA TLBI primitive and host tests for map/unmap/reuse and callback ordering. The common virtual-reservation API is not yet wired to this architecture backend.
 - [ ] Reserve kernel, stack, handoff, DTB, memory-map and page-table memory before exposing pages to the allocator.
 - [ ] Activate page tables only after proving code, active stacks, return path, vectors and handoff mappings remain valid at unchanged virtual addresses.
 - [ ] Add guard pages, per-CPU interrupt stacks and stack-overflow negative tests.
@@ -26,6 +26,6 @@
 
 ## Validation boundary
 
-The shared interfaces and host contract tests are not architecture backends. The AArch64 MMU activation routine remains linked but uncalled; the UEFI-to-kernel transfer path remains compile-time disabled. No timer interrupt, GICv3, PSCI CPU start, scheduler, context switch or user address-space isolation is claimed as working until QEMU and target evidence exists.
+The shared interfaces and host contract tests are not architecture backends. AArch64 page-table map/unmap and the per-VA TLBI primitive are implemented as a builder/backend foundation, but no production address space is activated and the common VM reservation API is not yet wired to it. The AArch64 MMU activation routine remains linked but uncalled; the UEFI-to-kernel transfer path remains compile-time disabled. No timer interrupt, GICv3, PSCI CPU start, scheduler, context switch or user address-space isolation is claimed as working until QEMU and target evidence exists.
 
 The TPM2 protected-authorization workstream remains a separate cross-cutting production security gate. Production boot stays disabled until that gate and all platform-specific trust requirements pass.
