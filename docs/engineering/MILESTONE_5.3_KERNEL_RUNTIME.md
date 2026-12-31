@@ -8,6 +8,7 @@
 - [x] Define strict capability and memory-region validation, including physical bounds, W^X and device execute denial.
 - [x] Define versioned per-CPU local state with isolated kernel/interrupt/scheduler stack ranges, online generation and bounded interrupt/preemption depths.
 - [x] Implement a bounded common virtual-address reservation allocator with page alignment, first-fit placement, guard-page reservations, permission validation, exact-release semantics and overflow/overlap adversarial tests.
+- [x] Add architecture-neutral acquire/release 32-bit and 64-bit atomic operations, compare-exchange, fetch-add and a spinlock primitive with host tests in both platform targets.
 - [x] Add CPU-local pointer set/get operations to the architecture backend contract.
 - [x] Integrate common ABI and per-CPU contract tests into both x86_64 and AArch64 host-test targets.
 - [ ] Implement and hardware-test x86_64 and AArch64 backend operations, including counter, timer, interrupt, CPU-local register, context switch and cache maintenance.
