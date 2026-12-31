@@ -26,6 +26,10 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] First-fit conventional-memory physical page allocator with outward-rounded reservations, alignment constraints, bounded extents, exact allocation tracking and merge-safe free path (AArch64 bootstrap/host-test job passed in CI run #52967545157; the overall workflow later failed in the separate x86_64 host-test stage).
 - [x] QEMU `virt` AArch64 UEFI Secure Boot smoke test: test-signed EFI app discovers the FAT boot volume, reads the kernel ELF and validates it; kernel transfer remains disabled (CI #513 passed). The test uses the package's snakeoil key only in the ephemeral CI runner, never as a production trust anchor.
 
+## Shared manifest groundwork
+
+The v1 manifest format now recognizes the x86_64 and AArch64 PE machine identifiers and exposes an explicit `parse_arch()` API. The legacy parser remains x86_64-only, preventing existing callers from silently broadening their accepted architecture. AArch64 host tests exercise both accepted machine identifiers, cross-architecture mismatch rejection, unsupported-machine rejection and canonical-message architecture binding. The AArch64 UEFI build compiles the shared manifest parser, trust-store parser and SHA-256 implementation. These objects are not yet called by `bootaa64.c`; no AArch64 manifest signature is currently verified, and the loader remains development-only with kernel transfer disabled.
+
 ## Remaining implementation
 
 ### Architecture-neutral kernel interfaces
@@ -34,13 +38,12 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] Bind AArch64 page-table physical mappings and table-pool validation to the detected CPU PARange; reject mappings beyond the hardware ceiling and test the final valid page.
 - [x] Define stable architecture-neutral interfaces for physical-page allocation, virtual-address reservations, interrupt/timer/SMP operations, atomics, context switching and cache maintenance; common host tests are wired into both platform kernel targets.
 - [ ] Separate shared kernel policy from x86_64 and AArch64 machine backends.
-- [ ] Define cross-architecture ABI and manifest tests, including rejection of
-  architecture-mismatched images.
+- [x] Extend the fixed v1 kernel-manifest wire format with architecture-scoped parsing for x86_64 (0x8664) and AArch64 (0xaa64); preserve the x86_64 compatibility parser and add cross-architecture mismatch/unsupported-machine tests.
 
 ### AArch64 UEFI loader and firmware handoff
 - [x] Build an AArch64 PE/COFF UEFI application and validate its image format.
 - [x] Discover the boot volume and read the kernel ELF through Loaded Image and Simple File System protocols.
-- [ ] Add signed manifest/trust-store parsing and authenticate the kernel before reserving or executing image segments; do not use the development signer in a production path.
+- [ ] Wire the shared architecture-scoped manifest parser and trust-store policy into the AArch64 loader, verify the Ed25519 signature and image digest, and authenticate the kernel before reserving or executing image segments; do not use the development signer in a production path.
 - [ ] Allocate every PT_LOAD range with exact physical-address semantics and
   release all allocations on any pre-handoff failure.
 - [x] Build a versioned handoff containing memory-map address/size/stride/version,
