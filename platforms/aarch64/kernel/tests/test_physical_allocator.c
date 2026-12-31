@@ -75,8 +75,12 @@ int main(void) {
                                                 reserved, 2));
     assert(orbi_aarch64_physical_available_pages(&allocator) == 93);
 
+    base = 0xdeadbeefULL;
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 0, 1, 0, &base));
+    assert(base == 0);
+    base = 0xdeadbeefULL;
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 0, 0, &base));
+    assert(base == 0);
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 3, 0, &base));
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, UINT64_MAX, 1, 0, &base));
     assert(!orbi_aarch64_physical_alloc_pages(&allocator, 1, 1,
