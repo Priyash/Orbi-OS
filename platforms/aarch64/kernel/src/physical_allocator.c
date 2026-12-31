@@ -141,7 +141,9 @@ int orbi_aarch64_physical_alloc_pages(orbi_aarch64_physical_allocator *allocator
                                       uint64_t pages, uint64_t alignment_pages,
                                       uint64_t max_address, uint64_t *physical_base) {
     uint64_t bytes, alignment;
-    if (!allocator || !physical_base || pages == 0 || alignment_pages == 0 ||
+    if (!physical_base) return 0;
+    *physical_base = 0;
+    if (!allocator || pages == 0 || alignment_pages == 0 ||
         (alignment_pages & (alignment_pages - 1U)) != 0 ||
         pages > UINT64_MAX / PAGE_BYTES ||
         alignment_pages > UINT64_MAX / PAGE_BYTES ||
