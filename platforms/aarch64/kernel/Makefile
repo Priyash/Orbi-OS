@@ -39,6 +39,8 @@ $(OUT)/physical_allocator.o: src/physical_allocator.c src/physical_allocator.h s
 $(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o linker.ld
 	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o
 host-test: | $(OUT)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_arch_contract.c -o $(OUT)/test-arch-contract
+	$(OUT)/test-arch-contract
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/dtb.c tests/test_dtb.c -o $(OUT)/test-dtb
