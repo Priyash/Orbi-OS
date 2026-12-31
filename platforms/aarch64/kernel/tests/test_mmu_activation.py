@@ -18,7 +18,7 @@ required = [
     "tbnz    x2, #37, .Lmmu_fail",
     "tbnz    x2, #39, .Lmmu_fail",
     "tbnz    x2, #59, .Lmmu_fail",
-    "tbz     x2, #23, .Lmmu_fail",
+    "tbnz    x2, #23, .Lmmu_epd1_ok",
     "mov     x5, #0xff",
     "movz    x5, #0x101d",
     "movk    x5, #0x8, lsl #16",
