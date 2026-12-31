@@ -49,6 +49,23 @@ int main(void) {
 
     assert(sizeof(orbi_arch_info) == 64U);
     assert(sizeof(orbi_arch_memory_region) == 24U);
+    {
+        orbi_arch_memory_region region = {0x1000, 0x2000, ORBI_ARCH_MEMORY_RAM,
+                                          ORBI_ARCH_MEMORY_READ | ORBI_ARCH_MEMORY_WRITE};
+        assert(orbi_arch_memory_region_validate(&region, &info));
+        region.attributes |= ORBI_ARCH_MEMORY_EXECUTE;
+        assert(!orbi_arch_memory_region_validate(&region, &info));
+        region.attributes = ORBI_ARCH_MEMORY_READ | ORBI_ARCH_MEMORY_DEVICE;
+        region.kind = ORBI_ARCH_MEMORY_MMIO;
+        assert(orbi_arch_memory_region_validate(&region, &info));
+        region.attributes = ORBI_ARCH_MEMORY_READ;
+        assert(!orbi_arch_memory_region_validate(&region, &info));
+        region.kind = ORBI_ARCH_MEMORY_RAM;
+        region.attributes = ORBI_ARCH_MEMORY_READ;
+        region.base = info.physical_address_limit - 0x1000;
+        region.bytes = 0x2000;
+        assert(!orbi_arch_memory_region_validate(&region, &info));
+    }
     assert(orbi_arch_info_validate(&info));
     assert(orbi_arch_ops_validate(&info, &ops));
     info.machine = ORBI_ARCH_MACHINE_X86_64;
