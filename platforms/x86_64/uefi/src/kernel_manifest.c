@@ -28,11 +28,18 @@ static int nonzero(const uint8_t *p, size_t n) {
 static void copy_bytes(uint8_t *dst,const uint8_t *src,size_t n) {
     size_t i; for(i=0;i<n;i++)dst[i]=src[i];
 }
+static int supported_architecture(uint32_t architecture) {
+    return architecture == ORBI_KERNEL_ARCH_X86_64 ||
+           architecture == ORBI_KERNEL_ARCH_AARCH64;
+}
 
-int orbi_kernel_manifest_parse(const uint8_t *b,size_t n,ORBI_KERNEL_MANIFEST *out) {
+int orbi_kernel_manifest_parse_arch(const uint8_t *b,size_t n,
+                                    uint32_t expected_architecture,
+                                    ORBI_KERNEL_MANIFEST *out) {
     static const uint8_t magic[8]={'O','R','B','I','K','M','F','1'};
     ORBI_KERNEL_MANIFEST parsed;
-    if(!b||!out||n!=ORBI_KERNEL_MANIFEST_BYTES)return 0;
+    if(!b||!out||!supported_architecture(expected_architecture)||
+       n!=ORBI_KERNEL_MANIFEST_BYTES)return 0;
     for(size_t i=0;i<8;i++)if(b[i]!=magic[i])return 0;
     parsed.version=read_u16(b+8);
     if(parsed.version!=ORBI_KERNEL_MANIFEST_VERSION||
@@ -44,7 +51,7 @@ int orbi_kernel_manifest_parse(const uint8_t *b,size_t n,ORBI_KERNEL_MANIFEST *o
     copy_bytes(parsed.key_id,b+40,32);
     copy_bytes(parsed.image_sha256,b+72,32);
     copy_bytes(parsed.signature,b+104,64);
-    if(parsed.architecture!=ORBI_KERNEL_ARCH_X86_64||
+    if(parsed.architecture!=expected_architecture||
        parsed.image_size==0||parsed.image_size>ORBI_KERNEL_MAX_IMAGE_BYTES||
        parsed.entry_offset>=parsed.image_size||
        !nonzero(parsed.key_id,sizeof(parsed.key_id))||
@@ -54,11 +61,15 @@ int orbi_kernel_manifest_parse(const uint8_t *b,size_t n,ORBI_KERNEL_MANIFEST *o
     return 1;
 }
 
+int orbi_kernel_manifest_parse(const uint8_t *b,size_t n,ORBI_KERNEL_MANIFEST *out) {
+    return orbi_kernel_manifest_parse_arch(b,n,ORBI_KERNEL_ARCH_X86_64,out);
+}
+
 int orbi_kernel_manifest_canonical_message(const ORBI_KERNEL_MANIFEST *m,
                                             uint8_t out[ORBI_KERNEL_MANIFEST_MESSAGE_BYTES]) {
     static const uint8_t domain[16]={'O','R','B','I','-','K','E','R','N','E','L','-','V','1',0,0};
     if(!m||!out||m->version!=ORBI_KERNEL_MANIFEST_VERSION||
-       m->architecture!=ORBI_KERNEL_ARCH_X86_64||m->image_size==0||
+       !supported_architecture(m->architecture)||m->image_size==0||
        m->image_size>ORBI_KERNEL_MAX_IMAGE_BYTES||m->entry_offset>=m->image_size||
        !nonzero(m->key_id,32)||!nonzero(m->image_sha256,32))return 0;
     copy_bytes(out,domain,16);
