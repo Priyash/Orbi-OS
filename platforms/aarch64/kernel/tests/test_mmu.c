@@ -18,6 +18,14 @@ typedef struct {
     int misalign;
 } mapping_fixture;
 
+typedef struct { unsigned calls; uint64_t last_va; } tlb_fixture;
+static void record_tlb_invalidation(void *opaque, uint64_t virtual_address) {
+    tlb_fixture *fixture = (tlb_fixture *)opaque;
+    assert(fixture != 0);
+    ++fixture->calls;
+    fixture->last_va = virtual_address;
+}
+
 static void put_map32(size_t offset, uint32_t value) {
     for (size_t i = 0; i < 4; ++i) allocator_map[offset + i] = (uint8_t)(value >> (i * 8U));
 }
@@ -167,6 +175,28 @@ int main(void) {
     assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
     assert(orbi_aarch64_mmu_map_page(&context, 0x40080000, 0x40080000,
                                      ORBI_MMU_READ | ORBI_MMU_EXECUTE));
+    {
+        tlb_fixture fixture = {0, 0};
+        assert(orbi_aarch64_mmu_set_tlb_invalidator(&context, record_tlb_invalidation, &fixture));
+        assert(orbi_aarch64_mmu_map_page(&context, 0x40100000, 0x40100000,
+                                         ORBI_MMU_READ | ORBI_MMU_WRITE));
+        assert(fixture.calls == 1 && fixture.last_va == 0x40100000);
+        assert(orbi_aarch64_mmu_translate(&context, 0x4010007f, &physical, &descriptor));
+        assert(physical == 0x4010007f);
+        assert(orbi_aarch64_mmu_unmap_page(&context, 0x40100000));
+        assert(fixture.calls == 2 && fixture.last_va == 0x40100000);
+        assert(!orbi_aarch64_mmu_translate(&context, 0x40100000, &physical, &descriptor));
+        assert(!orbi_aarch64_mmu_unmap_page(&context, 0x40100000));
+        assert(!orbi_aarch64_mmu_unmap_page(&context, 0x40100001));
+        assert(!orbi_aarch64_mmu_unmap_page(&context, ORBI_AARCH64_MMU_MAX_PHYS));
+        /* Retained intermediate tables allow safe reuse without stale walks. */
+        assert(orbi_aarch64_mmu_map_page(&context, 0x40100000, 0x40200000,
+                                         ORBI_MMU_READ | ORBI_MMU_WRITE));
+        assert(fixture.calls == 3);
+        assert(orbi_aarch64_mmu_translate(&context, 0x40100000, &physical, &descriptor));
+        assert(physical == 0x40200000);
+    }
+
     assert(orbi_aarch64_mmu_translate(&context, 0x40080088, &physical, &descriptor));
     assert(physical == 0x40080088);
     assert((descriptor & (1ULL << 53)) == 0); /* EL1 executable */
