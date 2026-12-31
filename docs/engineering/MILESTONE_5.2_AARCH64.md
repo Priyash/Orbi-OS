@@ -26,6 +26,10 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] First-fit conventional-memory physical page allocator with outward-rounded reservations, alignment constraints, bounded extents, exact allocation tracking and merge-safe free path (AArch64 bootstrap/host-test job passed in CI run #52967545157; the overall workflow later failed in the separate x86_64 host-test stage).
 - [x] QEMU `virt` AArch64 UEFI Secure Boot smoke test: test-signed EFI app discovers the FAT boot volume, reads the kernel ELF and validates it; kernel transfer remains disabled (CI #513 passed). The test uses the package's snakeoil key only in the ephemeral CI runner, never as a production trust anchor.
 
+## PSCI groundwork
+
+The AArch64 kernel now has a PSCI client boundary with SMC/HVC native invocation and host-injected calls for deterministic tests. It validates the conduit, reserved MPIDR bits and aligned 48-bit entry address, and preserves PSCI firmware return codes. This is an API and low-level call primitive only: firmware conduit discovery, secondary CPU startup sequencing, per-CPU stack handoff, GICv3 routing and timer initialization remain open.
+
 ## Shared manifest groundwork
 
 The v1 manifest format now recognizes the x86_64 and AArch64 PE machine identifiers and exposes an explicit `parse_arch()` API. The legacy parser remains x86_64-only, preventing existing callers from silently broadening their accepted architecture. AArch64 host tests exercise both accepted machine identifiers, cross-architecture mismatch rejection, unsupported-machine rejection and canonical-message architecture binding. The AArch64 UEFI build compiles the shared manifest parser, trust-store parser and SHA-256 implementation. These objects are not yet called by `bootaa64.c`; no AArch64 manifest signature is currently verified, and the loader remains development-only with kernel transfer disabled.
@@ -61,8 +65,8 @@ The v1 manifest format now recognizes the x86_64 and AArch64 PE machine identifi
 - [x] Add guarded EL1 MMU activation assembly: EL1-only, exact MAIR/TCR policy checks (both translation regions, granules, shareability/cacheability, tagging and hardware-update features), PARange/4KB support checks, IPS-width root validation, exact SCTLR set/clear masks and barrier/TLBI ordering. Cross-assembled with Clang locally; no GitHub Actions run has yet validated this change. Activation remains uncalled.
 - [ ] Integrate the conventional-memory allocator with translation-table page allocation using the detected physical-address ceiling, and reserve the kernel, stack, handoff, DTB and memory-map buffer.
 - [ ] Prove that the new tables map the executing kernel, active stack, return path and all live handoff data at unchanged virtual addresses; only then call the guarded activation routine, enable MMU and add guard pages/per-CPU stacks.
-- [ ] Implement PSCI CPU bring-up, GICv3 discovery/routing and architectural
-  timer initialization.
+- [x] Add a host-testable PSCI client for VERSION, CPU_ON 64-bit, SYSTEM_OFF and SYSTEM_RESET, with strict conduit/MPIDR/entry validation and native AArch64 SMC/HVC invocation wrappers.
+- [ ] Integrate PSCI conduit discovery and CPU_ON into secondary-core startup, then implement GICv3 discovery/routing and architectural timer initialization.
 - [ ] Add SMP, interrupt dispatch, timer tick and exception negative-path tests.
 - [x] Boot QEMU `virt` firmware to the AArch64 EFI loader and capture serial evidence; this validates loader discovery and ELF parsing only, not kernel transfer (CI #513 passed).
 - [ ] Boot the AArch64 kernel itself under QEMU `virt` with malformed-handoff,
