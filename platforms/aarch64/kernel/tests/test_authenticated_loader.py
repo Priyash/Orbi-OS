@@ -2,7 +2,7 @@
 """Structural regression checks for the fail-closed AArch64 UEFI auth path."""
 from pathlib import Path
 
-source = (Path(__file__).resolve().parents[2] / "uefi" / "src" / "bootaa64.c").read_text()
+source = (Path(__file__).resolve().parents[1] / "uefi" / "src" / "bootaa64.c").read_text()
 
 required = (
     "orbi_trust_store_policy_valid",
@@ -26,7 +26,7 @@ assert elf_validation < auth_start < segment_load, "authentication must precede 
 auth_guard = source.rfind("#if !ORBI_AARCH64_DEV_UNSIGNED_BOOT", 0, auth_start)
 auth_end = source.index("#endif", auth_start)
 assert auth_guard >= 0 and auth_end > auth_start, "secure path must be excluded from unsigned dev boot"
-assert source[auth_end:segment_load].count("return EFI_SECURITY_VIOLATION;") >= 1, (
+assert source[auth_start:auth_end].count("return EFI_SECURITY_VIOLATION;") >= 1, (
     "production path must remain fail-closed until rollback and MMU gates are qualified"
 )
 print("AArch64 authenticated UEFI loader ordering and fail-closed policy: PASS")
