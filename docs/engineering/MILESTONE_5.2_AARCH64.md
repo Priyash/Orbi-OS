@@ -32,7 +32,7 @@ The AArch64 kernel now has a PSCI client boundary with SMC/HVC native invocation
 
 ## Shared manifest groundwork
 
-The v1 manifest format now recognizes the x86_64 and AArch64 PE machine identifiers and exposes an explicit `parse_arch()` API. The legacy parser remains x86_64-only, preventing existing callers from silently broadening their accepted architecture. AArch64 host tests exercise both accepted machine identifiers, cross-architecture mismatch rejection, unsupported-machine rejection and canonical-message architecture binding. The AArch64 UEFI build compiles the shared manifest parser, trust-store parser and SHA-256 implementation. These objects are not yet called by `bootaa64.c`; no AArch64 manifest signature is currently verified, and the loader remains development-only with kernel transfer disabled.
+The v1 manifest format recognizes x86_64 and AArch64 PE machine identifiers and exposes an explicit `parse_arch()` API. The legacy parser remains x86_64-only. AArch64 host tests exercise accepted machine identifiers, cross-architecture mismatch rejection, unsupported-machine rejection and canonical-message architecture binding. `bootaa64.c` now reads the AArch64 manifest and UEFI trust-store variable, enforces Secure Boot/SetupMode/AuditMode and exact variable attributes, checks key-id/revocation policy, binds the manifest image size and entry offset to the validated ELF, checks SHA-256 and verifies the canonical Ed25519 signature with the shared strict verifier. Authentication occurs before any PT_LOAD allocation. The AArch64 UEFI target builds the shared verifier for `aarch64-unknown-uefi`; host tests cover the shared manifest and trust-store parsers. The authenticated path deliberately returns fail-closed after verification: TPM-backed rollback enforcement and the proven MMU/firmware handoff are not yet implemented, and development QEMU boot remains unsigned and non-transfer.
 
 ## Remaining implementation
 
@@ -47,7 +47,7 @@ The v1 manifest format now recognizes the x86_64 and AArch64 PE machine identifi
 ### AArch64 UEFI loader and firmware handoff
 - [x] Build an AArch64 PE/COFF UEFI application and validate its image format.
 - [x] Discover the boot volume and read the kernel ELF through Loaded Image and Simple File System protocols.
-- [ ] Wire the shared architecture-scoped manifest parser and trust-store policy into the AArch64 loader, verify the Ed25519 signature and image digest, and authenticate the kernel before reserving or executing image segments; do not use the development signer in a production path.
+- [x] Wire the shared architecture-scoped manifest parser, Secure Boot variable policy, trust-store parser, SHA-256 digest and strict Ed25519 verifier into the AArch64 UEFI loader; bind the signed entry offset to the validated ELF and authenticate before any PT_LOAD allocation. Production transfer remains blocked pending rollback/TPM and MMU handoff gates; no development signing key is accepted by this path.
 - [ ] Allocate every PT_LOAD range with exact physical-address semantics and
   release all allocations on any pre-handoff failure.
 - [x] Build a versioned handoff containing memory-map address/size/stride/version,
