@@ -45,12 +45,16 @@ int orbi_aarch64_mmu_activate_el1(uint64_t root_table_physical,
                                  uint64_t sctlr_clear_mask);
 
 
+typedef void (*orbi_aarch64_mmu_tlb_invalidate_fn)(void *context, uint64_t virtual_address);
+
 typedef struct {
     uint64_t *storage;
     uint64_t physical_base;
     uint64_t physical_limit;
     uint32_t page_capacity;
     uint32_t page_used;
+    orbi_aarch64_mmu_tlb_invalidate_fn invalidate;
+    void *invalidate_context;
 } orbi_aarch64_mmu_context;
 
 /* Storage must be page-aligned and physically contiguous. The first page is
@@ -81,6 +85,11 @@ int orbi_aarch64_mmu_init_from_allocator(
     uint64_t *pool_physical_base);
 uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context);
 uint64_t orbi_aarch64_mmu_mair_value(void);
+/* Install only after this address space is active. The callback must perform
+ * the required inner-shareable TLBI sequence for the supplied 4KB VA. */
+int orbi_aarch64_mmu_set_tlb_invalidator(orbi_aarch64_mmu_context *context,
+                                         orbi_aarch64_mmu_tlb_invalidate_fn invalidate,
+                                         void *invalidate_context);
 
 /* Maps one 4KB page in the lower 48-bit VA region. Physical mappings are
  * additionally bounded by the PARange captured at initialization. Writable+
@@ -95,6 +104,12 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
 /* Returns the translated physical address including the page offset and,
  * optionally, the raw leaf descriptor for permission/attribute inspection.
  */
+/* Clear one leaf mapping. Intermediate tables are intentionally retained so
+ * their storage is never recycled while another CPU may hold a walk reference.
+ * If an invalidator is installed, it runs after the descriptor is cleared. */
+int orbi_aarch64_mmu_unmap_page(orbi_aarch64_mmu_context *context,
+                                uint64_t virtual_address);
+
 int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
                                uint64_t virtual_address,
                                uint64_t *physical_address,
