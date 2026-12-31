@@ -71,13 +71,10 @@ orbi_aarch64_mmu_activate_el1:
     ubfx    x5, x2, #30, #2
     cmp     x5, #2
     b.ne    .Lmmu_fail
-    /* Reject address tagging, hardware AF/dirty updates and 52-bit DS. */
-    tbnz    x2, #36, .Lmmu_fail
-    tbnz    x2, #37, .Lmmu_fail
-    tbnz    x2, #38, .Lmmu_fail
-    tbnz    x2, #39, .Lmmu_fail
-    tbnz    x2, #40, .Lmmu_fail
-    tbnz    x2, #59, .Lmmu_fail
+    /* Reject every optional/extended TCR feature and every reserved
+       high bit. This policy deliberately supports only the fields above. */
+    lsr     x5, x2, #35
+    cbnz    x5, .Lmmu_fail
 
     /* Validate the requested IPS against the CPU PARange and 4KB support. */
     ubfx    x6, x2, #32, #3
