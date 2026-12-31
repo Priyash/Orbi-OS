@@ -74,6 +74,8 @@ typedef struct {
     int (*irq_end)(void *context, uint32_t irq);
     int (*cpu_start)(void *context, uint32_t cpu, uint64_t entry,
                      uint64_t stack, uint64_t argument);
+    int (*cpu_local_set)(void *context, uint64_t cpu_local_address);
+    int (*cpu_local_get)(void *context, uint64_t *cpu_local_address);
     int (*context_switch)(void *context, void *outgoing, const void *incoming);
     void (*cache_clean)(void *context, uint64_t address, uint64_t bytes);
     void (*cache_invalidate)(void *context, uint64_t address, uint64_t bytes);
