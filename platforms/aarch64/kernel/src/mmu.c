@@ -66,9 +66,10 @@ static int valid_context(const orbi_aarch64_mmu_context *context) {
         ((uintptr_t)context->storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         context->physical_base == 0 ||
         (context->physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
-        context->physical_base >= ORBI_AARCH64_MMU_MAX_PHYS) return 0;
+        context->physical_base >= context->physical_limit ||
+        context->physical_limit > ORBI_AARCH64_MMU_MAX_PHYS) return 0;
     bytes = (uint64_t)context->page_capacity * ORBI_AARCH64_MMU_PAGE_BYTES;
-    return bytes <= ORBI_AARCH64_MMU_MAX_PHYS - context->physical_base;
+    return bytes <= context->physical_limit - context->physical_base;
 }
 
 static void zero_page(uint64_t *page) {
@@ -105,6 +106,7 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
     if (!context) return 0;
     context->storage = 0;
     context->physical_base = 0;
+    context->physical_limit = 0;
     context->page_capacity = 0;
     context->page_used = 0;
     if (!storage || page_capacity == 0 ||
@@ -115,6 +117,7 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
     if (bytes > ORBI_AARCH64_MMU_MAX_PHYS - physical_base) return 0;
     context->storage = (uint64_t *)storage;
     context->physical_base = physical_base;
+    context->physical_limit = ORBI_AARCH64_MMU_MAX_PHYS;
     context->page_capacity = page_capacity;
     context->page_used = 1;
     zero_page(context->storage);
@@ -132,9 +135,11 @@ int orbi_aarch64_mmu_init_for_parange(orbi_aarch64_mmu_context *context,
     context->physical_base = 0;
     context->page_capacity = 0;
     context->page_used = 0;
-    if (limit == 0 || physical_base >= limit || bytes > limit - physical_base)
+    if (limit == 0 || physical_base >= limit || bytes > limit - physical_base ||
+        !orbi_aarch64_mmu_init(context, storage, physical_base, page_capacity))
         return 0;
-    return orbi_aarch64_mmu_init(context, storage, physical_base, page_capacity);
+    context->physical_limit = limit;
+    return 1;
 }
 
 int orbi_aarch64_mmu_init_from_allocator(
@@ -195,7 +200,7 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
 
     if (!valid_context(context) ||
         virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
-        physical_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
+        physical_address >= context->physical_limit ||
         (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         (physical_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         (permissions & ORBI_MMU_READ) == 0 ||
@@ -277,6 +282,7 @@ int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
         if ((descriptor & DESC_VALID) == 0) return 0;
         if (level == 3) {
             if ((descriptor & DESC_TABLE_OR_PAGE) == 0) return 0;
+            if ((descriptor & DESC_ADDR_MASK) >= context->physical_limit) return 0;
             *physical_address = (descriptor & DESC_ADDR_MASK) |
                                 (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U));
             if (leaf_descriptor) *leaf_descriptor = descriptor;
