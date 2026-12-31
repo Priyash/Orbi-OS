@@ -16,6 +16,7 @@ int main(void){
     f.result=0x00010001;
     assert(orbi_psci_get_version(&client,&major,&minor));
     assert(major==1&&minor==1&&f.fid==ORBI_PSCI_VERSION_FID);
+    f.result=ORBI_PSCI_SUCCESS;
     assert(orbi_psci_cpu_on(&client,0x0000000100020003ULL,0x80000,0x55)==0);
     assert(f.fid==ORBI_PSCI_CPU_ON_64_FID&&f.a0==0x0000000100020003ULL&&f.a1==0x80000&&f.a2==0x55);
     assert(orbi_psci_cpu_on(&client,0,0,0)==ORBI_PSCI_INVALID_PARAMETERS);
