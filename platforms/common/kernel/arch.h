@@ -19,6 +19,24 @@
 #define ORBI_ARCH_FEATURE_KNOWN       (ORBI_ARCH_FEATURE_TIMER | ORBI_ARCH_FEATURE_INTERRUPTS | \
                                        ORBI_ARCH_FEATURE_SMP | ORBI_ARCH_FEATURE_CACHE_MAINT)
 
+enum orbi_arch_memory_kind {
+    ORBI_ARCH_MEMORY_RAM = 1U,
+    ORBI_ARCH_MEMORY_RESERVED = 2U,
+    ORBI_ARCH_MEMORY_MMIO = 3U,
+    ORBI_ARCH_MEMORY_FIRMWARE = 4U,
+    ORBI_ARCH_MEMORY_LOADER = 5U,
+    ORBI_ARCH_MEMORY_KERNEL = 6U,
+    ORBI_ARCH_MEMORY_FRAMEBUFFER = 7U
+};
+
+#define ORBI_ARCH_MEMORY_READ       (1U << 0)
+#define ORBI_ARCH_MEMORY_WRITE      (1U << 1)
+#define ORBI_ARCH_MEMORY_EXECUTE    (1U << 2)
+#define ORBI_ARCH_MEMORY_DEVICE     (1U << 3)
+#define ORBI_ARCH_MEMORY_CACHEABLE  (1U << 4)
+#define ORBI_ARCH_MEMORY_SECURE     (1U << 5)
+#define ORBI_ARCH_MEMORY_ATTR_KNOWN ((1U << 6) - 1U)
+
 typedef struct {
     uint64_t base;
     uint64_t bytes;
@@ -89,6 +107,22 @@ static inline int orbi_arch_info_validate(const orbi_arch_info *info) {
         info->max_cpus == 0 || info->max_cpus > ORBI_ARCH_MAX_CPUS ||
         info->max_interrupts == 0 || info->max_interrupts > ORBI_ARCH_MAX_INTERRUPTS ||
         info->reserved != 0) return 0;
+    return 1;
+}
+
+static inline int orbi_arch_memory_region_validate(const orbi_arch_memory_region *region,
+                                                   const orbi_arch_info *info) {
+    if (!orbi_arch_info_validate(info) || !region || region->bytes == 0 ||
+        region->base >= info->physical_address_limit ||
+        region->bytes > info->physical_address_limit - region->base ||
+        region->kind < ORBI_ARCH_MEMORY_RAM || region->kind > ORBI_ARCH_MEMORY_FRAMEBUFFER ||
+        (region->attributes & ~ORBI_ARCH_MEMORY_ATTR_KNOWN) != 0 ||
+        (region->attributes & (ORBI_ARCH_MEMORY_WRITE | ORBI_ARCH_MEMORY_EXECUTE)) ==
+            (ORBI_ARCH_MEMORY_WRITE | ORBI_ARCH_MEMORY_EXECUTE) ||
+        ((region->attributes & ORBI_ARCH_MEMORY_DEVICE) != 0 &&
+         (region->attributes & ORBI_ARCH_MEMORY_EXECUTE) != 0) ||
+        (region->kind == ORBI_ARCH_MEMORY_MMIO &&
+         (region->attributes & ORBI_ARCH_MEMORY_DEVICE) == 0)) return 0;
     return 1;
 }
 
