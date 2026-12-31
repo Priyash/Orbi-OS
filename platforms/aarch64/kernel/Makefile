@@ -9,15 +9,16 @@ RUSTUP ?= rustup
 .PHONY: all host-test clean uefi
 all: $(OUT)/orbi-kernel-aarch64.elf uefi
 uefi: $(OUT)/BOOTAA64-DEV.EFI
-$(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.h src/memory_map.h | $(OUT)
+$(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.h src/memory_map.h $(X86_UEFI)/src/kernel_manifest.h $(X86_UEFI)/src/kernel_trust_store.h $(X86_UEFI)/src/sha256.h $(X86_UEFI)/crypto/include/orbi_ed25519.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -DORBI_AARCH64_DEV_UNSIGNED_BOOT=1 -DORBI_AARCH64_IDENTITY_MAP_HANDOFF=0 -c $< -o $@
 $(OUT)/kernel_image_uefi.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/memory_map_uefi.obj: src/memory_map.c src/memory_map.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
-# The wire-format parser and trust-store policy are shared with x86_64. The
-# architecture-specific loader must call parse_arch() with 0xaa64 before
-# signature verification; merely linking these objects does not authenticate.
+# The wire-format parser, trust-store policy, SHA-256 and strict Ed25519
+# verifier are shared with x86_64. The AArch64 loader authenticates the
+# architecture-bound manifest before any PT_LOAD allocation. Rollback/TPM
+# authorization and the MMU handoff remain fail-closed release gates.
 $(OUT)/kernel_manifest_uefi.obj: $(X86_UEFI)/src/kernel_manifest.c $(X86_UEFI)/src/kernel_manifest.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -I$(X86_UEFI)/src -c $< -o $@
 $(OUT)/kernel_trust_store_uefi.obj: $(X86_UEFI)/src/kernel_trust_store.c $(X86_UEFI)/src/kernel_trust_store.h $(X86_UEFI)/src/sha256.h | $(OUT)
@@ -77,6 +78,8 @@ host-test: | $(OUT)
 	$(OUT)/test-kernel-image
 	$(HOST_CC) -I$(X86_UEFI)/src -std=c11 -O2 -Wall -Wextra -Werror $(X86_UEFI)/src/kernel_manifest.c $(X86_UEFI)/tests/test_kernel_manifest.c -o $(OUT)/test-kernel-manifest
 	$(OUT)/test-kernel-manifest
+	$(HOST_CC) -I$(X86_UEFI)/src -std=c11 -O2 -Wall -Wextra -Werror $(X86_UEFI)/src/sha256.c $(X86_UEFI)/src/kernel_trust_store.c $(X86_UEFI)/tests/test_kernel_trust_store.c -o $(OUT)/test-kernel-trust-store
+	$(OUT)/test-kernel-trust-store
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c src/mmu.c tests/test_mmu.c -o $(OUT)/test-mmu
 	$(OUT)/test-mmu
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c tests/test_physical_allocator.c -o $(OUT)/test-physical-allocator
