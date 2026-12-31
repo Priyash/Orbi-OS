@@ -44,6 +44,10 @@ specified and tested. Signed manifest/trust-store verification, release
 rollback enforcement, final memory-map ownership checks and QEMU AArch64
 runtime memory-map/ExitBootServices handoff evidence and kernel transfer under QEMU remain mandatory before enabling transfer.
 
+## Shared architecture backend ABI
+
+`platforms/common/kernel/arch.h` defines a versioned architecture-neutral backend contract for machine identity, memory-region metadata, timer deadlines/counters, interrupt-controller operations, CPU bring-up, context switching and cache maintenance. Capability and callback tables are validated before a backend can be accepted. The AArch64 host-test target compiles and runs the ABI contract tests. Physical/virtual memory allocation and atomic primitives remain separate common-kernel interfaces and are not claimed complete by this header.
+
 ## AArch64 translation-table builder
 
 The kernel now includes a bounded 4-level, 4KB-granule translation-table
@@ -61,7 +65,7 @@ The register-policy helper now produces and host-tests MAIR_EL1, TCR_EL1 and
 SCTLR_EL1 masks for 4KB granules, a lower 48-bit VA space and 48-bit physical
 addresses and explicit little-endian EL0/EL1 state. This is a policy description only: it does not write MAIR_EL1,
 TCR_EL1, TTBR0_EL1 or SCTLR_EL1, invalidate TLBs, or switch the live firmware
-address space. The builder is not yet used by the UEFI handoff path. A guarded EL1 activation routine is linked: it checks CurrentEL, root alignment and 48-bit range, rejects overlapping SCTLR masks, programs MAIR/TCR/TTBR0, performs the required barriers and TLBI, then updates SCTLR. It checks CurrentEL, 4KB-granule support, TCR VA/IPS policy, CPU PARange, root alignment/range and disjoint SCTLR masks. It is deliberately not called until the new mappings are proven to cover the executing code, stack, return path and handoff data at unchanged virtual addresses. The page-table pool has a PARange-aware initializer so every table page fits the selected IPS width.
+address space. The builder is not yet used by the UEFI handoff path. A guarded EL1 activation routine is linked: it checks CurrentEL, root alignment and 48-bit range, rejects overlapping SCTLR masks, programs MAIR/TCR/TTBR0, performs the required barriers and TLBI, then updates SCTLR. It checks CurrentEL, 4KB-granule support, TCR VA/IPS policy, CPU PARange, root alignment/range and disjoint SCTLR masks. It is deliberately not called until the new mappings are proven to cover the executing code, stack, return path and handoff data at unchanged virtual addresses. The page-table pool has a PARange-aware initializer so every table page fits the selected IPS width. The context retains the detected physical ceiling; leaf mappings and translated leaf descriptors are rejected when they exceed it, and tests cover both the final valid 32-bit-PA page and the first invalid address.
 
 ## Physical page allocator
 
