@@ -44,10 +44,12 @@ $(OUT)/mmu.o: src/mmu.c src/mmu.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/mmu_enable.o: src/mmu_enable.S | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
+$(OUT)/psci.o: src/psci.c src/psci.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/physical_allocator.o: src/physical_allocator.c src/physical_allocator.h src/memory_map.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o linker.ld
-	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o
+$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o linker.ld
+	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o
 host-test: | $(OUT)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_arch_contract.c -o $(OUT)/test-arch-contract
 	$(OUT)/test-arch-contract
@@ -73,6 +75,8 @@ host-test: | $(OUT)
 	$(OUT)/test-mmu
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c tests/test_physical_allocator.c -o $(OUT)/test-physical-allocator
 	$(OUT)/test-physical-allocator
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/psci.c tests/test_psci.c -o $(OUT)/test-psci
+	$(OUT)/test-psci
 	python3 tests/test_mmu_activation.py
 clean:
 	rm -rf $(OUT)
