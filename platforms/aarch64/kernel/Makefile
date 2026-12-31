@@ -29,7 +29,7 @@ $(OUT)/sha256_uefi.obj: $(X86_UEFI)/src/sha256.c $(X86_UEFI)/src/sha256.h | $(OU
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -I$(X86_UEFI)/src -c $< -o $@
 $(OUT)/orbi_uefi_crypto.lib: | $(OUT)
 	$(RUSTUP) target add aarch64-unknown-uefi
-	RUSTFLAGS='--cfg curve25519_dalek_backend="serial"' CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 $(CARGO) build --manifest-path $(X86_UEFI)/crypto/Cargo.toml --release --target aarch64-unknown-uefi
+	RUSTFLAGS='--cfg curve25519_dalek_backend="serial"' CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 $(CARGO) build --manifest-path ../../../core/Cargo.toml -p orbi-uefi-crypto --release --target aarch64-unknown-uefi
 	@lib="$$(find ../../../core/target/aarch64-unknown-uefi/release -type f \( -name 'liborbi_uefi_crypto*.a' -o -name 'orbi_uefi_crypto*.lib' \) -print -quit)"; test -n "$$lib"; cp "$$lib" $@
 $(OUT)/BOOTAA64-SECURE-CHECK.EFI: $(OUT)/bootaa64_secure.obj $(OUT)/kernel_image_uefi.obj $(OUT)/memory_map_uefi.obj $(OUT)/kernel_manifest_uefi.obj $(OUT)/kernel_trust_store_uefi.obj $(OUT)/sha256_uefi.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
