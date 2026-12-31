@@ -95,6 +95,7 @@ jobs:
       - name: Run consolidated milestone validation
         working-directory: core
         run: bash scripts/validate_milestones_4_8_4_9.sh
+      # Both architecture Makefiles run the shared backend ABI and per-CPU contract host tests.
       - name: Build and test AArch64 kernel bootstrap foundation
         working-directory: platforms/aarch64/kernel
         run: |
