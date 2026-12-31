@@ -34,6 +34,36 @@ static void sort_extents(orbi_phys_allocator *a) {
         a->free_extents[j] = value;
     }
 }
+static int insert_allocation(orbi_phys_allocator *a, uint64_t base,
+                             uint64_t pages, size_t *index_out) {
+    uint64_t bytes = pages * ORBI_PHYS_PAGE_BYTES;
+    uint64_t end = base + bytes;
+    size_t index = 0;
+    if (a->allocation_count >= ORBI_PHYS_MAX_ALLOCS || pages == 0 ||
+        pages > UINT64_MAX / ORBI_PHYS_PAGE_BYTES ||
+        base >= a->physical_limit || bytes > a->physical_limit - base)
+        return 0;
+    while (index < a->allocation_count &&
+           a->allocations[index].base < base) ++index;
+    if (index > 0) {
+        uint64_t previous_end = a->allocations[index - 1].base +
+            a->allocations[index - 1].pages * ORBI_PHYS_PAGE_BYTES;
+        if (previous_end > base) return 0;
+    }
+    if (index < a->allocation_count && end > a->allocations[index].base)
+        return 0;
+    for (size_t i = a->allocation_count; i > index; --i)
+        a->allocations[i] = a->allocations[i - 1];
+    a->allocations[index] = (orbi_phys_extent){base, pages};
+    ++a->allocation_count;
+    if (index_out) *index_out = index;
+    return 1;
+}
+static void remove_allocation(orbi_phys_allocator *a, size_t index) {
+    for (size_t i = index + 1; i < a->allocation_count; ++i)
+        a->allocations[i - 1] = a->allocations[i];
+    --a->allocation_count;
+}
 static int allocator_valid(const orbi_phys_allocator *a) {
     if (!a || a->physical_limit < ORBI_PHYS_PAGE_BYTES ||
         a->physical_limit > (1ULL << 52) ||
@@ -52,18 +82,29 @@ static int allocator_valid(const orbi_phys_allocator *a) {
              a->free_extents[i - 1].pages * ORBI_PHYS_PAGE_BYTES > a->free_extents[i].base))
             return 0;
     }
-    /* Allocation records are range-checked in linear time. They are mutated
-     * only by this API, whose free-extent splitting prevents overlap. */
     for (size_t i = 0; i < a->allocation_count; ++i) {
-        uint64_t bytes;
+        uint64_t bytes, end;
         if (a->allocations[i].pages == 0 ||
             a->allocations[i].pages > UINT64_MAX / ORBI_PHYS_PAGE_BYTES ||
             (a->allocations[i].base & (ORBI_PHYS_PAGE_BYTES - 1U)) != 0)
             return 0;
         bytes = a->allocations[i].pages * ORBI_PHYS_PAGE_BYTES;
-        if (a->allocations[i].base >= a->physical_limit ||
-            bytes > a->physical_limit - a->allocations[i].base)
+        if (!checked_end(a->allocations[i].base, bytes, a->physical_limit, &end) ||
+            (i != 0 && a->allocations[i - 1].base +
+             a->allocations[i - 1].pages * ORBI_PHYS_PAGE_BYTES > a->allocations[i].base))
             return 0;
+    }
+    {
+        size_t free_index = 0, allocation_index = 0;
+        while (free_index < a->free_count && allocation_index < a->allocation_count) {
+            uint64_t free_end = a->free_extents[free_index].base +
+                a->free_extents[free_index].pages * ORBI_PHYS_PAGE_BYTES;
+            uint64_t allocation_end = a->allocations[allocation_index].base +
+                a->allocations[allocation_index].pages * ORBI_PHYS_PAGE_BYTES;
+            if (free_end <= a->allocations[allocation_index].base) ++free_index;
+            else if (allocation_end <= a->free_extents[free_index].base) ++allocation_index;
+            else return 0;
+        }
     }
     return 1;
 }
@@ -175,7 +216,8 @@ int orbi_phys_alloc_pages(orbi_phys_allocator *a, uint64_t pages,
         if (end > ceiling) continue;
         if (aligned != base && end != extent_end &&
             a->free_count >= ORBI_PHYS_MAX_EXTENTS) continue;
-        a->allocations[a->allocation_count++] = (orbi_phys_extent){aligned, pages};
+        size_t allocation_index;
+        if (!insert_allocation(a, aligned, pages, &allocation_index)) return 0;
         if (aligned == base && end == extent_end) remove_extent(a, i);
         else if (aligned == base) {
             a->free_extents[i].base = end;
@@ -184,7 +226,7 @@ int orbi_phys_alloc_pages(orbi_phys_allocator *a, uint64_t pages,
             a->free_extents[i].pages = (aligned - base) / ORBI_PHYS_PAGE_BYTES;
         } else {
             if (!insert_extent(a, i + 1, end, (extent_end - end) / ORBI_PHYS_PAGE_BYTES)) {
-                --a->allocation_count;
+                remove_allocation(a, allocation_index);
                 return 0;
             }
             a->free_extents[i].pages = (aligned - base) / ORBI_PHYS_PAGE_BYTES;
@@ -235,9 +277,7 @@ int orbi_phys_free_pages(orbi_phys_allocator *a, uint64_t physical_base,
     }
     if (!insert_extent(a, at, physical_base, pages)) return 0;
 remove_allocation:
-    for (size_t i = allocation_index + 1; i < a->allocation_count; ++i)
-        a->allocations[i - 1] = a->allocations[i];
-    --a->allocation_count;
+    remove_allocation(a, allocation_index);
     return allocator_valid(a);
 }
 uint64_t orbi_phys_available_pages(const orbi_phys_allocator *a) {
