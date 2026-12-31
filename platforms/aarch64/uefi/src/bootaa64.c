@@ -138,6 +138,7 @@ static EFI_GUID loaded_image_guid = {0x5b1b31a1,0x9562,0x11d2,{0x8e,0x3f,0x00,0x
 static EFI_GUID simple_fs_guid = {0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_CHAR16 validated_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','E','L','F',' ','v','a','l','i','d','a','t','e','d',';',' ','t','r','a','n','s','f','e','r',' ','d','i','s','a','b','l','e','d',' ','p','e','n','d','i','n','g',' ','M','M','U',' ','h','a','n','d','o','f','f','.',0};
 static EFI_CHAR16 invalid_message[] = {'O','r','b','i',' ','A','A','r','c','h','6','4',' ','U','E','F','I',':',' ','k','e','r','n','e','l',' ','E','L','F',' ','v','a','l','i','d','a','t','i','o','n',' ','f','a','i','l','e','d','.',0};
+#if !ORBI_AARCH64_DEV_UNSIGNED_BOOT
 static EFI_GUID global_variable_guid = {0x8be4df61,0x93ca,0x11d2,{0xaa,0x0d,0x00,0xe0,0x98,0x03,0x2b,0x8c}};
 static EFI_GUID orbi_trust_variable_guid = {0x4f524249,0x4b59,0x5354,{0x9a,0xc1,0x2e,0x3d,0x4f,0x52,0x42,0x49}};
 static EFI_CHAR16 secure_boot_name[] = {'S','e','c','u','r','e','B','o','o','t',0};
@@ -145,6 +146,7 @@ static EFI_CHAR16 setup_mode_name[] = {'S','e','t','u','p','M','o','d','e',0};
 static EFI_CHAR16 audit_mode_name[] = {'A','u','d','i','t','M','o','d','e',0};
 static EFI_CHAR16 trust_store_name[] = {'O','r','b','i','T','r','u','s','t','K','e','y','s',0};
 static EFI_CHAR16 manifest_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K','E','R','N','E','L','.','M','A','N',0};
+#endif
 static EFI_GUID file_info_guid = {0x09576e92,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_CHAR16 kernel_path[] = {'\\','E','F','I','\\','O','R','B','I','\\','K','E','R','N','E','L','.','E','L','F',0};
 
@@ -230,6 +232,7 @@ static EFI_STATUS read_uefi_file(EFI_HANDLE image, EFI_CHAR16 *path, uint64_t ma
 static EFI_STATUS read_kernel(EFI_HANDLE image, uint8_t **buffer, EFI_UINTN *length) {
     return read_uefi_file(image, kernel_path, ORBI_AARCH64_ELF_MAX_IMAGE_BYTES, buffer, length);
 }
+#if !ORBI_AARCH64_DEV_UNSIGNED_BOOT
 static int read_uefi_flag(EFI_RUNTIME_SERVICES *runtime, EFI_CHAR16 *name, uint8_t *value) {
     EFI_UINTN size = 1; uint32_t attributes = 0;
     EFI_STATUS status = runtime->GetVariable(name, &global_variable_guid, &attributes, &size, value);
@@ -252,7 +255,8 @@ static int load_authenticated_trust_store(EFI_SYSTEM_TABLE *system, ORBI_TRUST_S
     (void)g_bs->FreePool(bytes);return 1;
 }
 static int authenticate_kernel_manifest(EFI_HANDLE image,const uint8_t *kernel,EFI_UINTN kernel_bytes,
-                                        ORBI_TRUST_STORE *store,uint64_t *rollback_index) {
+                                        const orbi_aarch64_elf64_info *elf,ORBI_TRUST_STORE *store,
+                                        uint64_t *rollback_index) {
     uint8_t *manifest_bytes=0,digest[32],public_key[32];EFI_UINTN manifest_size=0;
     ORBI_KERNEL_MANIFEST manifest;ORBI_ED25519_PUBLIC_KEY key;ORBI_ED25519_MESSAGE message;
     ORBI_ED25519_SIGNATURE signature;EFI_STATUS status;
@@ -262,7 +266,9 @@ static int authenticate_kernel_manifest(EFI_HANDLE image,const uint8_t *kernel,E
     int valid=orbi_kernel_manifest_parse_arch(manifest_bytes,(size_t)manifest_size,
                                                ORBI_KERNEL_ARCH_AARCH64,&manifest);
     (void)g_bs->FreePool(manifest_bytes);
-    if(!valid||manifest.image_size!=(uint64_t)kernel_bytes||
+    if(!valid||!elf||elf->entry<elf->minimum_address||
+       manifest.image_size!=(uint64_t)kernel_bytes||
+       manifest.entry_offset!=elf->entry-elf->minimum_address||
        !orbi_trust_store_lookup(store,manifest.key_id,public_key)||
        !orbi_kernel_manifest_canonical_message(&manifest,message.bytes))return 0;
     orbi_sha256(kernel,(size_t)kernel_bytes,digest);
@@ -272,6 +278,7 @@ static int authenticate_kernel_manifest(EFI_HANDLE image,const uint8_t *kernel,E
     if(orbi_ed25519_verify(key,message,signature)!=1)return 0;
     *rollback_index=manifest.rollback_index;return 1;
 }
+#endif
 
 static int allocate_at(void *context, uint64_t base, uint64_t bytes) {
     EFI_PHYSICAL_ADDRESS address = base;
@@ -474,21 +481,21 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system) {
 
     status = read_kernel(image, &kernel, &kernel_bytes);
     if (EFI_ERROR(status)) { console_write(msg_read_error); return status; }
+    if (!orbi_aarch64_elf64_validate(kernel, kernel_bytes, &elf)) {
+        if (system->ConOut && system->ConOut->OutputString) system->ConOut->OutputString(system->ConOut, invalid_message);
+        g_bs->FreePool(kernel); return EFI_SECURITY_VIOLATION;
+    }
 #if !ORBI_AARCH64_DEV_UNSIGNED_BOOT
     /* Authenticate manifest, trust policy and image digest before any PT_LOAD
        allocation. Rollback/TPM and MMU handoff gates still block transfer. */
     if (!load_authenticated_trust_store(system, &trust_store) ||
-        !authenticate_kernel_manifest(image, kernel, kernel_bytes, &trust_store, &rollback_index)) {
+        !authenticate_kernel_manifest(image, kernel, kernel_bytes, &elf, &trust_store, &rollback_index)) {
         g_bs->FreePool(kernel);
         return EFI_SECURITY_VIOLATION;
     }
     g_bs->FreePool(kernel);
     return EFI_SECURITY_VIOLATION;
 #endif
-    if (!orbi_aarch64_elf64_validate(kernel, kernel_bytes, &elf)) {
-        if (system->ConOut && system->ConOut->OutputString) system->ConOut->OutputString(system->ConOut, invalid_message);
-        g_bs->FreePool(kernel); return EFI_SECURITY_VIOLATION;
-    }
     if (system->ConOut && system->ConOut->OutputString) system->ConOut->OutputString(system->ConOut, validated_message);
 #if !ORBI_AARCH64_IDENTITY_MAP_HANDOFF
     /* PE/COFF discovery, file I/O and ELF validation are implemented. Do not
