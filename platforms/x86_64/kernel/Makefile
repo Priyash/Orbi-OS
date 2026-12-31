@@ -23,6 +23,8 @@ host-test: | $(OUT)
 	$(OUT)/test-cpu-local
 	$(CLANG) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/vm_space.c ../../common/kernel/tests/test_vm_space.c -o $(OUT)/test-vm-space
 	$(OUT)/test-vm-space
+	$(CLANG) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_atomic.c -o $(OUT)/test-atomic
+	$(OUT)/test-atomic
 	$(CLANG) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
 
