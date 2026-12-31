@@ -134,6 +134,21 @@ orbi_aarch64_mmu_activate_el1:
 .Lpa_bits:
     .byte   32, 36, 40, 42, 44, 48
 
+/* Inner-shareable EL1/EL0 stage-1 invalidation for one 4KB VA.
+ * x0 is the virtual address; the operand is the VA page number. Call only
+ * after the translation regime is active and the address space is shared.
+ */
+    .global orbi_aarch64_mmu_tlbi_va
+    .type orbi_aarch64_mmu_tlbi_va, %function
+orbi_aarch64_mmu_tlbi_va:
+    dsb     ishst
+    lsr     x0, x0, #12
+    tlbi    vaae1is, x0
+    dsb     ish
+    isb
+    ret
+    .size orbi_aarch64_mmu_tlbi_va, .-orbi_aarch64_mmu_tlbi_va
+
     .global orbi_aarch64_mmu_get_hardware_parange
     .type orbi_aarch64_mmu_get_hardware_parange, %function
 orbi_aarch64_mmu_get_hardware_parange:
