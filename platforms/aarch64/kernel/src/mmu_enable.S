@@ -28,13 +28,56 @@ orbi_aarch64_mmu_activate_el1:
     lsr     x5, x0, #48
     cbnz    x5, .Lmmu_fail
 
-    /* This kernel uses TTBR0, 4KB granules and a lower 48-bit VA. */
+    /* Accept only the exact lower-48-bit, 4KB, WBWA/inner-shareable
+       translation regime produced by the kernel policy helper. */
+    mov     x5, #0xff
+    cmp     x1, x5
+    b.ne    .Lmmu_fail
     and     x5, x2, #0x3f
     cmp     x5, #16
     b.ne    .Lmmu_fail
+    ubfx    x5, x2, #8, #2
+    cmp     x5, #1
+    b.ne    .Lmmu_fail
+    ubfx    x5, x2, #10, #2
+    cmp     x5, #1
+    b.ne    .Lmmu_fail
+    ubfx    x5, x2, #12, #2
+    cmp     x5, #3
+    b.ne    .Lmmu_fail
     ubfx    x5, x2, #14, #2
     cbnz    x5, .Lmmu_fail
-    tbz     x2, #23, .Lmmu_fail
+    tbz     x2, #7, .Lmmu_epd0_ok
+    b       .Lmmu_fail
+.Lmmu_epd0_ok:
+    ubfx    x5, x2, #16, #6
+    cmp     x5, #16
+    b.ne    .Lmmu_fail
+    tbz     x2, #22, .Lmmu_a1_ok
+    b       .Lmmu_fail
+.Lmmu_a1_ok:
+    tbnz    x2, #23, .Lmmu_epd1_ok
+    b       .Lmmu_fail
+.Lmmu_epd1_ok:
+    ubfx    x5, x2, #24, #2
+    cmp     x5, #1
+    b.ne    .Lmmu_fail
+    ubfx    x5, x2, #26, #2
+    cmp     x5, #1
+    b.ne    .Lmmu_fail
+    ubfx    x5, x2, #28, #2
+    cmp     x5, #3
+    b.ne    .Lmmu_fail
+    ubfx    x5, x2, #30, #2
+    cmp     x5, #2
+    b.ne    .Lmmu_fail
+    /* Reject address tagging, hardware AF/dirty updates and 52-bit DS. */
+    tbnz    x2, #36, .Lmmu_fail
+    tbnz    x2, #37, .Lmmu_fail
+    tbnz    x2, #38, .Lmmu_fail
+    tbnz    x2, #39, .Lmmu_fail
+    tbnz    x2, #40, .Lmmu_fail
+    tbnz    x2, #59, .Lmmu_fail
 
     /* Validate the requested IPS against the CPU PARange and 4KB support. */
     ubfx    x6, x2, #32, #3
@@ -55,6 +98,13 @@ orbi_aarch64_mmu_activate_el1:
 
     and     x5, x3, x4
     cbnz    x5, .Lmmu_fail
+    movz    x5, #0x101d
+    movk    x5, #0x8, lsl #16
+    cmp     x3, x5
+    b.ne    .Lmmu_fail
+    movz    x5, #0x300, lsl #16
+    cmp     x4, x5
+    b.ne    .Lmmu_fail
 
     /* Publish page-table writes before changing the translation regime. */
     dsb     ishst
