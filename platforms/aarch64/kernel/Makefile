@@ -94,5 +94,6 @@ host-test: | $(OUT)
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/psci.c tests/test_psci.c -o $(OUT)/test-psci
 	$(OUT)/test-psci
 	python3 tests/test_mmu_activation.py
+	python3 tests/test_authenticated_loader.py
 clean:
 	rm -rf $(OUT)
