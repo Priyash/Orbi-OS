@@ -149,6 +149,18 @@ orbi_aarch64_mmu_tlbi_va:
     ret
     .size orbi_aarch64_mmu_tlbi_va, .-orbi_aarch64_mmu_tlbi_va
 
+/* C callback ABI: x0 is an opaque context (ignored), x1 is the VA. */
+    .global orbi_aarch64_mmu_tlbi_callback
+    .type orbi_aarch64_mmu_tlbi_callback, %function
+orbi_aarch64_mmu_tlbi_callback:
+    dsb     ishst
+    lsr     x1, x1, #12
+    tlbi    vaae1is, x1
+    dsb     ish
+    isb
+    ret
+    .size orbi_aarch64_mmu_tlbi_callback, .-orbi_aarch64_mmu_tlbi_callback
+
     .global orbi_aarch64_mmu_get_hardware_parange
     .type orbi_aarch64_mmu_get_hardware_parange, %function
 orbi_aarch64_mmu_get_hardware_parange:
