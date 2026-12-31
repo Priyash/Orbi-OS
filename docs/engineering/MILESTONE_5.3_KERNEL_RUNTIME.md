@@ -8,6 +8,7 @@
 - [x] Define strict capability and memory-region validation, including physical bounds, W^X and device execute denial.
 - [x] Define versioned per-CPU local state with isolated kernel/interrupt/scheduler stack ranges, online generation and bounded interrupt/preemption depths.
 - [x] Implement a bounded common virtual-address reservation allocator with page alignment, first-fit placement, guard-page reservations, permission validation, exact-release semantics and overflow/overlap adversarial tests.
+- [x] Revalidate caller-visible VM-space metadata before every reserve/allocate/release operation; reject corrupted region counts, invalid region state, unordered/overlapping reservations and malformed ranges before indexing the region array. Reserve the null page by requiring the managed virtual range to start above address zero.
 - [x] Add architecture-neutral acquire/release 32-bit and 64-bit atomic operations, compare-exchange, fetch-add and a spinlock primitive with host tests in both platform targets.
 - [x] Add CPU-local pointer set/get operations to the architecture backend contract.
 - [x] Integrate common ABI and per-CPU contract tests into both x86_64 and AArch64 host-test targets.
