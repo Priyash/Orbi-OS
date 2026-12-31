@@ -4,6 +4,7 @@
 #include "arch.h"
 
 #define ORBI_CPU_LOCAL_VERSION 1U
+#define ORBI_CPU_LOCAL_PAGE_BYTES 4096U
 #define ORBI_CPU_LOCAL_BYTES 104U
 #define ORBI_CPU_LOCAL_MAX_STACK_BYTES (1024U * 1024U)
 #define ORBI_CPU_LOCAL_MAX_INTERRUPT_DEPTH 64U
@@ -35,9 +36,9 @@ typedef struct {
 
 static inline int orbi_cpu_local_range_valid(uint64_t base, uint64_t bytes,
                                              uint64_t virtual_limit) {
-    return bytes >= 2U * ORBI_AARCH64_PAGE_BYTES &&
+    return bytes >= 2U * ORBI_CPU_LOCAL_PAGE_BYTES &&
            bytes <= ORBI_CPU_LOCAL_MAX_STACK_BYTES &&
-           (base & (ORBI_AARCH64_PAGE_BYTES - 1U)) == 0 &&
+           (base & (ORBI_CPU_LOCAL_PAGE_BYTES - 1U)) == 0 &&
            base < virtual_limit && bytes <= virtual_limit - base;
 }
 
