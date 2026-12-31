@@ -45,7 +45,6 @@ int main(void) {
 
     response[0] = 0x80; response[1] = 0x01;
     response[2] = 0; response[3] = 0; response[4] = 0; response[5] = 48;
-    response[2] = 0; response[3] = 0; response[4] = 0; response[5] = 48;
     response[10] = 0x02; response[11] = 0x00; response[12] = 0x00; response[13] = 0x01;
     response[14] = 0; response[15] = 32;
     memcpy(response + 16, nonce_newer, 32);
