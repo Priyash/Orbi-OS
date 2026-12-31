@@ -72,6 +72,16 @@ static int valid_context(const orbi_aarch64_mmu_context *context) {
     return bytes <= context->physical_limit - context->physical_base;
 }
 
+static int valid_leaf_descriptor(uint64_t descriptor, uint64_t physical_limit) {
+    const uint64_t allowed = DESC_ADDR_MASK | DESC_VALID | DESC_TABLE_OR_PAGE |
+        (7ULL << DESC_ATTR_INDEX_SHIFT) | (3ULL << 6) | (3ULL << 8) |
+        DESC_ACCESS_FLAG | DESC_NOT_GLOBAL | DESC_PXN | DESC_UXN;
+    return (descriptor & (DESC_VALID | DESC_TABLE_OR_PAGE)) ==
+               (DESC_VALID | DESC_TABLE_OR_PAGE) &&
+           (descriptor & ~allowed) == 0 &&
+           (descriptor & DESC_ADDR_MASK) < physical_limit;
+}
+
 static void zero_page(uint64_t *page) {
     for (size_t i = 0; i < ORBI_AARCH64_MMU_ENTRIES_PER_TABLE; ++i) page[i] = 0;
 }
@@ -138,6 +148,8 @@ int orbi_aarch64_mmu_init_for_parange(orbi_aarch64_mmu_context *context,
     context->physical_limit = 0;
     context->page_capacity = 0;
     context->page_used = 0;
+    context->invalidate = 0;
+    context->invalidate_context = 0;
     if (limit == 0 || physical_base >= limit || bytes > limit - physical_base ||
         !orbi_aarch64_mmu_init(context, storage, physical_base, page_capacity))
         return 0;
@@ -159,6 +171,8 @@ int orbi_aarch64_mmu_init_from_allocator(
     context->physical_limit = 0;
     context->page_capacity = 0;
     context->page_used = 0;
+    context->invalidate = 0;
+    context->invalidate_context = 0;
     if (pool_physical_base) *pool_physical_base = 0;
     limit = orbi_aarch64_mmu_physical_address_limit(parange_encoding);
     if (!allocator || !phys_to_virt || !pool_physical_base ||
@@ -304,9 +318,7 @@ int orbi_aarch64_mmu_unmap_page(orbi_aarch64_mmu_context *context,
     {
         uint16_t index = (uint16_t)((virtual_address >> 12) & 0x1ffU);
         uint64_t descriptor = table[index];
-        if ((descriptor & (DESC_VALID | DESC_TABLE_OR_PAGE)) !=
-            (DESC_VALID | DESC_TABLE_OR_PAGE) ||
-            (descriptor & DESC_ADDR_MASK) >= context->physical_limit) return 0;
+        if (!valid_leaf_descriptor(descriptor, context->physical_limit)) return 0;
         table[index] = 0;
     }
     if (context->invalidate) context->invalidate(context->invalidate_context, virtual_address);
@@ -327,8 +339,7 @@ int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
         uint64_t descriptor = table[index];
         if ((descriptor & DESC_VALID) == 0) return 0;
         if (level == 3) {
-            if ((descriptor & DESC_TABLE_OR_PAGE) == 0) return 0;
-            if ((descriptor & DESC_ADDR_MASK) >= context->physical_limit) return 0;
+            if (!valid_leaf_descriptor(descriptor, context->physical_limit)) return 0;
             *physical_address = (descriptor & DESC_ADDR_MASK) |
                                 (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U));
             if (leaf_descriptor) *leaf_descriptor = descriptor;
