@@ -82,8 +82,9 @@ int orbi_aarch64_mmu_init_from_allocator(
 uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context);
 uint64_t orbi_aarch64_mmu_mair_value(void);
 
-/* Maps one 4KB page in the lower 48-bit VA region. Writable+executable,
- * non-readable, misaligned, duplicate and out-of-range mappings are rejected.
+/* Maps one 4KB page in the lower 48-bit VA region. Physical mappings are
+ * additionally bounded by the PARange captured at initialization. Writable+
+ * executable, non-readable, misaligned, duplicate and out-of-range mappings are rejected.
  * Intermediate table allocations are rolled back if this mapping fails.
  */
 int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
