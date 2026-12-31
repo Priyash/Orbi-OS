@@ -77,6 +77,7 @@ int main(void) {
     }
     {
         orbi_aarch64_mmu_context limited;
+        uint64_t limited_physical = 0, limited_descriptor = 0;
         uint64_t limited_storage[4U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
             __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
         assert(orbi_aarch64_mmu_init_for_parange(&limited, limited_storage,
@@ -90,8 +91,8 @@ int main(void) {
         assert(limited.page_used == 1);
         assert(orbi_aarch64_mmu_map_page(&limited, 0x200000, 0xfffff000ULL,
                                          ORBI_MMU_READ));
-        assert(orbi_aarch64_mmu_translate(&limited, 0x200012, &physical, &descriptor));
-        assert(physical == 0xfffff012ULL);
+        assert(orbi_aarch64_mmu_translate(&limited, 0x200012, &limited_physical, &limited_descriptor));
+        assert(limited_physical == 0xfffff012ULL);
     }
     uint64_t physical = 0, descriptor = 0;
     assert(orbi_aarch64_mmu_init(&context, storage, 0x100000, 64));
