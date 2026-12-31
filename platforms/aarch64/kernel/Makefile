@@ -80,6 +80,9 @@ host-test: | $(OUT)
 	$(OUT)/test-kernel-manifest
 	$(HOST_CC) -I$(X86_UEFI)/src -std=c11 -O2 -Wall -Wextra -Werror $(X86_UEFI)/src/sha256.c $(X86_UEFI)/src/kernel_trust_store.c $(X86_UEFI)/tests/test_kernel_trust_store.c -o $(OUT)/test-kernel-trust-store
 	$(OUT)/test-kernel-trust-store
+	python3 tests/test_uefi_auth_source.py
+	$(HOST_CC) -I$(X86_UEFI)/src -std=c11 -O2 -Wall -Wextra -Werror $(X86_UEFI)/src/sha256.c $(X86_UEFI)/src/kernel_trust_store.c $(X86_UEFI)/tests/test_kernel_trust_store.c -o $(OUT)/test-kernel-trust-store
+	$(OUT)/test-kernel-trust-store
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c src/mmu.c tests/test_mmu.c -o $(OUT)/test-mmu
 	$(OUT)/test-mmu
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c tests/test_physical_allocator.c -o $(OUT)/test-physical-allocator
