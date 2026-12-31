@@ -7,6 +7,7 @@ int main(void) {
     orbi_vm_space space;
     uint64_t a = 0, b = 0, c = 0;
     assert(orbi_vm_space_init(&space, 0x100000, 0x2000000));
+    assert(!orbi_vm_space_init(&space, 0, 0x2000000));
     assert(!orbi_vm_space_init(&space, 0x100001, 0x2000000));
     assert(orbi_vm_space_init(&space, 0x100000, 0x2000000));
     assert(!orbi_vm_space_reserve(&space, 0x100000, 0x2000,
@@ -14,6 +15,19 @@ int main(void) {
     assert(orbi_vm_space_reserve(&space, 0x100000, 0x3000,
                                  ORBI_VM_READ | ORBI_VM_EXECUTE));
     assert(!orbi_vm_space_reserve(&space, 0x102000, 0x2000, ORBI_VM_READ));
+    {
+        size_t saved_count = space.region_count;
+        uint64_t rejected = 0xdeadbeefULL;
+        space.region_count = ORBI_VM_MAX_REGIONS + 1U;
+        assert(!orbi_vm_space_allocate(&space, 0x1000, 0x1000, 0,
+                                       ORBI_VM_READ, &rejected));
+        assert(rejected == 0);
+        assert(!orbi_vm_space_release(&space, 0x100000, 0x3000));
+        space.region_count = saved_count;
+        space.regions[0].reservation_bytes = 0;
+        assert(!orbi_vm_space_reserve(&space, 0x180000, 0x1000, ORBI_VM_READ));
+        space.regions[0].reservation_bytes = 0x3000;
+    }
     assert(!orbi_vm_space_reserve(&space, 0x1ffff00, 0x4000, ORBI_VM_READ));
     assert(orbi_vm_space_allocate(&space, 0x5000, 0x10000, 1,
                                   ORBI_VM_READ | ORBI_VM_WRITE, &a));
