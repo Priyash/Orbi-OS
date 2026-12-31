@@ -51,6 +51,11 @@ int main(void) {
     assert(sizeof(orbi_arch_memory_region) == 24U);
     assert(orbi_arch_info_validate(&info));
     assert(orbi_arch_ops_validate(&info, &ops));
+    info.machine = ORBI_ARCH_MACHINE_X86_64;
+    assert(orbi_arch_info_validate(&info));
+    info.machine = ORBI_ARCH_MACHINE_RISCV64;
+    assert(orbi_arch_info_validate(&info));
+    info.machine = ORBI_ARCH_MACHINE_AARCH64;
     ops.cpu_start = 0;
     assert(!orbi_arch_ops_validate(&info, &ops));
     ops.cpu_start = cpu_start;
