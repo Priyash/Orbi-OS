@@ -11,7 +11,25 @@ int main(void) {
     uint64_t base = 0;
     assert(orbi_phys_allocator_init(&allocator, usable, 2, reserved, 2, 1ULL << 48));
     assert(orbi_phys_available_pages(&allocator) == 93);
+    {
+        size_t saved = allocator.free_count;
+        allocator.free_count = ORBI_PHYS_MAX_EXTENTS + 1U;
+        assert(orbi_phys_available_pages(&allocator) == 0);
+        allocator.free_count = saved;
+    }
     assert(orbi_phys_alloc_pages(&allocator, 2, 4, 0, &base) && base == 0x100000);
+    {
+        size_t saved_count = allocator.allocation_count;
+        uint64_t saved_base = allocator.allocations[0].base;
+        allocator.allocations[0].base = 0x102000; /* overlaps a free extent */
+        assert(orbi_phys_available_pages(&allocator) == 0);
+        allocator.allocations[0].base = saved_base;
+        allocator.allocation_count = ORBI_PHYS_MAX_ALLOCS + 1U;
+        base = 0xdeadbeefULL;
+        assert(!orbi_phys_alloc_pages(&allocator, 1, 1, 0, &base));
+        assert(base == 0);
+        allocator.allocation_count = saved_count;
+    }
     assert(orbi_phys_alloc_pages(&allocator, 1, 1, 0x104000, &base) && base == 0x102000);
     assert(orbi_phys_alloc_pages(&allocator, 1, 1, 0x106000, &base) && base == 0x103000);
     assert(!orbi_phys_alloc_pages(&allocator, 1, 1, 0x106000, &base) && base == 0);
