@@ -30,6 +30,8 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 
 ### Architecture-neutral kernel interfaces
 - [x] Add a bounded AArch64 4-level, 4KB page-table construction API with MAIR attribute policy, access permissions, W^X enforcement and transactional allocation rollback.
+- [x] Add a shared architecture backend ABI v1 for machine identity, memory-region metadata, timer, interrupt, SMP, context-switch and cache-maintenance operations, with strict capability/ops validation and host tests.
+- [x] Bind AArch64 page-table physical mappings and table-pool validation to the detected CPU PARange; reject mappings beyond the hardware ceiling and test the final valid page.
 - [ ] Define stable interfaces for physical/virtual memory, interrupt controllers, timers, SMP, atomics, context switching and cache maintenance.
 - [ ] Separate shared kernel policy from x86_64 and AArch64 machine backends.
 - [ ] Define cross-architecture ABI and manifest tests, including rejection of
