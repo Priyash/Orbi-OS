@@ -15,6 +15,8 @@ static int cpu_start(void *ctx, uint32_t cpu, uint64_t entry,
                      uint64_t stack, uint64_t arg) {
     (void)ctx; (void)arg; return cpu != 0 && entry != 0 && stack != 0;
 }
+static int set_cpu_local(void *ctx, uint64_t address) { (void)ctx; return address != 0; }
+static int get_cpu_local(void *ctx, uint64_t *address) { (void)ctx; if (!address) return 0; *address = 0x10000; return 1; }
 static int switch_context(void *ctx, void *out, const void *in) {
     (void)ctx; return out != 0 && in != 0;
 }
@@ -42,6 +44,8 @@ int main(void) {
     ops.irq_acknowledge = irq;
     ops.irq_end = irq;
     ops.cpu_start = cpu_start;
+    ops.cpu_local_set = set_cpu_local;
+    ops.cpu_local_get = get_cpu_local;
     ops.context_switch = switch_context;
     ops.cache_clean = cache;
     ops.cache_invalidate = cache;
@@ -76,6 +80,9 @@ int main(void) {
     ops.cpu_start = 0;
     assert(!orbi_arch_ops_validate(&info, &ops));
     ops.cpu_start = cpu_start;
+    ops.cpu_local_get = 0;
+    assert(!orbi_arch_ops_validate(&info, &ops));
+    ops.cpu_local_get = get_cpu_local;
 
     info.machine = 0x8664U;
     assert(!orbi_arch_info_validate(&info));
