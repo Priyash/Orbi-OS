@@ -73,7 +73,11 @@ static inline int orbi_arch_info_validate(const orbi_arch_info *info) {
                  info->machine == ORBI_ARCH_MACHINE_RISCV64);
     if (!machine_ok || info->version != ORBI_ARCH_ABI_VERSION ||
         info->size != sizeof(*info) || info->page_bytes != 4096U ||
-        info->features == 0 || (info->features & ~ORBI_ARCH_FEATURE_KNOWN) != 0 ||
+        (info->features & (ORBI_ARCH_FEATURE_TIMER | ORBI_ARCH_FEATURE_INTERRUPTS |
+                           ORBI_ARCH_FEATURE_CACHE_MAINT)) !=
+            (ORBI_ARCH_FEATURE_TIMER | ORBI_ARCH_FEATURE_INTERRUPTS |
+             ORBI_ARCH_FEATURE_CACHE_MAINT) ||
+        (info->features & ~ORBI_ARCH_FEATURE_KNOWN) != 0 ||
         info->physical_address_limit < (1ULL << 32) ||
         !orbi_arch_is_power_of_two_u64(info->physical_address_limit) ||
         info->physical_address_limit > (1ULL << 52) ||
