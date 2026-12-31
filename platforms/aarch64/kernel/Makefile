@@ -47,6 +47,8 @@ host-test: | $(OUT)
 	$(OUT)/test-vm-space
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_atomic.c -o $(OUT)/test-atomic
 	$(OUT)/test-atomic
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/physical_pages.c ../../common/kernel/tests/test_physical_pages.c -o $(OUT)/test-physical-pages
+	$(OUT)/test-physical-pages
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/dtb.c tests/test_dtb.c -o $(OUT)/test-dtb
