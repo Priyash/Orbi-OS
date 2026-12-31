@@ -23,7 +23,7 @@ AArch64 kernel artifact is not yet bootable through UEFI or QEMU.
 - [x] Memory-map capture sizes the buffer from firmware-reported requirements with descriptor slack, revalidates ownership after stale-key retries, and avoids intervening allocation on the fast path.
 - [x] CI confirmation for handoff ABI v2, bounded map sizing and MMU permission hardening (CI #513 passed).
 - [x] CI confirmation of ARM64 PE/COFF machine type and EFI Application subsystem (CI #513 passed).
-- [x] First-fit conventional-memory physical page allocator with outward-rounded reservations, alignment constraints, bounded extents, exact allocation tracking and merge-safe free path (CI pending).
+- [x] First-fit conventional-memory physical page allocator with outward-rounded reservations, alignment constraints, bounded extents, exact allocation tracking and merge-safe free path (AArch64 bootstrap/host-test job passed in CI run #52967545157; the overall workflow later failed in the separate x86_64 host-test stage).
 - [x] QEMU `virt` AArch64 UEFI Secure Boot smoke test: test-signed EFI app discovers the FAT boot volume, reads the kernel ELF and validates it; kernel transfer remains disabled (CI #513 passed). The test uses the package's snakeoil key only in the ephemeral CI runner, never as a production trust anchor.
 
 ## Remaining implementation
