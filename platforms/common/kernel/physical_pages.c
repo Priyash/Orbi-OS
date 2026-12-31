@@ -36,13 +36,15 @@ static void sort_extents(orbi_phys_allocator *a) {
 }
 static int insert_allocation(orbi_phys_allocator *a, uint64_t base,
                              uint64_t pages, size_t *index_out) {
-    uint64_t bytes = pages * ORBI_PHYS_PAGE_BYTES;
-    uint64_t end = base + bytes;
+    uint64_t bytes, end;
     size_t index = 0;
     if (a->allocation_count >= ORBI_PHYS_MAX_ALLOCS || pages == 0 ||
-        pages > UINT64_MAX / ORBI_PHYS_PAGE_BYTES ||
-        base >= a->physical_limit || bytes > a->physical_limit - base)
+        pages > UINT64_MAX / ORBI_PHYS_PAGE_BYTES)
         return 0;
+    bytes = pages * ORBI_PHYS_PAGE_BYTES;
+    if (base >= a->physical_limit || bytes > a->physical_limit - base)
+        return 0;
+    end = base + bytes;
     while (index < a->allocation_count &&
            a->allocations[index].base < base) ++index;
     if (index > 0) {
