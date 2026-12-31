@@ -127,7 +127,6 @@ int orbi_vm_space_allocate(orbi_vm_space *space, uint64_t bytes,
         guard_pages > ORBI_VM_MAX_GUARD_PAGES || !valid_permissions(permissions) ||
         bytes > UINT64_MAX - (ORBI_VM_PAGE_BYTES - 1U)) return 0;
     rounded = (bytes + ORBI_VM_PAGE_BYTES - 1U) & ~(ORBI_VM_PAGE_BYTES - 1U);
-    if (guard_pages > UINT64_MAX / ORBI_VM_PAGE_BYTES) return 0;
     guard_bytes = (uint64_t)guard_pages * ORBI_VM_PAGE_BYTES;
     if (rounded > UINT64_MAX - guard_bytes ||
         rounded + guard_bytes > UINT64_MAX - guard_bytes) return 0;
