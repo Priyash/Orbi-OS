@@ -48,6 +48,7 @@ int orbi_aarch64_mmu_activate_el1(uint64_t root_table_physical,
 typedef struct {
     uint64_t *storage;
     uint64_t physical_base;
+    uint64_t physical_limit;
     uint32_t page_capacity;
     uint32_t page_used;
 } orbi_aarch64_mmu_context;
