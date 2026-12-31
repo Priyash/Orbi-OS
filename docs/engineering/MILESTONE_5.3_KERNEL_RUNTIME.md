@@ -13,7 +13,8 @@
 - [x] Add CPU-local pointer set/get operations to the architecture backend contract.
 - [x] Integrate common ABI and per-CPU contract tests into both x86_64 and AArch64 host-test targets.
 - [ ] Implement and hardware-test x86_64 and AArch64 backend operations, including counter, timer, interrupt, CPU-local register, context switch and cache maintenance.
-- [ ] Implement shared physical/virtual memory APIs and atomic synchronization primitives.
+- [x] Implement a common virtual-address reservation API with bounded region bookkeeping, guarded first-fit placement, W^X/device permission checks, exact release and caller-serialized mutation; implement acquire/release 32/64-bit atomics, compare-exchange, fetch-add and spinlocks.
+- [ ] Implement the common physical-page allocator and connect virtual reservations to real page-table map/unmap operations with rollback and TLB invalidation.
 - [ ] Reserve kernel, stack, handoff, DTB, memory-map and page-table memory before exposing pages to the allocator.
 - [ ] Activate page tables only after proving code, active stacks, return path, vectors and handoff mappings remain valid at unchanged virtual addresses.
 - [ ] Add guard pages, per-CPU interrupt stacks and stack-overflow negative tests.
