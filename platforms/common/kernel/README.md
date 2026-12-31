@@ -9,13 +9,17 @@ This directory contains architecture-neutral ABI definitions shared by the x86_6
 - Capability validation rejects unknown feature/attribute bits, invalid address ceilings, unsupported page sizes, invalid limits and incomplete callback tables.
 - Memory-region validation checks range overflow, physical-address ceilings, W^X, device execute denial and the MMIO device attribute.
 - `cpu_local.h` defines a versioned per-CPU record with separate kernel, interrupt and scheduler stacks, current-thread identity, online generation and bounded interrupt/preemption depth. Stack ranges must be valid and disjoint.
-- `vm_space.h/.c` manages bounded virtual-address reservations with guarded first-fit placement. It does not install PTEs; callers must serialize mutations.
+- `vm_space.h/.c` manages bounded virtual-address reservations with guarded first-fit placement.
 - `physical_pages.h/.c` provides a firmware-neutral first-fit physical page allocator. Usable ranges are rounded inward, reserved ranges outward, physical ceilings and alignment are enforced, and only exact allocations may be freed.
-- `vm_space.h/.c` provide a bounded virtual-address reservation planner with first-fit allocation, alignment, guard-page reservations, W^X/device permission checks and exact release. It does not allocate physical pages or install page-table entries.
-- `atomic.h` provides acquire/release 32-bit and 64-bit load/store, fetch-add, compare-exchange and a spinlock. Architecture-specific pause/yield hints are selected at compile time.
+- `vm_mapping.h/.c` composes virtual reservations with backend-provided contiguous physical allocation and per-page mapping callbacks. Allocation is published only after every page maps; partial failures synchronously unmap prior pages, free the physical extent and release the reservation.
+- `atomic.h` provides acquire/release 32-bit and 64-bit load/store, fetch-add, compare-exchange and a spinlock.
 
-The contract is intentionally separate from implementation. x86_64 and AArch64 backends must provide audited operations; a passing host contract test does not prove hardware behavior or a working context switch.
+## VM mapping backend contract
+
+The common adapter is architecture-neutral. Each architecture must supply callbacks for contiguous physical allocation, page mapping, synchronous TLB invalidation and exact physical release. A failed map must leave that VA unmapped; unmap and free callbacks must be infallible. If an architecture cannot guarantee those properties, it must not use this adapter.
+
+All VM-space and physical allocator mutation must be externally serialized. The adapter does not activate page tables, implement remote TLB shootdowns itself, or establish SMP-safe concurrent mapping semantics. Host tests validate transaction and rollback behavior only; they do not prove hardware page-table behavior.
 
 ## Validation
 
-Both platform kernel Makefiles compile and run the shared ABI, per-CPU, virtual-space, atomic and physical-page tests during `make host-test`. The tests exercise architecture identifiers, invalid capability tables, memory range overflow, W^X/device permissions, per-CPU stack overlap, VM metadata corruption/capacity exhaustion, guarded allocation, exact physical frees and reservation rounding.
+Both platform kernel Makefiles run the shared ABI, per-CPU, virtual-space, transactional mapping, atomic and physical-page tests. Transaction tests inject physical allocation failure and a middle-page mapping failure, then assert rollback, absence of a published reservation and exact release behavior.
