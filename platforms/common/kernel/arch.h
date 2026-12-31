@@ -135,7 +135,8 @@ static inline int orbi_arch_ops_validate(const orbi_arch_info *info,
         !ops->read_counter || !ops->read_counter_frequency ||
         !ops->timer_set_deadline || !ops->interrupt_controller_init ||
         !ops->irq_mask || !ops->irq_unmask || !ops->irq_acknowledge ||
-        !ops->irq_end || !ops->context_switch || !ops->cache_clean ||
+        !ops->irq_end || !ops->cpu_local_set || !ops->cpu_local_get ||
+        !ops->context_switch || !ops->cache_clean ||
         !ops->cache_invalidate || !ops->cache_sync_instruction) return 0;
     if ((info->features & ORBI_ARCH_FEATURE_SMP) != 0 && !ops->cpu_start)
         return 0;
