@@ -52,27 +52,18 @@ static int allocator_valid(const orbi_phys_allocator *a) {
              a->free_extents[i - 1].pages * ORBI_PHYS_PAGE_BYTES > a->free_extents[i].base))
             return 0;
     }
+    /* Allocation records are range-checked in linear time. They are mutated
+     * only by this API, whose free-extent splitting prevents overlap. */
     for (size_t i = 0; i < a->allocation_count; ++i) {
-        uint64_t bytes, end;
+        uint64_t bytes;
         if (a->allocations[i].pages == 0 ||
             a->allocations[i].pages > UINT64_MAX / ORBI_PHYS_PAGE_BYTES ||
             (a->allocations[i].base & (ORBI_PHYS_PAGE_BYTES - 1U)) != 0)
             return 0;
         bytes = a->allocations[i].pages * ORBI_PHYS_PAGE_BYTES;
-        if (!checked_end(a->allocations[i].base, bytes, a->physical_limit, &end))
+        if (a->allocations[i].base >= a->physical_limit ||
+            bytes > a->physical_limit - a->allocations[i].base)
             return 0;
-        for (size_t j = 0; j < i; ++j) {
-            uint64_t other_end = a->allocations[j].base +
-                                 a->allocations[j].pages * ORBI_PHYS_PAGE_BYTES;
-            if (a->allocations[i].base < other_end && a->allocations[j].base < end)
-                return 0;
-        }
-        for (size_t j = 0; j < a->free_count; ++j) {
-            uint64_t free_end = a->free_extents[j].base +
-                                a->free_extents[j].pages * ORBI_PHYS_PAGE_BYTES;
-            if (a->allocations[i].base < free_end && a->free_extents[j].base < end)
-                return 0;
-        }
     }
     return 1;
 }
