@@ -56,12 +56,12 @@ int orbi_psci_system_reset(const orbi_psci_client *client) {
 int64_t orbi_psci_native_invoke(void *context, uint32_t function_id,
                                 uint64_t arg0, uint64_t arg1, uint64_t arg2) {
     const orbi_psci_conduit *conduit = (const orbi_psci_conduit *)context;
+    if (!conduit) return ORBI_PSCI_INVALID_PARAMETERS;
+#if defined(__aarch64__)
     register uint64_t x0 __asm__("x0") = function_id;
     register uint64_t x1 __asm__("x1") = arg0;
     register uint64_t x2 __asm__("x2") = arg1;
     register uint64_t x3 __asm__("x3") = arg2;
-    if (!conduit) return ORBI_PSCI_INVALID_PARAMETERS;
-#if defined(__aarch64__)
     if (*conduit == ORBI_PSCI_CONDUIT_SMC)
         __asm__ volatile("smc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3) : "memory");
     else if (*conduit == ORBI_PSCI_CONDUIT_HVC)
@@ -69,7 +69,7 @@ int64_t orbi_psci_native_invoke(void *context, uint32_t function_id,
     else return ORBI_PSCI_INVALID_PARAMETERS;
     return (int64_t)x0;
 #else
-    (void)x0; (void)x1; (void)x2; (void)x3;
+    (void)function_id; (void)arg0; (void)arg1; (void)arg2;
     return ORBI_PSCI_NOT_SUPPORTED;
 #endif
 }
