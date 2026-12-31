@@ -8,9 +8,11 @@ CARGO ?= cargo
 RUSTUP ?= rustup
 .PHONY: all host-test clean uefi
 all: $(OUT)/orbi-kernel-aarch64.elf uefi
-uefi: $(OUT)/BOOTAA64-DEV.EFI
+uefi: $(OUT)/BOOTAA64-DEV.EFI $(OUT)/BOOTAA64-SECURE-CHECK.EFI
 $(OUT)/bootaa64.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.h src/memory_map.h $(X86_UEFI)/src/kernel_manifest.h $(X86_UEFI)/src/kernel_trust_store.h $(X86_UEFI)/src/sha256.h $(X86_UEFI)/crypto/include/orbi_ed25519.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -DORBI_AARCH64_DEV_UNSIGNED_BOOT=1 -DORBI_AARCH64_IDENTITY_MAP_HANDOFF=0 -c $< -o $@
+$(OUT)/bootaa64_secure.obj: ../uefi/src/bootaa64.c src/kernel_image.h src/boot_handoff.h src/memory_map.h $(X86_UEFI)/src/kernel_manifest.h $(X86_UEFI)/src/kernel_trust_store.h $(X86_UEFI)/src/sha256.h $(X86_UEFI)/crypto/include/orbi_ed25519.h | $(OUT)
+	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -DORBI_AARCH64_DEV_UNSIGNED_BOOT=0 -DORBI_AARCH64_IDENTITY_MAP_HANDOFF=0 -c $< -o $@
 $(OUT)/kernel_image_uefi.obj: src/kernel_image.c src/kernel_image.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fshort-wchar -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/memory_map_uefi.obj: src/memory_map.c src/memory_map.h | $(OUT)
@@ -29,6 +31,8 @@ $(OUT)/orbi_uefi_crypto.lib: | $(OUT)
 	$(RUSTUP) target add aarch64-unknown-uefi
 	RUSTFLAGS='--cfg curve25519_dalek_backend="serial"' CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 $(CARGO) build --manifest-path $(X86_UEFI)/crypto/Cargo.toml --release --target aarch64-unknown-uefi
 	@lib="$$(find ../../core/target/aarch64-unknown-uefi/release -type f \( -name 'liborbi_uefi_crypto*.a' -o -name 'orbi_uefi_crypto*.lib' \) -print -quit)"; test -n "$$lib"; cp "$$lib" $@
+$(OUT)/BOOTAA64-SECURE-CHECK.EFI: $(OUT)/bootaa64_secure.obj $(OUT)/kernel_image_uefi.obj $(OUT)/memory_map_uefi.obj $(OUT)/kernel_manifest_uefi.obj $(OUT)/kernel_trust_store_uefi.obj $(OUT)/sha256_uefi.obj $(OUT)/orbi_uefi_crypto.lib
+	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
 $(OUT)/BOOTAA64-DEV.EFI: $(OUT)/bootaa64.obj $(OUT)/kernel_image_uefi.obj $(OUT)/memory_map_uefi.obj $(OUT)/kernel_manifest_uefi.obj $(OUT)/kernel_trust_store_uefi.obj $(OUT)/sha256_uefi.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
 $(OUT):
