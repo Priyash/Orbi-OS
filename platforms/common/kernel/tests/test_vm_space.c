@@ -56,6 +56,21 @@ int main(void) {
                                   ORBI_VM_READ | ORBI_VM_WRITE, &c));
     assert(c == a);
     assert(space.region_count == 3);
+    {
+        orbi_vm_space full;
+        uint64_t address = 0;
+        assert(orbi_vm_space_init(&full, 0x1000, 0x1000000));
+        for (size_t i = 0; i < ORBI_VM_MAX_REGIONS; ++i) {
+            uint64_t base = 0x1000 + (uint64_t)i * 0x2000;
+            assert(orbi_vm_space_reserve(&full, base, 0x1000, ORBI_VM_READ));
+        }
+        assert(full.region_count == ORBI_VM_MAX_REGIONS);
+        assert(!orbi_vm_space_reserve(&full, 0x900000, 0x1000, ORBI_VM_READ));
+        address = 0xdeadbeefULL;
+        assert(!orbi_vm_space_allocate(&full, 0x1000, 0x1000, 0,
+                                       ORBI_VM_READ, &address));
+        assert(address == 0);
+    }
     puts("Common virtual-address reservation and guard-page tests: PASS");
     return 0;
 }
