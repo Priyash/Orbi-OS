@@ -63,12 +63,12 @@ int orbi_vm_map_release(orbi_vm_space *space,
     for (uint64_t i = pages; i != 0; --i)
         backend->unmap_page(backend->context,
                             mapping->virtual_base + (i - 1U) * ORBI_VM_PAGE_BYTES);
-    backend->free_contiguous(backend->context, mapping->physical_base, pages);
     if (!orbi_vm_space_release(space, mapping->virtual_base, mapping->bytes)) {
-        /* Corrupt metadata is fatal to the caller; never retain a reusable handle. */
+        /* Prefer a physical-page leak to reusing memory behind stale metadata. */
         mapping->active = 0;
         return 0;
     }
+    backend->free_contiguous(backend->context, mapping->physical_base, pages);
     *mapping = (orbi_vm_mapping){0};
     return 1;
 }

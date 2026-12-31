@@ -43,6 +43,13 @@ int main(void) {
     assert(m.active == 0 && space.region_count == 0);
     assert(f.maps == 3 && f.unmaps == 5 && f.frees == 2);
     assert(!orbi_vm_map_release(&space, &b, &m));
+    assert(orbi_vm_map_allocate(&space, &b, 4096, 4096, 0, ORBI_VM_READ, &m));
+    space.regions[0].mapped_bytes = 0; /* simulate corrupted reservation metadata */
+    {
+        unsigned prior_frees = f.frees;
+        assert(!orbi_vm_map_release(&space, &b, &m));
+        assert(f.frees == prior_frees && m.active == 0);
+    }
     {
         orbi_vm_mapping_backend bad = b; bad.unmap_page = 0;
         assert(!orbi_vm_map_allocate(&space, &bad, 4096, 4096, 0, ORBI_VM_READ, &m));
