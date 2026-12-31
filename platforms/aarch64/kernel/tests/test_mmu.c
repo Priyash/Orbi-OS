@@ -295,6 +295,24 @@ int main(void) {
                                           ORBI_MMU_READ));
     }
 
+    {
+        orbi_aarch64_mmu_context strict;
+        uint64_t strict_storage[8U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+            __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+        uint64_t pa = 0, leaf = 0;
+        assert(orbi_aarch64_mmu_init(&strict, strict_storage, 0x700000, 8));
+        assert(orbi_aarch64_mmu_map_page(&strict, 0x40080000, 0x40080000,
+                                         ORBI_MMU_READ | ORBI_MMU_WRITE));
+        /* root[0] -> L1[1] -> L2[0] -> L3[128]. */
+        uint64_t saved = strict_storage[1536U + 128U];
+        strict_storage[1536U + 128U] = saved | (1ULL << 55);
+        assert(!orbi_aarch64_mmu_translate(&strict, 0x40080000, &pa, &leaf));
+        assert(!orbi_aarch64_mmu_unmap_page(&strict, 0x40080000));
+        strict_storage[1536U + 128U] = saved;
+        assert(orbi_aarch64_mmu_translate(&strict, 0x40080000, &pa, &leaf));
+        assert(pa == 0x40080000);
+    }
+
     puts("AArch64 4KB page-table construction and adversarial tests: PASS");
     return 0;
 }
