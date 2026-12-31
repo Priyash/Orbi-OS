@@ -1,6 +1,8 @@
-# Milestone 5.2 — TPM2 protected authorization and production gate
+# Cross-cutting security workstream — TPM2 protected authorization and production gate
 
-**Status: TPM2 HMAC-SHA256 and KDFa primitives plus known-answer tests are implemented; StartAuthSession integration, protected NV command authorization, provisioning and hardware qualification remain open. Production boot MUST remain disabled.**
+**Status: INCOMPLETE.** TPM2 HMAC-SHA256 and KDFa primitives plus known-answer tests are implemented; StartAuthSession integration, protected NV command authorization, provisioning and hardware qualification remain open. Production boot MUST remain disabled.
+
+**Roadmap numbering:** This is a cross-cutting security gate, not roadmap Milestone 5.2. Roadmap Milestone 5.2 is the AArch64 primary platform and kernel port. The TPM gate remains active across platform milestones until the protected authorization path and hardware qualification are complete.
 
 ## Current implementation boundary
 

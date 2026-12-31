@@ -116,28 +116,16 @@ The programme is ordered by dependency and assurance, not by a conventional app 
 
 See `docs/engineering/MILESTONE_5.1.md` and `docs/engineering/PRODUCTION_GATE_REVIEW_5.0.md`.
 
-## Milestone 5.2 — TPM2 protected authorization and provisioning security
+## Cross-cutting security gate — TPM2 protected authorization and provisioning
 
 - [x] Document the password-session confidentiality limitation and explicitly retain the production boot gate.
 - [x] Specify TPM2 HMAC/policy session requirements, nonce/KDFa/cpHash/HMAC verification, key zeroization and downgrade rejection.
-- [x] Implement standalone TPM2 HMAC-SHA256 and KDFa primitives with known-answer and multi-block host tests (not yet integrated into TPM commands).\n- [ ] Implement the reviewed StartAuthSession/HMAC protected NV command path and remove plaintext NV authorization from broadly readable EFI variables.
+- [x] Implement standalone TPM2 HMAC-SHA256 and KDFa primitives with known-answer and multi-block host tests (not yet integrated into TPM commands).
+- [ ] Implement the reviewed StartAuthSession/HMAC protected NV command path and remove plaintext NV authorization from broadly readable EFI variables.
 - [ ] Deliver device-bound provisioning and rotation tooling.
 - [ ] Add deterministic TPM command transcript vectors, swtpm integration and physical TPM qualification.
 
-See `docs/engineering/MILESTONE_5.2_TPM_PROTECTED_AUTH.md`. This milestone is not complete; only the security design and gate are delivered.
-
-## Milestone 5.3 — AArch64 kernel bootstrap foundation
-
-- [x] Add a separate freestanding AArch64 ELF build target and linker layout.
-- [x] Define an 80-byte versioned AArch64 handoff ABI with kernel, stack and optional DTB ranges.
-- [x] Add a minimal AArch64 entry stub and host-tested range/overlap validation.\n- [x] Add bounded FDT v17 header, block-range, alignment and reservation-map validation.
-- [x] Validate the bounded FDT structure token stream, balanced nodes, property payload bounds and string-table references.
-- [x] Validate UEFI memory-map descriptor bounds, overlap, physical overflow and LoaderCode/LoaderData ownership for kernel, stack and optional DTB.
-- [ ] Implement AArch64 UEFI loader and firmware handoff.
-- [ ] Add memory-map ownership, page-table activation, exception vectors, GICv3, timer and PSCI.
-- [ ] Prove AArch64 QEMU `virt` boot and negative handoff rejection before claiming native boot.
-
-See `platforms/aarch64/kernel/README.md`. FDT and UEFI memory-map validation are host-tested components only; they are not yet consumed by an AArch64 UEFI loader. This remains a compile/ABI foundation, not a bootable AArch64 OS.
+See `docs/engineering/MILESTONE_5.2_TPM_PROTECTED_AUTH.md`. This cross-cutting release gate remains incomplete; production boot stays disabled until independent review and hardware qualification pass.
 
 ## Milestone 6 — Compatibility and ecosystem
 
@@ -393,12 +381,16 @@ This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.
 
 ## Milestone 5.3 — Kernel runtime, isolation and system-service foundation
 
-- [ ] Complete physical/virtual memory management, page-table activation, guarded kernel/user stacks, interrupt/exception dispatch and per-CPU state.
+- [x] Author shared architecture backend ABI v1, validated memory-region records and versioned per-CPU state contracts with host tests in both x86_64 and AArch64 targets.
+- [x] Implement common virtual-address reservation planning with alignment, guard pages, W^X/device permission validation and exact-release host tests on both architectures.
+- [ ] Integrate virtual reservations with physical page allocation and architecture page-table mapping, page-table activation, guarded kernel/user stacks, interrupt/exception dispatch and per-CPU state implementation.
 - [ ] Implement preemptive scheduler, thread/process lifecycle, address spaces, context switching, timers, SMP synchronization and crash containment.
 - [ ] Implement capability-based IPC, shared-memory mapping, notification/wait primitives, service supervisor, restart policy and bounded resource accounting.
 - [ ] Implement VFS, block-device abstraction, filesystem mount policy, storage encryption/key integration, crash consistency and recovery.
 - [ ] Implement network stack/service interfaces, time/clock service, logging/diagnostics, power/thermal policy and update/recovery service.
 - [ ] Bind native services to Trust Authority authorization, revocation, audit and signed package admission; no service receives ambient device authority.
+
+See `docs/engineering/MILESTONE_5.3_KERNEL_RUNTIME.md` for the authored interface boundary and remaining validation gates.
 
 ## Milestone 5.4 — Driver framework and hardware fabric
 

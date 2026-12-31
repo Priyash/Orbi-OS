@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static orbi_aarch64_handoff_v1 h __attribute__((aligned(16)));
+static orbi_aarch64_handoff_v2 h __attribute__((aligned(16)));
 static void prepare(void) {
     memset(&h, 0, sizeof(h));
     memcpy(h.magic, "ORBIAR64", 8);
@@ -17,6 +17,10 @@ static void prepare(void) {
     h.stack_size = 0x10000;
     h.dtb_address = 0x42000000;
     h.dtb_size = 0x10000;
+    h.memory_map_address = 0x43000000;
+    h.memory_map_size = 40U * 4U;
+    h.memory_descriptor_size = 40U;
+    h.memory_descriptor_version = 1U;
 }
 #define REJECT() assert(!orbi_aarch64_validate_handoff(&h, sizeof(h), h.stack_base + h.stack_size))
 int main(void) {
@@ -55,6 +59,19 @@ int main(void) {
     prepare(); h.dtb_address = ORBI_AARCH64_MAX_PHYS - 8; h.dtb_size = 40; REJECT();
     prepare(); h.kernel_entry = h.kernel_base + 2; REJECT();
     prepare(); h.kernel_entry = h.kernel_base + h.kernel_size; REJECT();
-    puts("AArch64 handoff adversarial tests: PASS");
+    prepare(); h.memory_map_address = 0; REJECT();
+    prepare(); h.memory_map_address++; REJECT();
+    prepare(); h.memory_map_size = 0; REJECT();
+    prepare(); h.memory_map_size = 41; REJECT();
+    prepare(); h.memory_descriptor_size = 39; REJECT();
+    prepare(); h.memory_descriptor_size = 257; REJECT();
+    prepare(); h.memory_descriptor_version = 2; REJECT();
+    prepare(); h.memory_map_size = 40U * 4097U; REJECT();
+    prepare(); h.memory_map_address = ORBI_AARCH64_MAX_PHYS - 16; REJECT();
+    prepare(); h.memory_map_address = h.kernel_base; REJECT();
+    prepare(); h.memory_map_address = h.stack_base; REJECT();
+    prepare(); h.memory_map_address = h.dtb_address; REJECT();
+    prepare(); h.memory_map_address = (uint64_t)(uintptr_t)&h; REJECT();
+    puts("AArch64 handoff v2 memory-map and adversarial tests: PASS");
     return 0;
 }

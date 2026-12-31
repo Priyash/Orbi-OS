@@ -3,8 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ORBI_AARCH64_HANDOFF_VERSION 1U
-#define ORBI_AARCH64_HANDOFF_BYTES 80U
+#define ORBI_AARCH64_HANDOFF_VERSION 2U
+#define ORBI_AARCH64_HANDOFF_BYTES 104U
 #define ORBI_AARCH64_MACHINE 0xaa64U
 #define ORBI_AARCH64_MAX_PHYS (1ULL << 48)
 #define ORBI_AARCH64_MAX_KERNEL (512ULL * 1024ULL * 1024ULL)
@@ -24,13 +24,19 @@ typedef struct {
     uint64_t stack_size;
     uint64_t dtb_address;
     uint64_t dtb_size;
-} orbi_aarch64_handoff_v1;
+    uint64_t memory_map_address;
+    uint64_t memory_map_size;
+    uint32_t memory_descriptor_size;
+    uint32_t memory_descriptor_version;
+} orbi_aarch64_handoff_v2;
 
-_Static_assert(sizeof(orbi_aarch64_handoff_v1) == ORBI_AARCH64_HANDOFF_BYTES,
-               "AArch64 handoff ABI v1 size");
-_Static_assert(offsetof(orbi_aarch64_handoff_v1, kernel_base) == 24,
+_Static_assert(sizeof(orbi_aarch64_handoff_v2) == ORBI_AARCH64_HANDOFF_BYTES,
+               "AArch64 handoff ABI v2 size");
+_Static_assert(offsetof(orbi_aarch64_handoff_v2, kernel_base) == 24,
                "AArch64 handoff kernel offset");
+_Static_assert(offsetof(orbi_aarch64_handoff_v2, memory_map_address) == 80,
+               "AArch64 handoff memory-map offset");
 
-int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v1 *handoff,
+int orbi_aarch64_validate_handoff(const orbi_aarch64_handoff_v2 *handoff,
                                   size_t bytes, uint64_t current_sp);
 #endif

@@ -54,6 +54,9 @@ int main(void) {
     valid_map(); put32(map,7U);
     assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
         0x40080000,0x4000,0x40100000,0x2000,0,0));
+    valid_map(); put32(map,16U);
+    assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
+        0x40080000,0x4000,0x40100000,0x2000,0,0));
     valid_map(); put64(map+24,UINT64_MAX);
     assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
         0x40080000,0x4000,0x40100000,0x2000,0,0));
@@ -63,6 +66,18 @@ int main(void) {
     valid_map();
     assert(!orbi_aarch64_validate_memory_map(map,3U*DESC,DESC,1,
         0x40080000,0x5000,0x40100000,0x2000,0,0));
-    puts("AArch64 UEFI memory-map ownership tests: PASS");
+    {
+        size_t capacity = 0;
+        assert(orbi_aarch64_memory_map_capacity(100U * DESC, DESC, 16U, &capacity));
+        assert(capacity == 116U * DESC);
+        assert(!orbi_aarch64_memory_map_capacity(0, DESC, 16U, &capacity));
+        assert(!orbi_aarch64_memory_map_capacity(3U * DESC + 1U, DESC, 16U, &capacity));
+        assert(!orbi_aarch64_memory_map_capacity(4090U * DESC, DESC, 16U, &capacity));
+        assert(!orbi_aarch64_memory_map_capacity(10U * DESC, DESC - 1U, 16U, &capacity));
+        assert(!orbi_aarch64_memory_map_capacity(10U * DESC, 257U, 16U, &capacity));
+        assert(!orbi_aarch64_memory_map_capacity(10U * DESC, DESC, 4096U, &capacity));
+        assert(!orbi_aarch64_memory_map_capacity(SIZE_MAX - 7U, DESC, 16U, &capacity));
+    }
+    puts("AArch64 UEFI memory-map ownership and bounded sizing tests: PASS");
     return 0;
 }

@@ -1,4 +1,4 @@
-/* AArch64 kernel entry contract v1.
+/* AArch64 kernel entry contract v2.
  * x0 = pointer to ORBIAR64 handoff, x1 = exact handoff bytes.
  * The firmware/loader must enter with a 16-byte aligned, mapped stack.
  * This remains a validation/bootstrap entry, not yet a complete boot path.
