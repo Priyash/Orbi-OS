@@ -381,12 +381,15 @@ This is a contract milestone, not a bootable-kernel release. See `MILESTONE_5.0.
 
 ## Milestone 5.3 — Kernel runtime, isolation and system-service foundation
 
-- [ ] Complete physical/virtual memory management, page-table activation, guarded kernel/user stacks, interrupt/exception dispatch and per-CPU state.
+- [x] Author shared architecture backend ABI v1, validated memory-region records and versioned per-CPU state contracts with host tests in both x86_64 and AArch64 targets.
+- [ ] Complete physical/virtual memory management, page-table activation, guarded kernel/user stacks, interrupt/exception dispatch and per-CPU state implementation.
 - [ ] Implement preemptive scheduler, thread/process lifecycle, address spaces, context switching, timers, SMP synchronization and crash containment.
 - [ ] Implement capability-based IPC, shared-memory mapping, notification/wait primitives, service supervisor, restart policy and bounded resource accounting.
 - [ ] Implement VFS, block-device abstraction, filesystem mount policy, storage encryption/key integration, crash consistency and recovery.
 - [ ] Implement network stack/service interfaces, time/clock service, logging/diagnostics, power/thermal policy and update/recovery service.
 - [ ] Bind native services to Trust Authority authorization, revocation, audit and signed package admission; no service receives ambient device authority.
+
+See `docs/engineering/MILESTONE_5.3_KERNEL_RUNTIME.md` for the authored interface boundary and remaining validation gates.
 
 ## Milestone 5.4 — Driver framework and hardware fabric
 
