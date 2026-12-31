@@ -43,6 +43,8 @@ host-test: | $(OUT)
 	$(OUT)/test-arch-contract
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_cpu_local.c -o $(OUT)/test-cpu-local
 	$(OUT)/test-cpu-local
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/vm_space.c ../../common/kernel/tests/test_vm_space.c -o $(OUT)/test-vm-space
+	$(OUT)/test-vm-space
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/dtb.c tests/test_dtb.c -o $(OUT)/test-dtb
