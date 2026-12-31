@@ -36,6 +36,16 @@ int main(void) {
     assert(orbi_vm_space_allocate(&space, 0x1000, 0x1000, 2,
                                   ORBI_VM_READ | ORBI_VM_EXECUTE, &b));
     assert(b < a); /* first-fit may use the smaller gap before the first mapping */
+    {
+        orbi_vm_region saved = space.regions[0];
+        space.regions[0].state = 0x80U;
+        assert(!orbi_vm_space_release(&space, a, 0x5000));
+        space.regions[0] = saved;
+        saved = space.regions[1];
+        space.regions[1].reservation_base = space.regions[0].reservation_base;
+        assert(!orbi_vm_space_reserve(&space, 0x180000, 0x1000, ORBI_VM_READ));
+        space.regions[1] = saved;
+    }
     assert(!orbi_vm_space_allocate(&space, 0x1000, 0x1000, 0,
                                    ORBI_VM_READ | ORBI_VM_WRITE |
                                    ORBI_VM_EXECUTE, &c));
