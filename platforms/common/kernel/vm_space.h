@@ -34,7 +34,9 @@ typedef struct {
 } orbi_vm_space;
 
 /* Manages virtual-address reservations only. It does not allocate physical
- * pages, install PTEs or imply that a mapping is active in hardware.
+ * pages, install PTEs or imply that a mapping is active in hardware. Callers
+ * must serialize all operations with a kernel lock; this metadata allocator
+ * deliberately does not hide a lock or claim SMP-safe concurrent mutation.
  */
 int orbi_vm_space_init(orbi_vm_space *space, uint64_t base, uint64_t limit);
 int orbi_vm_space_reserve(orbi_vm_space *space, uint64_t base, uint64_t bytes,
