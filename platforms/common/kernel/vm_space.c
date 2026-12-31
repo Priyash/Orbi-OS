@@ -17,6 +17,50 @@ static int checked_end(uint64_t base, uint64_t bytes, uint64_t *end) {
     *end = base + bytes;
     return 1;
 }
+
+/* Treat the public bookkeeping structure as untrusted input: every operation
+ * revalidates count, ordering, ranges and region state before indexing it. */
+static int space_valid(const orbi_vm_space *space) {
+    if (!space || space->base < ORBI_VM_PAGE_BYTES ||
+        (space->base & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+        (space->limit & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+        space->base >= space->limit || space->region_count > ORBI_VM_MAX_REGIONS)
+        return 0;
+    for (size_t i = 0; i < space->region_count; ++i) {
+        const orbi_vm_region *region = &space->regions[i];
+        uint64_t reservation_end, mapped_end, before, after;
+        if (!checked_end(region->reservation_base, region->reservation_bytes,
+                         &reservation_end) ||
+            !checked_end(region->mapped_base, region->mapped_bytes, &mapped_end) ||
+            region->reservation_base < space->base || reservation_end > space->limit ||
+            region->mapped_base < region->reservation_base ||
+            mapped_end > reservation_end ||
+            (region->reservation_base & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+            (region->reservation_bytes & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+            (region->mapped_base & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+            (region->mapped_bytes & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+            !valid_permissions(region->permissions)) return 0;
+        if (region->state == 0) {
+            if (region->mapped_base != region->reservation_base ||
+                region->mapped_bytes != region->reservation_bytes) return 0;
+        } else if (region->state == ORBI_VM_REGION_ALLOCATED) {
+            before = region->mapped_base - region->reservation_base;
+            after = reservation_end - mapped_end;
+            if (before != after || (before & (ORBI_VM_PAGE_BYTES - 1U)) != 0)
+                return 0;
+        } else {
+            return 0;
+        }
+        if (i != 0) {
+            uint64_t previous_end;
+            if (!checked_end(space->regions[i - 1].reservation_base,
+                             space->regions[i - 1].reservation_bytes,
+                             &previous_end) ||
+                previous_end > region->reservation_base) return 0;
+        }
+    }
+    return 1;
+}
 static int insert_region(orbi_vm_space *space, const orbi_vm_region *region) {
     size_t at = 0;
     uint64_t end;
@@ -45,7 +89,8 @@ int orbi_vm_space_init(orbi_vm_space *space, uint64_t base, uint64_t limit) {
     space->base = 0;
     space->limit = 0;
     space->region_count = 0;
-    if ((base & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
+    if (base < ORBI_VM_PAGE_BYTES ||
+        (base & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
         (limit & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
         base >= limit) return 0;
     space->base = base;
@@ -57,7 +102,7 @@ int orbi_vm_space_reserve(orbi_vm_space *space, uint64_t base, uint64_t bytes,
                           uint32_t permissions) {
     uint64_t end, rounded;
     orbi_vm_region region;
-    if (!space || !valid_permissions(permissions) ||
+    if (!space_valid(space) || !valid_permissions(permissions) ||
         (base & (ORBI_VM_PAGE_BYTES - 1U)) != 0 ||
         !checked_end(base, bytes, &end) || end > UINT64_MAX - (ORBI_VM_PAGE_BYTES - 1U))
         return 0;
@@ -77,7 +122,7 @@ int orbi_vm_space_allocate(orbi_vm_space *space, uint64_t bytes,
     uint64_t rounded, guard_bytes, total;
     if (!mapped_base) return 0;
     *mapped_base = 0;
-    if (!space || space->base >= space->limit || bytes == 0 ||
+    if (!space_valid(space) || bytes == 0 ||
         !power_of_two(alignment) || alignment < ORBI_VM_PAGE_BYTES ||
         guard_pages > ORBI_VM_MAX_GUARD_PAGES || !valid_permissions(permissions) ||
         bytes > UINT64_MAX - (ORBI_VM_PAGE_BYTES - 1U)) return 0;
@@ -127,7 +172,7 @@ int orbi_vm_space_allocate(orbi_vm_space *space, uint64_t bytes,
 
 int orbi_vm_space_release(orbi_vm_space *space, uint64_t mapped_base,
                           uint64_t mapped_bytes) {
-    if (!space || mapped_base == 0 || mapped_bytes == 0) return 0;
+    if (!space_valid(space) || mapped_base == 0 || mapped_bytes == 0) return 0;
     for (size_t i = 0; i < space->region_count; ++i) {
         orbi_vm_region *region = &space->regions[i];
         if (region->mapped_base == mapped_base && region->mapped_bytes == mapped_bytes &&
