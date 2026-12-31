@@ -75,6 +75,39 @@ int orbi_tpm2_session_parse_start_response(const uint8_t *response,
     return 1;
 }
 
+int orbi_tpm2_session_parse_response_auth(const uint8_t *response,
+                                          size_t response_bytes,
+                                          const uint8_t **parameters,
+                                          size_t *parameter_bytes,
+                                          uint8_t nonce_tpm[32],
+                                          uint8_t *session_attributes,
+                                          uint8_t response_hmac[32]) {
+    size_t parameter_size, offset;
+    if (!response || !parameters || !parameter_bytes || !nonce_tpm ||
+        !session_attributes || !response_hmac || response_bytes < 83U ||
+        response_bytes > ORBI_TPM2_SESSION_MAX_PARAMETERS + 83U ||
+        get_be16(response) != 0x8002U ||
+        get_be32(response + 2) != response_bytes ||
+        get_be32(response + 6) != TPM_RC_SUCCESS) return 0;
+    parameter_size = get_be32(response + 10);
+    if (parameter_size > ORBI_TPM2_SESSION_MAX_PARAMETERS ||
+        parameter_size > response_bytes - 14U) return 0;
+    offset = 14U + parameter_size;
+    if (response_bytes - offset != 69U ||
+        get_be16(response + offset) != ORBI_TPM2_SESSION_NONCE_BYTES ||
+        (response[offset + 34U] & 0x18U) != 0 ||
+        get_be16(response + offset + 35U) != ORBI_TPM2_SESSION_DIGEST_BYTES)
+        return 0;
+    *parameters = response + 14U;
+    *parameter_bytes = parameter_size;
+    for (size_t i = 0; i < ORBI_TPM2_SESSION_NONCE_BYTES; ++i)
+        nonce_tpm[i] = response[offset + 2U + i];
+    *session_attributes = response[offset + 34U];
+    for (size_t i = 0; i < ORBI_TPM2_SESSION_DIGEST_BYTES; ++i)
+        response_hmac[i] = response[offset + 37U + i];
+    return 1;
+}
+
 int orbi_tpm2_session_derive_key(const uint8_t *salt, size_t salt_bytes,
                                  const uint8_t nonce_tpm[32],
                                  const uint8_t nonce_caller[32],
