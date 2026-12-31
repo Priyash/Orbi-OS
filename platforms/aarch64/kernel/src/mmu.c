@@ -109,6 +109,8 @@ int orbi_aarch64_mmu_init(orbi_aarch64_mmu_context *context,
     context->physical_limit = 0;
     context->page_capacity = 0;
     context->page_used = 0;
+    context->invalidate = 0;
+    context->invalidate_context = 0;
     if (!storage || page_capacity == 0 ||
         ((uintptr_t)storage & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
         (physical_base & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0 ||
@@ -175,6 +177,8 @@ int orbi_aarch64_mmu_init_from_allocator(
         context->physical_limit = 0;
         context->page_capacity = 0;
         context->page_used = 0;
+        context->invalidate = 0;
+        context->invalidate_context = 0;
         return 0;
     }
     *pool_physical_base = physical_base;
@@ -188,6 +192,15 @@ uint64_t orbi_aarch64_mmu_root_physical(const orbi_aarch64_mmu_context *context)
 uint64_t orbi_aarch64_mmu_mair_value(void) {
     /* AttrIndx 0 = Normal WB RA/WA (0xff); AttrIndx 1 = Device-nGnRnE (0x00). */
     return 0x00000000000000ffULL;
+}
+
+int orbi_aarch64_mmu_set_tlb_invalidator(orbi_aarch64_mmu_context *context,
+                                         orbi_aarch64_mmu_tlb_invalidate_fn invalidate,
+                                         void *invalidate_context) {
+    if (!valid_context(context)) return 0;
+    context->invalidate = invalidate;
+    context->invalidate_context = invalidate_context;
+    return 1;
 }
 
 int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
@@ -260,6 +273,7 @@ int orbi_aarch64_mmu_map_page(orbi_aarch64_mmu_context *context,
         }
         table[index] = descriptor;
     }
+    if (context->invalidate) context->invalidate(context->invalidate_context, virtual_address);
     return 1;
 
 rollback:
@@ -268,6 +282,35 @@ rollback:
     }
     context->page_used = initial_used;
     return 0;
+}
+
+int orbi_aarch64_mmu_unmap_page(orbi_aarch64_mmu_context *context,
+                                uint64_t virtual_address) {
+    static const unsigned shifts[3] = {39U, 30U, 21U};
+    uint64_t *table;
+    if (!valid_context(context) || virtual_address >= ORBI_AARCH64_MMU_MAX_PHYS ||
+        (virtual_address & (ORBI_AARCH64_MMU_PAGE_BYTES - 1U)) != 0) return 0;
+    table = context->storage;
+    for (unsigned level = 0; level < 3; ++level) {
+        uint16_t index = (uint16_t)((virtual_address >> shifts[level]) & 0x1ffU);
+        uint64_t descriptor = table[index];
+        if ((descriptor & (DESC_VALID | DESC_TABLE_OR_PAGE)) !=
+            (DESC_VALID | DESC_TABLE_OR_PAGE) ||
+            (descriptor & ~(DESC_ADDR_MASK | DESC_VALID | DESC_TABLE_OR_PAGE)) != 0)
+            return 0;
+        table = page_pointer(context, descriptor & DESC_ADDR_MASK);
+        if (!table) return 0;
+    }
+    {
+        uint16_t index = (uint16_t)((virtual_address >> 12) & 0x1ffU);
+        uint64_t descriptor = table[index];
+        if ((descriptor & (DESC_VALID | DESC_TABLE_OR_PAGE)) !=
+            (DESC_VALID | DESC_TABLE_OR_PAGE) ||
+            (descriptor & DESC_ADDR_MASK) >= context->physical_limit) return 0;
+        table[index] = 0;
+    }
+    if (context->invalidate) context->invalidate(context->invalidate_context, virtual_address);
+    return 1;
 }
 
 int orbi_aarch64_mmu_translate(const orbi_aarch64_mmu_context *context,
