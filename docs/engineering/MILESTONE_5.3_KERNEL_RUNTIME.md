@@ -1,0 +1,26 @@
+# Milestone 5.3 — Kernel runtime, isolation and system-service foundation
+
+**Status: IN PROGRESS.** This milestone follows the AArch64 platform port (5.2). It defines the next kernel-runtime layer; no production kernel runtime or complete OS is claimed.
+
+## Authored foundation
+
+- [x] Define shared architecture backend ABI v1 for x86_64, AArch64 and experimental RISC-V machine identifiers.
+- [x] Define strict capability and memory-region validation, including physical bounds, W^X and device execute denial.
+- [x] Define versioned per-CPU local state with isolated kernel/interrupt/scheduler stack ranges, online generation and bounded interrupt/preemption depths.
+- [x] Add CPU-local pointer set/get operations to the architecture backend contract.
+- [x] Integrate common ABI and per-CPU contract tests into both x86_64 and AArch64 host-test targets.
+- [ ] Implement and hardware-test x86_64 and AArch64 backend operations, including counter, timer, interrupt, CPU-local register, context switch and cache maintenance.
+- [ ] Implement shared physical/virtual memory APIs and atomic synchronization primitives.
+- [ ] Reserve kernel, stack, handoff, DTB, memory-map and page-table memory before exposing pages to the allocator.
+- [ ] Activate page tables only after proving code, active stacks, return path, vectors and handoff mappings remain valid at unchanged virtual addresses.
+- [ ] Add guard pages, per-CPU interrupt stacks and stack-overflow negative tests.
+- [ ] Implement exception/interrupt dispatch, IRQ masking/EOI, timer tick and fault containment.
+- [ ] Implement preemptive scheduler, thread lifecycle, address spaces and audited context switching.
+- [ ] Implement capability-based IPC, shared-memory mapping, wait/notification primitives and service restart policy.
+- [ ] Add QEMU tests for timer delivery, exception dispatch, SMP startup, context switching and memory isolation.
+
+## Validation boundary
+
+The shared interfaces and host contract tests are not architecture backends. The AArch64 MMU activation routine remains linked but uncalled; the UEFI-to-kernel transfer path remains compile-time disabled. No timer interrupt, GICv3, PSCI CPU start, scheduler, context switch or user address-space isolation is claimed as working until QEMU and target evidence exists.
+
+The TPM2 protected-authorization workstream remains a separate cross-cutting production security gate. Production boot stays disabled until that gate and all platform-specific trust requirements pass.
