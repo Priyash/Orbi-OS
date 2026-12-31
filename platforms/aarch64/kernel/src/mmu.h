@@ -45,6 +45,9 @@ int orbi_aarch64_mmu_activate_el1(uint64_t root_table_physical,
                                  uint64_t sctlr_clear_mask);
 
 
+/* Hardware callback for an active inner-shareable EL1 translation regime. */
+void orbi_aarch64_mmu_tlbi_callback(void *context, uint64_t virtual_address);
+
 typedef void (*orbi_aarch64_mmu_tlb_invalidate_fn)(void *context, uint64_t virtual_address);
 
 typedef struct {
