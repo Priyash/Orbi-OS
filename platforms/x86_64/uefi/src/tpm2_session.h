@@ -30,6 +30,17 @@ int orbi_tpm2_session_parse_start_response(const uint8_t *response,
                                            uint32_t *session_handle,
                                            uint8_t nonce_tpm[32]);
 
+/* Parse the single-session authorization area of a successful TPM response.
+ * Parameter bytes are borrowed from response; all other outputs are copied.
+ */
+int orbi_tpm2_session_parse_response_auth(const uint8_t *response,
+                                          size_t response_bytes,
+                                          const uint8_t **parameters,
+                                          size_t *parameter_bytes,
+                                          uint8_t nonce_tpm[32],
+                                          uint8_t *session_attributes,
+                                          uint8_t response_hmac[32]);
+
 /* Derive sessionKey = KDFa(salt, "ATH", nonceTPM, nonceCaller, 256). The salt
  * must come from a provisioned TPM-protected salt/bind secret, not an ordinary
  * readable firmware variable.
