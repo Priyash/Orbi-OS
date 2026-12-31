@@ -1,0 +1,46 @@
+#include "../vm_space.h"
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+
+int main(void) {
+    orbi_vm_space space;
+    uint64_t a = 0, b = 0, c = 0;
+    assert(orbi_vm_space_init(&space, 0x100000, 0x2000000));
+    assert(!orbi_vm_space_init(&space, 0x100001, 0x2000000));
+    assert(!orbi_vm_space_reserve(&space, 0x100000, 0x2000,
+                                  ORBI_VM_READ | ORBI_VM_WRITE | ORBI_VM_EXECUTE));
+    assert(orbi_vm_space_reserve(&space, 0x100000, 0x3000,
+                                 ORBI_VM_READ | ORBI_VM_EXECUTE));
+    assert(!orbi_vm_space_reserve(&space, 0x102000, 0x2000, ORBI_VM_READ));
+    assert(!orbi_vm_space_reserve(&space, 0x1ffff00, 0x4000, ORBI_VM_READ));
+    assert(orbi_vm_space_allocate(&space, 0x5000, 0x10000, 1,
+                                  ORBI_VM_READ | ORBI_VM_WRITE, &a));
+    assert((a & 0xffffU) == 0);
+    assert(a >= 0x100000 + 0x3000 + ORBI_VM_PAGE_BYTES);
+    assert(orbi_vm_space_allocate(&space, 0x1000, 0x1000, 2,
+                                  ORBI_VM_READ | ORBI_VM_EXECUTE, &b));
+    assert(b > a);
+    assert(!orbi_vm_space_allocate(&space, 0x1000, 0x1000, 0,
+                                   ORBI_VM_READ | ORBI_VM_WRITE |
+                                   ORBI_VM_EXECUTE, &c));
+    assert(c == 0);
+    assert(!orbi_vm_space_allocate(&space, 0x1000, 0x1000, 17,
+                                   ORBI_VM_READ, &c));
+    assert(!orbi_vm_space_allocate(&space, UINT64_MAX, 0x1000, 0,
+                                   ORBI_VM_READ, &c));
+    assert(!orbi_vm_space_allocate(&space, 0x1000, 0x3000, 0,
+                                   ORBI_VM_READ, &c));
+    assert(!orbi_vm_space_allocate(&space, 0x1000, 0x1000, 0,
+                                   ORBI_VM_READ | ORBI_VM_DEVICE |
+                                   ORBI_VM_EXECUTE, &c));
+    assert(!orbi_vm_space_release(&space, a, 0x4000));
+    assert(orbi_vm_space_release(&space, a, 0x5000));
+    assert(!orbi_vm_space_release(&space, a, 0x5000));
+    assert(orbi_vm_space_allocate(&space, 0x5000, 0x10000, 1,
+                                  ORBI_VM_READ | ORBI_VM_WRITE, &c));
+    assert(c == a);
+    assert(space.region_count == 3);
+    puts("Common virtual-address reservation and guard-page tests: PASS");
+    return 0;
+}
