@@ -12,6 +12,9 @@ int main(void) {
     uint8_t name[34], parameters[4] = {0,0,0,0}, response_parameters[2] = {0,0};
     uint8_t session_key[32], auth[16], nonce_newer[32], nonce_older[32], cp[32], rp[32], mac[32], copy[32];
     uint8_t salt[32], response[48] = {0}, parsed_nonce[32];
+    uint8_t auth_response[85] = {0}, auth_nonce[32], auth_mac[32], auth_attributes = 0;
+    const uint8_t *auth_parameters = NULL;
+    size_t auth_parameter_bytes = 0;
     uint32_t session_handle = 0;
     name[0] = 0; name[1] = 0x0b;
     for (size_t i = 0; i < 32; ++i) {
@@ -66,6 +69,37 @@ int main(void) {
     response[13] = 0x02; response[15] = 31;
     if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
                                                &session_handle, parsed_nonce)) return 15;
+    /* Successful one-session response: 2-byte params followed by nonce, attrs and HMAC. */
+    auth_response[0] = 0x80; auth_response[1] = 0x02;
+    auth_response[5] = sizeof(auth_response);
+    auth_response[9] = 0;
+    auth_response[13] = 2;
+    auth_response[14] = 0xaa; auth_response[15] = 0x55;
+    auth_response[16] = 0; auth_response[17] = 32;
+    memcpy(auth_response + 18, nonce_newer, 32);
+    auth_response[50] = 1;
+    auth_response[51] = 0; auth_response[52] = 32;
+    memcpy(auth_response + 53, mac, 32);
+    if (!orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac) ||
+        auth_parameters != auth_response + 14 || auth_parameter_bytes != 2 ||
+        auth_parameters[0] != 0xaa || auth_attributes != 1 ||
+        memcmp(auth_nonce, nonce_newer, 32) || memcmp(auth_mac, mac, 32)) return 22;
+    auth_response[50] = 0x08;
+    if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 23;
+    auth_response[50] = 1;
+    auth_response[52] = 31;
+    if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 24;
+    auth_response[52] = 32;
+    auth_response[1] = 1;
+    if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 25;
+    auth_response[1] = 2;
+    if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response)-1,
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 26;
+
     if (!orbi_tpm2_session_derive_key(salt, sizeof(salt), nonce_newer, nonce_older, copy) ||
         !hex_eq(copy, "c6637e5fed8c1b7e5921d2f7e71cb16c78ab570702302f78c80f8502c1c86245", 32)) return 16;
     if (orbi_tpm2_session_derive_key(NULL, sizeof(salt), nonce_newer, nonce_older, copy)) return 17;
