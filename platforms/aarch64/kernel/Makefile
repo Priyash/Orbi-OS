@@ -4,6 +4,8 @@ LLD_LINK ?= lld-link
 HOST_CC ?= clang
 OUT := build
 X86_UEFI := ../../x86_64/uefi
+CARGO ?= cargo
+RUSTUP ?= rustup
 .PHONY: all host-test clean uefi
 all: $(OUT)/orbi-kernel-aarch64.elf uefi
 uefi: $(OUT)/BOOTAA64-DEV.EFI
@@ -22,7 +24,11 @@ $(OUT)/kernel_trust_store_uefi.obj: $(X86_UEFI)/src/kernel_trust_store.c $(X86_U
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -I$(X86_UEFI)/src -c $< -o $@
 $(OUT)/sha256_uefi.obj: $(X86_UEFI)/src/sha256.c $(X86_UEFI)/src/sha256.h | $(OUT)
 	$(CLANG) --target=aarch64-pc-windows-msvc -ffreestanding -fno-stack-protector -fno-builtin -Wall -Wextra -Werror -I$(X86_UEFI)/src -c $< -o $@
-$(OUT)/BOOTAA64-DEV.EFI: $(OUT)/bootaa64.obj $(OUT)/kernel_image_uefi.obj $(OUT)/memory_map_uefi.obj $(OUT)/kernel_manifest_uefi.obj $(OUT)/kernel_trust_store_uefi.obj $(OUT)/sha256_uefi.obj
+$(OUT)/orbi_uefi_crypto.lib: | $(OUT)
+	$(RUSTUP) target add aarch64-unknown-uefi
+	RUSTFLAGS='--cfg curve25519_dalek_backend="serial"' CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 $(CARGO) build --manifest-path $(X86_UEFI)/crypto/Cargo.toml --release --target aarch64-unknown-uefi
+	@lib="$$(find ../../core/target/aarch64-unknown-uefi/release -type f \( -name 'liborbi_uefi_crypto*.a' -o -name 'orbi_uefi_crypto*.lib' \) -print -quit)"; test -n "$$lib"; cp "$$lib" $@
+$(OUT)/BOOTAA64-DEV.EFI: $(OUT)/bootaa64.obj $(OUT)/kernel_image_uefi.obj $(OUT)/memory_map_uefi.obj $(OUT)/kernel_manifest_uefi.obj $(OUT)/kernel_trust_store_uefi.obj $(OUT)/sha256_uefi.obj $(OUT)/orbi_uefi_crypto.lib
 	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:arm64 /out:$@ $^
 $(OUT):
 	mkdir -p $(OUT)
