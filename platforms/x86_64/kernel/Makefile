@@ -17,6 +17,8 @@ $(OUT)/orbi-kernel.elf: $(OUT)/entry.o $(OUT)/boot_handoff.o linker.ld
 	$(LLD) -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/boot_handoff.o
 
 host-test: | $(OUT)
+	$(CLANG) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_arch_contract.c -o $(OUT)/test-arch-contract
+	$(OUT)/test-arch-contract
 	$(CLANG) -std=c11 -O2 -Wall -Wextra -Werror src/boot_handoff.c tests/test_boot_handoff.c -o $(OUT)/test-boot-handoff
 	$(OUT)/test-boot-handoff
 
