@@ -2,7 +2,7 @@
 """Structural regression checks for the fail-closed AArch64 UEFI auth path."""
 from pathlib import Path
 
-source = (Path(__file__).resolve().parents[1] / "uefi" / "src" / "bootaa64.c").read_text()
+source = (Path(__file__).resolve().parents[2] / "uefi" / "src" / "bootaa64.c").read_text()
 
 required = (
     "orbi_trust_store_policy_valid",
