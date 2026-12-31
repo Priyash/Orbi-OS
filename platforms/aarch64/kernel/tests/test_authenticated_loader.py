@@ -12,7 +12,7 @@ required = (
     "orbi_kernel_manifest_parse_arch",
     "orbi_kernel_manifest_canonical_message",
     "orbi_sha256(kernel",
-    "orbi_ed25519_verify(key, message, signature)",
+    "orbi_ed25519_verify(key,message,signature)",
     "manifest.entry_offset!=elf->entry-elf->minimum_address",
 )
 for token in required:
