@@ -86,6 +86,9 @@ int main(void) {
                                                   0x100000000ULL, 4, 0));
         assert(!orbi_aarch64_mmu_init_for_parange(&limited, limited_storage,
                                                   0x100000, 4, 7));
+        /* Failed initializations clear the context; restore a valid 32-bit-PA pool. */
+        assert(orbi_aarch64_mmu_init_for_parange(&limited, limited_storage,
+                                                 0x100000, 4, 0));
         assert(!orbi_aarch64_mmu_map_page(&limited, 0x200000, 0x100000000ULL,
                                           ORBI_MMU_READ));
         assert(limited.page_used == 1);
