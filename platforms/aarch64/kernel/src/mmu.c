@@ -133,6 +133,7 @@ int orbi_aarch64_mmu_init_for_parange(orbi_aarch64_mmu_context *context,
     if (!context) return 0;
     context->storage = 0;
     context->physical_base = 0;
+    context->physical_limit = 0;
     context->page_capacity = 0;
     context->page_used = 0;
     if (limit == 0 || physical_base >= limit || bytes > limit - physical_base ||
@@ -153,6 +154,7 @@ int orbi_aarch64_mmu_init_from_allocator(
     if (!context) return 0;
     context->storage = 0;
     context->physical_base = 0;
+    context->physical_limit = 0;
     context->page_capacity = 0;
     context->page_used = 0;
     if (pool_physical_base) *pool_physical_base = 0;
@@ -170,6 +172,7 @@ int orbi_aarch64_mmu_init_from_allocator(
                                                page_capacity);
         context->storage = 0;
         context->physical_base = 0;
+        context->physical_limit = 0;
         context->page_capacity = 0;
         context->page_used = 0;
         return 0;
