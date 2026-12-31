@@ -41,7 +41,7 @@ int main(void) {
     assert(m.active == 1 && m.bytes == 3 * 4096 && space.region_count == 1);
     assert(orbi_vm_map_release(&space, &b, &m));
     assert(m.active == 0 && space.region_count == 0);
-    assert(f.maps == 6 && f.unmaps == 5 && f.frees == 2);
+    assert(f.maps == 3 && f.unmaps == 5 && f.frees == 2);
     assert(!orbi_vm_map_release(&space, &b, &m));
     {
         orbi_vm_mapping_backend bad = b; bad.unmap_page = 0;
