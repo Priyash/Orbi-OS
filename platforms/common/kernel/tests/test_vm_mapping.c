@@ -53,7 +53,7 @@ int main(void) {
     {
         orbi_vm_mapping_backend bad = b; bad.unmap_page = 0;
         assert(!orbi_vm_map_allocate(&space, &bad, 4096, 4096, 0, ORBI_VM_READ, &m));
-        assert(space.region_count == 0);
+        assert(space.region_count == 1); /* prior deliberately corrupted region remains quarantined */
     }
     puts("Common VM transactional mapping tests: PASS");
     return 0;
