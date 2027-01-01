@@ -9,6 +9,7 @@
 #define ORBI_TPM2_SESSION_MAX_PARAMETERS 1024U
 #define ORBI_TPM2_SESSION_MAX_AUTH_BYTES 32U
 #define ORBI_TPM2_SESSION_MAX_SALT_BYTES 64U
+#define ORBI_TPM2_SESSION_COMMAND_AUTH_BYTES 73U
 
 /* TPM 2.0 cpHash/rpHash for SHA-256 sessions. Names are the complete TPM2B_NAME
  * payload (without its two-byte size prefix); parameters likewise exclude
@@ -63,6 +64,19 @@ int orbi_tpm2_session_hmac_sha256(const uint8_t session_key[32],
                                   uint8_t session_attributes,
                                   uint8_t hmac[32]);
 int orbi_tpm2_session_hmac_equal(const uint8_t a[32], const uint8_t b[32]);
+
+/* Marshal a TPM2B_NONCE + attributes + TPM2B_HMAC command authorization
+ * area for one HMAC session. auth_area is exactly 73 bytes. */
+int orbi_tpm2_session_build_command_auth(uint32_t session_handle,
+                                         const uint8_t *name, size_t name_bytes,
+                                         uint32_t command_code,
+                                         const uint8_t *parameters, size_t parameter_bytes,
+                                         const uint8_t session_key[32],
+                                         const uint8_t *auth_value, size_t auth_bytes,
+                                         const uint8_t nonce_caller[32],
+                                         const uint8_t nonce_tpm[32],
+                                         uint8_t session_attributes,
+                                         uint8_t auth_area[ORBI_TPM2_SESSION_COMMAND_AUTH_BYTES]);
 
 /* Verify the response HMAC over rpHash and the TPM-defined nonce order before
  * response parameters are trusted. Returns false on any malformed input or

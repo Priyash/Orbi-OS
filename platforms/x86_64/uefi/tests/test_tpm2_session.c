@@ -13,6 +13,7 @@ int main(void) {
     uint8_t session_key[32], auth[16], nonce_newer[32], nonce_older[32], cp[32], rp[32], mac[32], copy[32];
     uint8_t salt[32], response[48] = {0}, parsed_nonce[32], verified_mac[32], response_hash[32];
     uint8_t auth_response[85] = {0}, auth_nonce[32], auth_mac[32], auth_attributes = 0;
+    uint8_t command_auth[ORBI_TPM2_SESSION_COMMAND_AUTH_BYTES] = {0};
     const uint8_t *auth_parameters = NULL;
     size_t auth_parameter_bytes = 0;
     uint32_t session_handle = 0;
@@ -29,6 +30,20 @@ int main(void) {
         !hex_eq(cp, "4cbe1b8ca4ad0045dd876ef2828809a63b8b23af504d189f5c27bc136796b162", 32)) return 1;
     if (!orbi_tpm2_rphash_sha256(0, 0x134, response_parameters, sizeof(response_parameters), rp) ||
         !hex_eq(rp, "2f988b85899d9da6f2c1cd1ddc8414e3a21234e3bc567dad56ff31d1f6fca4f1", 32)) return 2;
+    if (!orbi_tpm2_session_build_command_auth(0x02000001U, name, sizeof(name),
+            0x134, parameters, sizeof(parameters), session_key, auth, sizeof(auth),
+            nonce_newer, nonce_older, 1, command_auth) ||
+        command_auth[0] != 0x02 || command_auth[3] != 0x01 ||
+        command_auth[5] != 32 || memcmp(command_auth + 6, nonce_newer, 32) ||
+        command_auth[38] != 1 || command_auth[40] != 32 ||
+        !hex_eq(command_auth + 41,
+            "99bd4322f84967e376cbe89326c6f999ffcb727b63e4f6e5d0c31929e146a369", 32)) return 34;
+    if (orbi_tpm2_session_build_command_auth(0x03000001U, name, sizeof(name),
+            0x134, parameters, sizeof(parameters), session_key, auth, sizeof(auth),
+            nonce_newer, nonce_older, 1, command_auth)) return 35;
+    if (orbi_tpm2_session_build_command_auth(0x02000001U, name, sizeof(name),
+            0x134, parameters, sizeof(parameters), session_key, auth, sizeof(auth),
+            nonce_newer, nonce_older, 0x18, command_auth)) return 36;
     if (!orbi_tpm2_session_hmac_sha256(session_key, auth, sizeof(auth), cp,
                                        nonce_newer, nonce_older, 1, mac) ||
         !hex_eq(mac, "99bd4322f84967e376cbe89326c6f999ffcb727b63e4f6e5d0c31929e146a369", 32)) return 3;
