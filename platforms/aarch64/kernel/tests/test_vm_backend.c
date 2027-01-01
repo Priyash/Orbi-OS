@@ -8,6 +8,8 @@
 static uint8_t memory_map[DESC_BYTES];
 static uint64_t page_tables[32U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
     __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
+static uint64_t constrained_tables[4U * ORBI_AARCH64_MMU_ENTRIES_PER_TABLE]
+    __attribute__((aligned(ORBI_AARCH64_MMU_PAGE_BYTES)));
 static void put32(size_t o, uint32_t v) {
     for (size_t i=0;i<4;i++) memory_map[o+i]=(uint8_t)(v>>(i*8U));
 }
@@ -47,6 +49,33 @@ int main(void) {
     assert(invalidations==4); /* two map maintenance callbacks + two unmaps */
     assert(orbi_aarch64_physical_available_pages(&allocator)==available);
     assert(!context.poisoned);
+    /* Force a second-page page-table allocation failure across a 2MB boundary.
+       The first page must be unmapped and its physical allocation reclaimed. */
+    {
+        orbi_aarch64_physical_allocator allocator2;
+        orbi_aarch64_mmu_context mmu2;
+        orbi_aarch64_vm_backend_context context2;
+        orbi_vm_mapping_backend backend2;
+        orbi_vm_space space2;
+        orbi_vm_mapping mapping2;
+        uint64_t invalidations2 = 0;
+        uint64_t before_pages;
+        assert(orbi_aarch64_physical_allocator_init(&allocator2, memory_map,
+            sizeof(memory_map), DESC_BYTES,
+            ORBI_AARCH64_UEFI_MEMORY_DESCRIPTOR_VERSION, 0, 0));
+        assert(orbi_aarch64_mmu_init(&mmu2, constrained_tables, 0x900000, 4));
+        assert(orbi_aarch64_mmu_set_tlb_invalidator(&mmu2, invalidate, &invalidations2));
+        assert(orbi_aarch64_vm_backend_init(&context2, &allocator2, &mmu2, &backend2));
+        assert(orbi_vm_space_init(&space2, 0x401ff000, 0x40300000));
+        before_pages = orbi_aarch64_physical_available_pages(&allocator2);
+        assert(!orbi_vm_map_allocate(&space2, &backend2, 2 * 4096, 4096, 0,
+                                     ORBI_VM_READ | ORBI_VM_WRITE, &mapping2));
+        assert(!mapping2.active && space2.region_count == 0);
+        assert(invalidations2 == 2); /* first map and rollback unmap */
+        assert(orbi_aarch64_physical_available_pages(&allocator2) == before_pages);
+        assert(!context2.poisoned);
+        assert(!orbi_aarch64_mmu_translate(&mmu2, 0x401ff000, &physical, 0));
+    }
     puts("AArch64 VM/physical allocator/MMU backend integration: PASS");
     return 0;
 }
