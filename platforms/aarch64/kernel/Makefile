@@ -59,7 +59,9 @@ $(OUT)/psci.o: src/psci.c src/psci.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/physical_allocator.o: src/physical_allocator.c src/physical_allocator.h src/memory_map.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
-$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o linker.ld
+$(OUT)/vm_backend.o: src/vm_backend.c src/vm_backend.h src/mmu.h src/physical_allocator.h ../../common/kernel/vm_mapping.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -I../../common/kernel -c $< -o $@
+$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/vm_backend.o $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o linker.ld
 	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o
 host-test: | $(OUT)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_arch_contract.c -o $(OUT)/test-arch-contract
@@ -89,6 +91,8 @@ host-test: | $(OUT)
 	python3 tests/test_uefi_auth_source.py
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c src/mmu.c tests/test_mmu.c -o $(OUT)/test-mmu
 	$(OUT)/test-mmu
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel -Isrc ../../common/kernel/vm_space.c ../../common/kernel/vm_mapping.c src/memory_map.c src/physical_allocator.c src/mmu.c src/vm_backend.c tests/test_vm_backend.c -o $(OUT)/test-vm-backend
+	$(OUT)/test-vm-backend
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror src/memory_map.c src/physical_allocator.c tests/test_physical_allocator.c -o $(OUT)/test-physical-allocator
 	$(OUT)/test-physical-allocator
 	$(HOST_CC) -Isrc -std=c11 -O2 -Wall -Wextra -Werror src/psci.c tests/test_psci.c -o $(OUT)/test-psci
