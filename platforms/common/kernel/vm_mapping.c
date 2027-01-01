@@ -83,6 +83,6 @@ int orbi_vm_map_release(orbi_vm_space *space,
         return 0;
     }
     backend->free_contiguous(backend->context, mapping->physical_base, pages);
-    *mapping = (orbi_vm_mapping){0};
+    clear_mapping(mapping);
     return 1;
 }

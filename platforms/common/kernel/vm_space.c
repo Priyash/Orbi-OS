@@ -17,6 +17,14 @@ static int checked_end(uint64_t base, uint64_t bytes, uint64_t *end) {
     *end = base + bytes;
     return 1;
 }
+static void copy_region(orbi_vm_region *destination, const orbi_vm_region *source) {
+    destination->reservation_base = source->reservation_base;
+    destination->reservation_bytes = source->reservation_bytes;
+    destination->mapped_base = source->mapped_base;
+    destination->mapped_bytes = source->mapped_bytes;
+    destination->permissions = source->permissions;
+    destination->state = source->state;
+}
 
 /* Treat the public bookkeeping structure as untrusted input: every operation
  * revalidates count, ordering, ranges and region state before indexing it. */
@@ -78,8 +86,8 @@ static int insert_region(orbi_vm_space *space, const orbi_vm_region *region) {
     if (at < space->region_count &&
         end > space->regions[at].reservation_base) return 0;
     for (size_t i = space->region_count; i > at; --i)
-        space->regions[i] = space->regions[i - 1];
-    space->regions[at] = *region;
+        copy_region(&space->regions[i], &space->regions[i - 1]);
+    copy_region(&space->regions[at], region);
     ++space->region_count;
     return 1;
 }
@@ -177,7 +185,7 @@ int orbi_vm_space_release(orbi_vm_space *space, uint64_t mapped_base,
         if (region->mapped_base == mapped_base && region->mapped_bytes == mapped_bytes &&
             region->state == ORBI_VM_REGION_ALLOCATED) {
             for (size_t j = i + 1; j < space->region_count; ++j)
-                space->regions[j - 1] = space->regions[j];
+                copy_region(&space->regions[j - 1], &space->regions[j]);
             --space->region_count;
             return 1;
         }
