@@ -1,6 +1,6 @@
 #ifndef ORBI_AARCH64_VM_BACKEND_H
 #define ORBI_AARCH64_VM_BACKEND_H
-#include "../../common/kernel/vm_mapping.h"
+#include "../../../common/kernel/vm_mapping.h"
 #include "mmu.h"
 
 /* AArch64 adapter for the common transactional VM mapper. The MMU context
