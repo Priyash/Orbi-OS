@@ -69,6 +69,11 @@ int main(void) {
     response[13] = 0x02; response[15] = 31;
     if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
                                                &session_handle, parsed_nonce)) return 15;
+    response[15] = 32;
+    memset(response + 16, 0, 32);
+    if (orbi_tpm2_session_parse_start_response(response, sizeof(response),
+                                               &session_handle, parsed_nonce)) return 31;
+    memcpy(response + 16, nonce_newer, 32);
     /* Successful one-session response: 2-byte params followed by nonce, attrs and HMAC. */
     auth_response[0] = 0x80; auth_response[1] = 0x02;
     auth_response[5] = sizeof(auth_response);
@@ -115,6 +120,14 @@ int main(void) {
     if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
             &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 24;
     auth_response[52] = 32;
+    memset(auth_response + 18, 0, 32);
+    if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 32;
+    memcpy(auth_response + 18, nonce_newer, 32);
+    memset(auth_response + 53, 0, 32);
+    if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
+            &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 33;
+    memcpy(auth_response + 53, verified_mac, 32);
     auth_response[1] = 1;
     if (orbi_tpm2_session_parse_response_auth(auth_response, sizeof(auth_response),
             &auth_parameters, &auth_parameter_bytes, auth_nonce, &auth_attributes, auth_mac)) return 25;

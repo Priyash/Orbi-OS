@@ -19,6 +19,11 @@ static void put_be32(uint8_t *p, uint32_t value) {
     p[2] = (uint8_t)(value >> 8);
     p[3] = (uint8_t)value;
 }
+static int all_zero(const uint8_t *p, size_t bytes) {
+    uint8_t value = 0;
+    for (size_t i = 0; i < bytes; ++i) value |= p[i];
+    return value == 0;
+}
 
 int orbi_tpm2_cphash_sha256(uint32_t command_code, const uint8_t *name,
                             size_t name_bytes, const uint8_t *parameters,
@@ -68,7 +73,8 @@ int orbi_tpm2_session_parse_start_response(const uint8_t *response,
         get_be32(response + 6) != TPM_RC_SUCCESS) return 0;
     handle = get_be32(response + 10);
     if ((handle & 0xff000000U) != TPM_HT_HMAC_SESSION ||
-        get_be16(response + 14) != ORBI_TPM2_SESSION_NONCE_BYTES) return 0;
+        get_be16(response + 14) != ORBI_TPM2_SESSION_NONCE_BYTES ||
+        all_zero(response + 16, ORBI_TPM2_SESSION_NONCE_BYTES)) return 0;
     *session_handle = handle;
     for (size_t i = 0; i < ORBI_TPM2_SESSION_NONCE_BYTES; ++i)
         nonce_tpm[i] = response[16 + i];
@@ -96,7 +102,9 @@ int orbi_tpm2_session_parse_response_auth(const uint8_t *response,
     if (response_bytes - offset != 69U ||
         get_be16(response + offset) != ORBI_TPM2_SESSION_NONCE_BYTES ||
         (response[offset + 34U] & 0x18U) != 0 ||
-        get_be16(response + offset + 35U) != ORBI_TPM2_SESSION_DIGEST_BYTES)
+        get_be16(response + offset + 35U) != ORBI_TPM2_SESSION_DIGEST_BYTES ||
+        all_zero(response + offset + 2U, ORBI_TPM2_SESSION_NONCE_BYTES) ||
+        all_zero(response + offset + 37U, ORBI_TPM2_SESSION_DIGEST_BYTES))
         return 0;
     *parameters = response + 14U;
     *parameter_bytes = parameter_size;
