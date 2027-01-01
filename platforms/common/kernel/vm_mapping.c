@@ -1,5 +1,14 @@
 #include "vm_mapping.h"
 
+static void clear_mapping(orbi_vm_mapping *mapping) {
+    mapping->virtual_base = 0;
+    mapping->physical_base = 0;
+    mapping->bytes = 0;
+    mapping->permissions = 0;
+    mapping->guard_pages = 0;
+    mapping->active = 0;
+}
+
 static int backend_valid(const orbi_vm_mapping_backend *b) {
     return b && b->allocate_contiguous && b->map_page &&
            b->unmap_page && b->free_contiguous;
@@ -13,7 +22,7 @@ int orbi_vm_map_allocate(orbi_vm_space *space,
     uint64_t va = 0, pa = 0, rounded, pages, mapped = 0;
     int allocated;
     if (!mapping) return 0;
-    *mapping = (orbi_vm_mapping){0};
+    clear_mapping(mapping);
     if (!space || !backend_valid(backend) || bytes == 0 ||
         bytes > UINT64_MAX - (ORBI_VM_PAGE_BYTES - 1U)) return 0;
     rounded = (bytes + ORBI_VM_PAGE_BYTES - 1U) & ~(ORBI_VM_PAGE_BYTES - 1U);
@@ -43,7 +52,12 @@ int orbi_vm_map_allocate(orbi_vm_space *space,
         (void)orbi_vm_space_release(space, va, rounded);
         return 0;
     }
-    *mapping = (orbi_vm_mapping){va, pa, rounded, permissions, guard_pages, 1};
+    mapping->virtual_base = va;
+    mapping->physical_base = pa;
+    mapping->bytes = rounded;
+    mapping->permissions = permissions;
+    mapping->guard_pages = guard_pages;
+    mapping->active = 1;
     return 1;
 }
 
