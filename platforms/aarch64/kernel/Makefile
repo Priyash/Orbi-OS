@@ -61,8 +61,12 @@ $(OUT)/physical_allocator.o: src/physical_allocator.c src/physical_allocator.h s
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -c $< -o $@
 $(OUT)/vm_backend.o: src/vm_backend.c src/vm_backend.h src/mmu.h src/physical_allocator.h ../../common/kernel/vm_mapping.h | $(OUT)
 	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -I../../common/kernel -c $< -o $@
-$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/vm_backend.o $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o linker.ld
-	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o
+$(OUT)/vm_space.o: ../../common/kernel/vm_space.c ../../common/kernel/vm_space.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -I../../common/kernel -c $< -o $@
+$(OUT)/vm_mapping.o: ../../common/kernel/vm_mapping.c ../../common/kernel/vm_mapping.h ../../common/kernel/vm_space.h | $(OUT)
+	$(CLANG) --target=aarch64-none-elf -ffreestanding -fno-stack-protector -fno-pic -fno-pie -Wall -Wextra -Werror -I../../common/kernel -c $< -o $@
+$(OUT)/orbi-kernel-aarch64.elf: $(OUT)/vm_backend.o $(OUT)/vm_space.o $(OUT)/vm_mapping.o $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o linker.ld
+	$(LLD) -m aarch64elf -nostdlib -static --build-id=none -T linker.ld -o $@ $(OUT)/vm_backend.o $(OUT)/vm_space.o $(OUT)/vm_mapping.o $(OUT)/entry.o $(OUT)/exception_vectors.o $(OUT)/exceptions.o $(OUT)/boot_handoff.o $(OUT)/dtb.o $(OUT)/memory_map.o $(OUT)/kernel_image.o $(OUT)/mmu.o $(OUT)/mmu_enable.o $(OUT)/physical_allocator.o $(OUT)/psci.o
 host-test: | $(OUT)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../../common/kernel ../../common/kernel/tests/test_arch_contract.c -o $(OUT)/test-arch-contract
 	$(OUT)/test-arch-contract
