@@ -63,4 +63,19 @@ int orbi_tpm2_session_hmac_sha256(const uint8_t session_key[32],
                                   uint8_t session_attributes,
                                   uint8_t hmac[32]);
 int orbi_tpm2_session_hmac_equal(const uint8_t a[32], const uint8_t b[32]);
+
+/* Verify the response HMAC over rpHash and the TPM-defined nonce order before
+ * response parameters are trusted. Returns false on any malformed input or
+ * authentication mismatch. */
+int orbi_tpm2_session_verify_response(uint32_t response_code,
+                                      uint32_t command_code,
+                                      const uint8_t *parameters,
+                                      size_t parameter_bytes,
+                                      const uint8_t session_key[32],
+                                      const uint8_t *auth_value,
+                                      size_t auth_bytes,
+                                      const uint8_t nonce_tpm[32],
+                                      const uint8_t nonce_caller[32],
+                                      uint8_t session_attributes,
+                                      const uint8_t response_hmac[32]);
 #endif

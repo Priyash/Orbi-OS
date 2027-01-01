@@ -157,3 +157,33 @@ int orbi_tpm2_session_hmac_equal(const uint8_t a[32], const uint8_t b[32]) {
     for (size_t i = 0; i < 32; ++i) difference |= (uint8_t)(a[i] ^ b[i]);
     return difference == 0;
 }
+
+int orbi_tpm2_session_verify_response(uint32_t response_code,
+                                      uint32_t command_code,
+                                      const uint8_t *parameters,
+                                      size_t parameter_bytes,
+                                      const uint8_t session_key[32],
+                                      const uint8_t *auth_value,
+                                      size_t auth_bytes,
+                                      const uint8_t nonce_tpm[32],
+                                      const uint8_t nonce_caller[32],
+                                      uint8_t session_attributes,
+                                      const uint8_t response_hmac[32]) {
+    uint8_t parameter_hash[32] = {0};
+    uint8_t expected_hmac[32] = {0};
+    int valid = 0;
+    if (!session_key || (!auth_value && auth_bytes) ||
+        auth_bytes > ORBI_TPM2_SESSION_MAX_AUTH_BYTES || !nonce_tpm ||
+        !nonce_caller || !response_hmac ||
+        (session_attributes & 0x18U) != 0) goto cleanup;
+    if (!orbi_tpm2_rphash_sha256(response_code, command_code, parameters,
+                                 parameter_bytes, parameter_hash)) goto cleanup;
+    if (!orbi_tpm2_session_hmac_sha256(session_key, auth_value, auth_bytes,
+                                       parameter_hash, nonce_tpm, nonce_caller,
+                                       session_attributes, expected_hmac)) goto cleanup;
+    valid = orbi_tpm2_session_hmac_equal(expected_hmac, response_hmac);
+cleanup:
+    orbi_tpm2_secure_zero(parameter_hash, sizeof(parameter_hash));
+    orbi_tpm2_secure_zero(expected_hmac, sizeof(expected_hmac));
+    return valid;
+}
