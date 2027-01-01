@@ -137,6 +137,8 @@ jobs:
             platforms/x86_64/uefi/build/orbi-uefi-x86_64.img
           if-no-files-found: warn
           retention-days: 14
+      - name: Validate hardware qualification evidence tooling
+        run: python3 -m unittest discover -s tools/hardware_qualification -p 'test_*.py' -v
       - name: Validate Intent Horizon source and manifests
         working-directory: apps/intent-horizon
         run: |
