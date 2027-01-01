@@ -108,7 +108,7 @@ int main(void) {
         return 29;
     auth_response[14] ^= 1;
     auth_response[53] ^= 1;
-    if (!orbi_tpm2_session_verify_response(0, 0x134, auth_response + 14, 2,
+    if (orbi_tpm2_session_verify_response(0, 0x134, auth_response + 14, 2,
             session_key, auth, sizeof(auth), auth_nonce, nonce_older, auth_attributes,
             auth_response + 53)) return 30;
     auth_response[53] ^= 1;
