@@ -16,6 +16,23 @@
  * enclosing TPM2B size fields and contain the exact marshalled command/response
  * parameter area specified by the command definition.
  */
+/* NV commands have two authorization handles. TPM cpHash includes the
+ * Name of every command handle in wire order, including repeated Names. */
+int orbi_tpm2_cphash_sha256_two_names(uint32_t command_code,
+                                      const uint8_t *name1, size_t name1_bytes,
+                                      const uint8_t *name2, size_t name2_bytes,
+                                      const uint8_t *parameters, size_t parameter_bytes,
+                                      uint8_t digest[32]);
+int orbi_tpm2_session_build_command_auth_two_names(
+    uint32_t session_handle,
+    const uint8_t *name1, size_t name1_bytes,
+    const uint8_t *name2, size_t name2_bytes,
+    uint32_t command_code, const uint8_t *parameters, size_t parameter_bytes,
+    const uint8_t session_key[32], const uint8_t *auth_value, size_t auth_bytes,
+    const uint8_t nonce_caller[32], const uint8_t nonce_tpm[32],
+    uint8_t session_attributes,
+    uint8_t auth_area[ORBI_TPM2_SESSION_COMMAND_AUTH_BYTES]);
+
 int orbi_tpm2_cphash_sha256(uint32_t command_code, const uint8_t *name,
                             size_t name_bytes, const uint8_t *parameters,
                             size_t parameter_bytes, uint8_t digest[32]);
