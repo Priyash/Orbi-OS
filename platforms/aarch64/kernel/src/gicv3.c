@@ -1,4 +1,6 @@
 #include "gicv3.h"
+#include <stddef.h>
+#include <stdint.h>
 
 #define GICD_CTLR 0x0000ULL
 #define GICD_TYPER 0x0004ULL
@@ -13,6 +15,73 @@
 #define GICR_IGROUPR0 0x00080ULL
 #define GICR_ISENABLER0 0x00100ULL
 #define GICR_IPRIORITYR 0x00400ULL
+
+
+static uint32_t native_read32(void *context, uint64_t address) {
+    (void)context;
+#if defined(__aarch64__)
+    return *(volatile uint32_t *)(uintptr_t)address;
+#else
+    (void)address;
+    return 0;
+#endif
+}
+static void native_write32(void *context, uint64_t address, uint32_t value) {
+    (void)context;
+#if defined(__aarch64__)
+    *(volatile uint32_t *)(uintptr_t)address = value;
+#else
+    (void)address; (void)value;
+#endif
+}
+static uint64_t native_read_sysreg(void *context, orbi_gicv3_sysreg reg) {
+    uint64_t value = 0;
+    (void)context;
+#if defined(__aarch64__)
+    switch (reg) {
+    case ORBI_GICV3_SYSREG_SRE_EL1: __asm__ volatile("mrs %0, ICC_SRE_EL1" : "=r"(value)); break;
+    case ORBI_GICV3_SYSREG_PMR_EL1: __asm__ volatile("mrs %0, ICC_PMR_EL1" : "=r"(value)); break;
+    case ORBI_GICV3_SYSREG_BPR1_EL1: __asm__ volatile("mrs %0, ICC_BPR1_EL1" : "=r"(value)); break;
+    case ORBI_GICV3_SYSREG_IGRPEN1_EL1: __asm__ volatile("mrs %0, ICC_IGRPEN1_EL1" : "=r"(value)); break;
+    case ORBI_GICV3_SYSREG_IAR1_EL1: __asm__ volatile("mrs %0, ICC_IAR1_EL1" : "=r"(value)); break;
+    default: break;
+    }
+#else
+    (void)reg;
+#endif
+    return value;
+}
+static void native_write_sysreg(void *context, orbi_gicv3_sysreg reg, uint64_t value) {
+    (void)context;
+#if defined(__aarch64__)
+    switch (reg) {
+    case ORBI_GICV3_SYSREG_SRE_EL1: __asm__ volatile("msr ICC_SRE_EL1, %0" :: "r"(value) : "memory"); break;
+    case ORBI_GICV3_SYSREG_PMR_EL1: __asm__ volatile("msr ICC_PMR_EL1, %0" :: "r"(value) : "memory"); break;
+    case ORBI_GICV3_SYSREG_BPR1_EL1: __asm__ volatile("msr ICC_BPR1_EL1, %0" :: "r"(value) : "memory"); break;
+    case ORBI_GICV3_SYSREG_IGRPEN1_EL1: __asm__ volatile("msr ICC_IGRPEN1_EL1, %0" :: "r"(value) : "memory"); break;
+    case ORBI_GICV3_SYSREG_EOIR1_EL1: __asm__ volatile("msr ICC_EOIR1_EL1, %0" :: "r"(value) : "memory"); break;
+    default: break;
+    }
+#else
+    (void)reg; (void)value;
+#endif
+}
+static void native_barrier(void *context) {
+    (void)context;
+#if defined(__aarch64__)
+    __asm__ volatile("dsb sy\n\tisb" ::: "memory");
+#endif
+}
+int orbi_gicv3_native_ops(orbi_gicv3_ops *ops) {
+    if (!ops) return 0;
+    ops->read32 = native_read32;
+    ops->write32 = native_write32;
+    ops->read_sysreg = native_read_sysreg;
+    ops->write_sysreg = native_write_sysreg;
+    ops->barrier = native_barrier;
+    ops->context = NULL;
+    return 1;
+}
 
 static int wait_clear(const orbi_gicv3_ops *ops, uint64_t address,
                       uint32_t mask) {
