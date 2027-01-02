@@ -14,7 +14,7 @@ extern const uint8_t orbi_aarch64_vectors[];
 
 void orbi_aarch64_install_vectors(void) {
     uintptr_t address = (uintptr_t)orbi_aarch64_vectors;
-    __asm__ volatile("msr vbar_el1, %0\\n\\tisb" :: "r"(address) : "memory");
+    __asm__ volatile("msr vbar_el1, %0\n\tisb" :: "r"(address) : "memory");
 }
 
 __attribute__((noreturn))
