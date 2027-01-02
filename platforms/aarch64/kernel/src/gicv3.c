@@ -156,15 +156,20 @@ int orbi_gicv3_init(orbi_gicv3 *gic, const orbi_gicv3_ops *ops,
 
 int orbi_gicv3_enable_ppi(orbi_gicv3 *gic, uint32_t intid, uint8_t priority) {
     uint64_t address;
-    uint32_t bit;
+    uint32_t bit, priority_shift, priority_word;
     if (!gic || !gic->initialized || intid < 16U || intid >= 32U)
         return 0;
     bit = 1U << intid;
     address = gic->redistributor_sgi_base;
     gic->ops.write32(gic->ops.context, address + GICR_IGROUPR0,
                      gic->ops.read32(gic->ops.context, address + GICR_IGROUPR0) | bit);
-    gic->ops.write32(gic->ops.context, address + GICR_IPRIORITYR + intid,
-                     (uint32_t)priority);
+    priority_shift = (intid & 3U) * 8U;
+    priority_word = gic->ops.read32(gic->ops.context,
+                                    address + GICR_IPRIORITYR + (intid & ~3U));
+    priority_word = (priority_word & ~(0xffU << priority_shift)) |
+                    ((uint32_t)priority << priority_shift);
+    gic->ops.write32(gic->ops.context,
+                     address + GICR_IPRIORITYR + (intid & ~3U), priority_word);
     gic->ops.write32(gic->ops.context, address + GICR_ISENABLER0, bit);
     gic->ops.barrier(gic->ops.context);
     return 1;
