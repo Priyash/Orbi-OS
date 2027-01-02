@@ -10,9 +10,9 @@
 #define GICR_WAKER_PROCESSOR_SLEEP (1U << 1)
 #define GICR_WAKER_CHILDREN_ASLEEP (1U << 2)
 #define GICR_CTLR_RWP (1U << 3)
-#define GICR_IGROUPR0 0x10080ULL
-#define GICR_ISENABLER0 0x10100ULL
-#define GICR_IPRIORITYR 0x10400ULL
+#define GICR_IGROUPR0 0x00080ULL
+#define GICR_ISENABLER0 0x00100ULL
+#define GICR_IPRIORITYR 0x00400ULL
 
 static int wait_clear(const orbi_gicv3_ops *ops, uint64_t address,
                       uint32_t mask) {
