@@ -105,5 +105,6 @@ host-test: | $(OUT)
 	python3 tests/test_authenticated_loader.py
 	python3 tests/test_mmu_tlb_source.py
 	python3 tests/test_entry_contract.py
+	python3 tests/test_exception_frame.py
 clean:
 	rm -rf $(OUT)
