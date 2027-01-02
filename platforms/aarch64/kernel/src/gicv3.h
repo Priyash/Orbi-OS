@@ -34,6 +34,7 @@ typedef struct {
     uint8_t initialized;
 } orbi_gicv3;
 
+int orbi_gicv3_native_ops(orbi_gicv3_ops *ops);
 int orbi_gicv3_init(orbi_gicv3 *gic, const orbi_gicv3_ops *ops,
                     uint64_t distributor_base, uint64_t redistributor_base);
 int orbi_gicv3_enable_ppi(orbi_gicv3 *gic, uint32_t intid, uint8_t priority);
