@@ -50,10 +50,11 @@ int main(void) {
     assert((f.waker & (1U << 1)) == 0U);
     assert(f.sys[ORBI_GICV3_SYSREG_PMR_EL1] == 0xffU);
     assert(f.sys[ORBI_GICV3_SYSREG_IGRPEN1_EL1] == 1U);
+    f.priority = 0x11223344U;
     assert(orbi_gicv3_enable_ppi(&g, ORBI_GICV3_PPI_PHYSICAL_TIMER, 0x80U));
     assert((f.group & (1U << ORBI_GICV3_PPI_PHYSICAL_TIMER)) != 0U);
     assert((f.enable & (1U << ORBI_GICV3_PPI_PHYSICAL_TIMER)) != 0U);
-    assert(f.priority == (0x80U << 16));
+    assert(f.priority == 0x11803344U);
     assert(!orbi_gicv3_enable_ppi(&g, 32U, 0x80U));
     f.sys[ORBI_GICV3_SYSREG_IAR1_EL1] = 42U;
     assert(orbi_gicv3_acknowledge(&g) == 42U);
@@ -73,6 +74,11 @@ int main(void) {
     assert(!orbi_gicv3_init(&g, &ops, 0x08000000ULL, 0x08010000ULL));
     assert(!g.initialized);
     assert(!orbi_gicv3_init(&g, &ops, 0, 0x08010000ULL));
+    f.hold_asleep = 0;
+    f.sre_stuck = 1;
+    assert(!orbi_gicv3_init(&g, &ops, 0x08000000ULL, 0x08010000ULL));
+    assert(!g.initialized);
+    assert(!orbi_gicv3_native_ops(NULL));
     puts("AArch64 GICv3 contract: PASS");
     return 0;
 }
