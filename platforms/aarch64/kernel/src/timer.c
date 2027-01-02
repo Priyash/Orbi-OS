@@ -43,9 +43,9 @@ uint64_t orbi_aarch64_timer_frequency(const orbi_aarch64_timer *timer) {
 }
 
 uint64_t orbi_aarch64_timer_native_frequency(void *context) {
-    uint64_t value;
     (void)context;
 #if defined(__aarch64__)
+    uint64_t value;
     __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(value));
     return value;
 #else
