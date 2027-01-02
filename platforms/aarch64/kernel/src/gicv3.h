@@ -39,5 +39,5 @@ int orbi_gicv3_init(orbi_gicv3 *gic, const orbi_gicv3_ops *ops,
                     uint64_t distributor_base, uint64_t redistributor_base);
 int orbi_gicv3_enable_ppi(orbi_gicv3 *gic, uint32_t intid, uint8_t priority);
 uint32_t orbi_gicv3_acknowledge(orbi_gicv3 *gic);
-int orbi_gicv3_end(orbi_gicv3 *gic, uint32_t intid);
+int orbi_gicv3_end(orbi_gicv3 *gic, uint32_t acknowledge_value);
 #endif
