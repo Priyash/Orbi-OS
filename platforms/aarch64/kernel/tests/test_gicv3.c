@@ -17,7 +17,7 @@ static uint32_t read32(void *ctx, uint64_t a) {
     if (a == 0x08010014ULL) return f->waker | (f->hold_asleep ? (1U << 2) : 0U);
     if (a == 0x08020080ULL) return f->group;
     if (a == 0x08020100ULL) return f->enable;
-    if (a == 0x0802041eULL) return f->priority;
+    if (a == 0x08020418ULL) return f->priority;
     return 0;
 }
 static void write32(void *ctx, uint64_t a, uint32_t v) {
@@ -26,7 +26,7 @@ static void write32(void *ctx, uint64_t a, uint32_t v) {
     else if (a == 0x08010014ULL) f->waker = v;
     else if (a == 0x08020080ULL) f->group = v;
     else if (a == 0x08020100ULL) f->enable |= v;
-    else if (a == 0x0802041eULL) f->priority = v;
+    else if (a == 0x08020418ULL) f->priority = v;
 }
 static uint64_t read_sys(void *ctx, orbi_gicv3_sysreg r) {
     fake_gic *f = (fake_gic *)ctx;
@@ -53,7 +53,7 @@ int main(void) {
     assert(orbi_gicv3_enable_ppi(&g, ORBI_GICV3_PPI_PHYSICAL_TIMER, 0x80U));
     assert((f.group & (1U << ORBI_GICV3_PPI_PHYSICAL_TIMER)) != 0U);
     assert((f.enable & (1U << ORBI_GICV3_PPI_PHYSICAL_TIMER)) != 0U);
-    assert(f.priority == 0x80U);
+    assert(f.priority == (0x80U << 16));
     assert(!orbi_gicv3_enable_ppi(&g, 32U, 0x80U));
     f.sys[ORBI_GICV3_SYSREG_IAR1_EL1] = 42U;
     assert(orbi_gicv3_acknowledge(&g) == 42U);
