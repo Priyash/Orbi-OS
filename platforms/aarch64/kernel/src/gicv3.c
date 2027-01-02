@@ -183,10 +183,13 @@ uint32_t orbi_gicv3_acknowledge(orbi_gicv3 *gic) {
                                           ORBI_GICV3_SYSREG_IAR1_EL1);
 }
 
-int orbi_gicv3_end(orbi_gicv3 *gic, uint32_t intid) {
-    if (!gic || !gic->initialized || intid >= ORBI_GICV3_INTID_SPURIOUS_MIN)
+int orbi_gicv3_end(orbi_gicv3 *gic, uint32_t acknowledge_value) {
+    /* Preserve the full IAR token: SGI source-CPU bits are part of EOIR. */
+    if (!gic || !gic->initialized ||
+        (acknowledge_value & 0x3ffU) >= ORBI_GICV3_INTID_SPURIOUS_MIN)
         return 0;
-    gic->ops.write_sysreg(gic->ops.context, ORBI_GICV3_SYSREG_EOIR1_EL1, intid);
+    gic->ops.write_sysreg(gic->ops.context, ORBI_GICV3_SYSREG_EOIR1_EL1,
+                          acknowledge_value);
     gic->ops.barrier(gic->ops.context);
     return 1;
 }
