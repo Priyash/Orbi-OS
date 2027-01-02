@@ -131,18 +131,20 @@ int orbi_gicv3_init(orbi_gicv3 *gic, const orbi_gicv3_ops *ops,
         if (i == ORBI_GICV3_POLL_LIMIT) return 0;
     }
 
-    /* Enable affinity routing and Group 1 non-secure delivery. */
-    ops->write32(ops->context, distributor_base + GICD_CTLR,
-                 GICD_CTLR_ARE_NS | GICD_CTLR_ENABLE_G1NS);
+    /* Verify the CPU system-register interface before enabling delivery. */
+    ops->write_sysreg(ops->context, ORBI_GICV3_SYSREG_SRE_EL1, 1U);
     ops->barrier(ops->context);
-    if (!wait_clear(ops, distributor_base + GICD_CTLR, GICD_CTLR_RWP))
+    if ((ops->read_sysreg(ops->context, ORBI_GICV3_SYSREG_SRE_EL1) & 1U) == 0U)
         return 0;
 
     sgi_base = redistributor_base + ORBI_GICV3_REDIST_SGI_BASE;
     gic->redistributor_sgi_base = sgi_base;
-    ops->write_sysreg(ops->context, ORBI_GICV3_SYSREG_SRE_EL1, 1U);
+
+    /* Enable affinity routing and Group 1 non-secure delivery last. */
+    ops->write32(ops->context, distributor_base + GICD_CTLR,
+                 GICD_CTLR_ARE_NS | GICD_CTLR_ENABLE_G1NS);
     ops->barrier(ops->context);
-    if ((ops->read_sysreg(ops->context, ORBI_GICV3_SYSREG_SRE_EL1) & 1U) == 0U)
+    if (!wait_clear(ops, distributor_base + GICD_CTLR, GICD_CTLR_RWP))
         return 0;
     ops->write_sysreg(ops->context, ORBI_GICV3_SYSREG_PMR_EL1, 0xffU);
     ops->write_sysreg(ops->context, ORBI_GICV3_SYSREG_BPR1_EL1, 0U);
