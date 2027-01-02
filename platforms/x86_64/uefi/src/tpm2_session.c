@@ -44,6 +44,31 @@ int orbi_tpm2_cphash_sha256(uint32_t command_code, const uint8_t *name,
     return 1;
 }
 
+
+int orbi_tpm2_cphash_sha256_two_names(uint32_t command_code,
+                                      const uint8_t *name1, size_t name1_bytes,
+                                      const uint8_t *name2, size_t name2_bytes,
+                                      const uint8_t *parameters, size_t parameter_bytes,
+                                      uint8_t digest[32]) {
+    ORBI_SHA256_CTX ctx;
+    uint8_t encoded[4];
+    if (!name1 || !name2 || name1_bytes == 0 || name2_bytes == 0 ||
+        name1_bytes > ORBI_TPM2_SESSION_MAX_NAME_BYTES ||
+        name2_bytes > ORBI_TPM2_SESSION_MAX_NAME_BYTES ||
+        (!parameters && parameter_bytes) ||
+        parameter_bytes > ORBI_TPM2_SESSION_MAX_PARAMETERS || !digest) return 0;
+    put_be32(encoded, command_code);
+    orbi_sha256_init(&ctx);
+    orbi_sha256_update(&ctx, encoded, sizeof(encoded));
+    orbi_sha256_update(&ctx, name1, name1_bytes);
+    orbi_sha256_update(&ctx, name2, name2_bytes);
+    if (parameter_bytes) orbi_sha256_update(&ctx, parameters, parameter_bytes);
+    orbi_sha256_final(&ctx, digest);
+    orbi_tpm2_secure_zero(&ctx, sizeof(ctx));
+    orbi_tpm2_secure_zero(encoded, sizeof(encoded));
+    return 1;
+}
+
 int orbi_tpm2_rphash_sha256(uint32_t response_code, uint32_t command_code,
                             const uint8_t *parameters, size_t parameter_bytes,
                             uint8_t digest[32]) {
@@ -214,6 +239,45 @@ int orbi_tpm2_session_build_command_auth(uint32_t session_handle,
         (session_attributes & 0x18U) != 0) return 0;
     if (!orbi_tpm2_cphash_sha256(command_code, name, name_bytes,
                                  parameters, parameter_bytes, cp_hash)) goto cleanup;
+    if (!orbi_tpm2_session_hmac_sha256(session_key, auth_value, auth_bytes,
+                                       cp_hash, nonce_caller, nonce_tpm,
+                                       session_attributes, command_hmac)) goto cleanup;
+    put_be32(auth_area, session_handle);
+    auth_area[4] = 0;
+    auth_area[5] = ORBI_TPM2_SESSION_NONCE_BYTES;
+    for (size_t i = 0; i < ORBI_TPM2_SESSION_NONCE_BYTES; ++i)
+        auth_area[6 + i] = nonce_caller[i];
+    auth_area[38] = session_attributes;
+    auth_area[39] = 0;
+    auth_area[40] = ORBI_TPM2_SESSION_DIGEST_BYTES;
+    for (size_t i = 0; i < ORBI_TPM2_SESSION_DIGEST_BYTES; ++i)
+        auth_area[41 + i] = command_hmac[i];
+    ok = 1;
+cleanup:
+    orbi_tpm2_secure_zero(cp_hash, sizeof(cp_hash));
+    orbi_tpm2_secure_zero(command_hmac, sizeof(command_hmac));
+    if (!ok) orbi_tpm2_secure_zero(auth_area, ORBI_TPM2_SESSION_COMMAND_AUTH_BYTES);
+    return ok;
+}
+
+int orbi_tpm2_session_build_command_auth_two_names(
+    uint32_t session_handle,
+    const uint8_t *name1, size_t name1_bytes,
+    const uint8_t *name2, size_t name2_bytes,
+    uint32_t command_code, const uint8_t *parameters, size_t parameter_bytes,
+    const uint8_t session_key[32], const uint8_t *auth_value, size_t auth_bytes,
+    const uint8_t nonce_caller[32], const uint8_t nonce_tpm[32],
+    uint8_t session_attributes,
+    uint8_t auth_area[ORBI_TPM2_SESSION_COMMAND_AUTH_BYTES]) {
+    uint8_t cp_hash[32] = {0};
+    uint8_t command_hmac[32] = {0};
+    int ok = 0;
+    if ((session_handle & 0xff000000U) != TPM_HT_HMAC_SESSION ||
+        !session_key || !nonce_caller || !nonce_tpm || !auth_area ||
+        (session_attributes & 0x18U) != 0) return 0;
+    if (!orbi_tpm2_cphash_sha256_two_names(command_code, name1, name1_bytes,
+                                           name2, name2_bytes, parameters,
+                                           parameter_bytes, cp_hash)) goto cleanup;
     if (!orbi_tpm2_session_hmac_sha256(session_key, auth_value, auth_bytes,
                                        cp_hash, nonce_caller, nonce_tpm,
                                        session_attributes, command_hmac)) goto cleanup;
