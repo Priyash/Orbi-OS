@@ -12,7 +12,7 @@ orbi_aarch64_vectors:
     str x0, [sp, #-16]!
     mov x0, #\slot
     b .Lexception_common
-    .space 112
+    .space 116
 .endm
     VECTOR 0
     VECTOR 1
@@ -49,8 +49,6 @@ orbi_aarch64_vectors:
     stp x29, x30, [sp, #232]
     ldr x9, [sp, #256]
     str x9, [sp]
-    add sp, sp, #16
-    sub sp, sp, #16
     mov x1, sp
     bl orbi_aarch64_exception_dispatch
     b .
