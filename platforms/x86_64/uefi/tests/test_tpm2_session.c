@@ -28,6 +28,18 @@ int main(void) {
     for (size_t i = 0; i < sizeof(auth); ++i) auth[i] = (uint8_t)(32 + i);
     if (!orbi_tpm2_cphash_sha256(0x134, name, sizeof(name), parameters, sizeof(parameters), cp) ||
         !hex_eq(cp, "4cbe1b8ca4ad0045dd876ef2828809a63b8b23af504d189f5c27bc136796b162", 32)) return 1;
+    if (!orbi_tpm2_cphash_sha256_two_names(0x134, name, sizeof(name),
+            name, sizeof(name), parameters, sizeof(parameters), cp) ||
+        !hex_eq(cp, "37e52e2bc8fbeba332b4ed96042aa868a7218f8a42efa335dbb011a348267241", 32))
+        return 37;
+    if (!orbi_tpm2_session_build_command_auth_two_names(0x02000001U,
+            name, sizeof(name), name, sizeof(name), 0x134, parameters, sizeof(parameters),
+            session_key, auth, sizeof(auth), nonce_newer, nonce_older, 1, command_auth) ||
+        !hex_eq(command_auth + 41,
+            "e614de262c64c1f75415b3e37464bc427a62d6a17ec9d269d5342aa938220cd7", 32))
+        return 38;
+    if (orbi_tpm2_cphash_sha256_two_names(0x134, name, 0, name, sizeof(name),
+            parameters, sizeof(parameters), cp)) return 39;
     if (!orbi_tpm2_rphash_sha256(0, 0x134, response_parameters, sizeof(response_parameters), rp) ||
         !hex_eq(rp, "2f988b85899d9da6f2c1cd1ddc8414e3a21234e3bc567dad56ff31d1f6fca4f1", 32)) return 2;
     if (!orbi_tpm2_session_build_command_auth(0x02000001U, name, sizeof(name),
