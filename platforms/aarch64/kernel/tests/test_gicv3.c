@@ -56,11 +56,11 @@ int main(void) {
     assert((f.enable & (1U << ORBI_GICV3_PPI_PHYSICAL_TIMER)) != 0U);
     assert(f.priority == 0x11803344U);
     assert(!orbi_gicv3_enable_ppi(&g, 32U, 0x80U));
-    f.sys[ORBI_GICV3_SYSREG_IAR1_EL1] = 42U;
-    assert(orbi_gicv3_acknowledge(&g) == 42U);
-    assert(orbi_gicv3_end(&g, 42U));
+    f.sys[ORBI_GICV3_SYSREG_IAR1_EL1] = 0x8000002aU;
+    assert(orbi_gicv3_acknowledge(&g) == 0x8000002aU);
+    assert(orbi_gicv3_end(&g, 0x8000002aU));
     assert(!orbi_gicv3_end(&g, 1020U));
-    assert(f.sys[ORBI_GICV3_SYSREG_EOIR1_EL1] == 42U);
+    assert(f.sys[ORBI_GICV3_SYSREG_EOIR1_EL1] == 0x8000002aU);
     assert(f.barriers >= 3U);
 
     memset(&f, 0, sizeof(f));
